@@ -231,6 +231,42 @@ fn rejected_final_has_join_none() {
     assert_eq!(finals[1].transcript, finals[0].transcript, "an empty final does not change the transcript");
 }
 
+/// "Meet on Tuesday." <pause> "No, wait, on Wednesday.": the correction is its
+/// own utterance, so its final replaces the previous one (`Join::Replace`).
+#[test]
+fn correction_in_its_own_utterance_replaces_the_previous_final() {
+    for (cleanup, want_join, want) in [
+        (Cleanup::Default, Join::Replace, "Meet on Wednesday."),
+        (
+            Cleanup::Custom(CleanupFlags::DEFAULT.with_self_correction(false)),
+            Join::Sentence,
+            "Meet on Tuesday. No, wait, on Wednesday.",
+        ),
+    ] {
+        let (engine, model) = engine_with_model("fake:Meet on Tuesday. | No, wait, on Wednesday.");
+        let mut cfg = session_config(&model);
+        cfg.cleanup = cleanup;
+        cfg.endpoint_open_silence = EndpointOpenSilence::Off;
+        let session = engine.open_session(&cfg).expect("open");
+        let events = run(&session, &[750, 1000]);
+        let finals: Vec<&Transcript> = events
+            .iter()
+            .filter_map(|e| match e {
+                Event::Final(t) => Some(t),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(finals.len(), 2, "{cleanup:?}: {events:#?}");
+        assert_eq!(finals[0].text, "Meet on Tuesday.");
+        assert_eq!(finals[1].join, want_join, "{cleanup:?}: {:#?}", finals[1]);
+        assert_eq!(finals[1].transcript, want, "{cleanup:?}");
+        if want_join == Join::Replace {
+            assert_eq!(finals[1].text, want, "the text is the corrected whole");
+            assert_eq!(finals[0].transcript_stable(), "", "the last final stays open to correction");
+        }
+    }
+}
+
 /// The transcript-stable contract against the real library: no byte that any
 /// event reported as transcript-stable differs in a later event of the same
 /// generation, and a PARTIAL's stable part never reaches into the utterance in

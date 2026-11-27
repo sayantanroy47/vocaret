@@ -848,6 +848,7 @@ void Engine::run_job(Job &job, JobResult &r) {
     p.samples = samples;
     p.n_samples = n;
     p.window_offset_ms = job.window_offset_ms;
+    p.utterance_id = job.utt_id;
     p.language = model.multilingual() ? r.lang : "";
     p.context = job.context;
     p.committed_text = job.prompt_text;

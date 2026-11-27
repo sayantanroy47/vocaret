@@ -111,6 +111,26 @@ PARLANCE_LIB_DIR=$PWD/native/dist cargo test --workspace
 On Windows run these through `.tools\dev.cmd` (MSVC environment). whisper.cpp
 is fetched by CMake at a pinned commit, or taken from `-DPARLANCE_WHISPER_DIR`.
 
+### Try it: the test bench
+
+```sh
+cmake --build native/build          # builds parlance-cli
+npm install
+npm run demo                        # http://localhost:5181
+```
+
+`apps/demo` is a chat composer with the `<parlance-mic>` button wired to the
+real engine: speak (click the mic or Alt+Space), watch partials stream in,
+and see each final with its join kind, what was heard, and per-word flags
+(vocabulary, unsure, removed). The sidebar holds the harness context
+(vocabulary sent before each take), the cleanup switches, and test clips
+from `native/tests/samples` played into the live session at real time.
+
+Behind the page, the dev server runs `parlance-cli stream`: one live session
+fed framed PCM on stdin, printing events and mic levels as JSON lines (see
+the comment above `cmd_stream` in `native/tools/parlance-cli/main.cpp`).
+Override the binaries with `PARLANCE_CLI` and `PARLANCE_MODEL`.
+
 ### Status
 
 | Platform | State |

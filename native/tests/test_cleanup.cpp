@@ -351,6 +351,93 @@ void test_events() {
     CHECK_ST(parlance_session_open(eng.e, &c, &s), PARLANCE_ERR_INVALID_CONFIG);
 }
 
+struct Final {
+    std::string text, transcript;
+    uint32_t join = 0;
+    size_t stable = 0, words = 0;
+};
+
+// Runs `spec` on tone utterances of the given lengths (seconds), each
+// followed by 1.2 s of silence, and returns the FINALs.
+std::vector<Final> run_finals(const char *spec, std::initializer_list<double> utts, uint32_t cleanup,
+                              int guard = 1) {
+    t::Engine eng;
+    eng.load("m", spec);
+    parlance_session_config c = t::session_config();
+    c.partials = 0;
+    c.word_details = 1;
+    c.cleanup = cleanup;
+    c.suppress_hallucinations = guard;
+    parlance_session *s = t::open(eng.e, c);
+    std::vector<float> a;
+    for (double sec : utts) {
+        t::append(a, t::tone(sec));
+        t::append(a, t::silence(1.2));
+    }
+    t::push_all(s, a);
+    parlance_session_finish(s);
+    std::vector<Final> out;
+    const double end = t::now_ms() + 15000;
+    while (t::now_ms() < end) {
+        parlance_event *e = nullptr;
+        if (parlance_session_poll(s, 50, &e) != PARLANCE_OK || !e) continue;
+        const bool done = e->kind == PARLANCE_EVENT_FINISHED;
+        if (e->kind == PARLANCE_EVENT_FINAL)
+            out.push_back({e->text, e->transcript, e->join, e->transcript_stable_bytes, e->word_count});
+        parlance_event_free(e);
+        if (done) break;
+    }
+    parlance_session_close(s);
+    return out;
+}
+
+// "Meet on Tuesday." <pause> "No, wait, on Wednesday.": the second FINAL
+// replaces the first; without self-correction it is just the next sentence.
+void test_correction_across_utterances() {
+    const char *spec = "fake:Meet on Tuesday. | No, wait, on Wednesday.";
+    std::vector<Final> f = run_finals(spec, {0.75, 1.0}, PARLANCE_CLEANUP_DEFAULT);
+    for (const auto &x : f)
+        std::printf("replace: join %u text '%s' transcript '%s' stable %zu words %zu\n", x.join, x.text.c_str(),
+                    x.transcript.c_str(), x.stable, x.words);
+    REQUIRE(f.size() == 2);
+    CHECK(f[0].text == "Meet on Tuesday.");
+    CHECK_EQ(f[0].join, PARLANCE_JOIN_FIRST);
+    CHECK_EQ(f[0].stable, 0u); // the next FINAL may still correct it
+    CHECK(f[1].text == "Meet on Wednesday.");
+    CHECK_EQ(f[1].join, PARLANCE_JOIN_REPLACE);
+    CHECK(f[1].transcript == "Meet on Wednesday.");
+    CHECK_EQ(f[1].words, 7u); // both utterances' words, the replaced ones flagged removed
+
+    f = run_finals(spec, {0.75, 1.0}, PARLANCE_CLEANUP_FILLERS | PARLANCE_CLEANUP_REPEATS | PARLANCE_CLEANUP_HYGIENE);
+    REQUIRE(f.size() == 2);
+    CHECK_EQ(f[1].join, PARLANCE_JOIN_SENTENCE);
+    CHECK(f[1].transcript == "Meet on Tuesday. No, wait, on Wednesday.");
+    CHECK_EQ(f[1].stable, std::string("Meet on Tuesday. No, wait, on Wednesday").size());
+
+    // A plain next sentence is not a correction, and an earlier FINAL is
+    // never reached through a later one.
+    f = run_finals("fake:Use Redis. | Then ship it. | No wait, Postgres.", {0.5, 0.75, 0.75}, PARLANCE_CLEANUP_DEFAULT);
+    REQUIRE(f.size() == 3);
+    CHECK_EQ(f[1].join, PARLANCE_JOIN_SENTENCE);
+    CHECK_EQ(f[2].join, PARLANCE_JOIN_REPLACE);
+    CHECK(f[2].transcript == "Use Redis. Then ship Postgres.");
+}
+
+// Short utterances where every word is unsure produce no text (guard on).
+void test_noise() {
+    std::vector<Final> f = run_finals("fake:conf=0.3:hmm yes", {0.5}, PARLANCE_CLEANUP_DEFAULT);
+    REQUIRE(f.size() == 1);
+    CHECK(f[0].text.empty());
+    CHECK_EQ(f[0].join, PARLANCE_JOIN_NONE);
+    f = run_finals("fake:conf=0.3:hmm yes", {0.5}, PARLANCE_CLEANUP_DEFAULT, 0);
+    REQUIRE(f.size() == 1);
+    CHECK(!f[0].text.empty());
+    // Sure words survive, and so do longer unsure utterances.
+    f = run_finals("fake:conf=0.3:we should ship it today", {1.25}, PARLANCE_CLEANUP_DEFAULT);
+    REQUIRE(f.size() == 1);
+    CHECK(!f[0].text.empty());
+}
+
 // The session re-runs the previous FINAL with one that opens with a
 // correction cue; only strong cues that may cross sentences qualify.
 void test_correction_cue() {
@@ -392,5 +479,7 @@ int main() {
     test_events();
     test_correction_cue();
     test_vocabulary();
+    test_correction_across_utterances();
+    test_noise();
     return t::finish("test_cleanup");
 }

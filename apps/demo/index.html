@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Parlance · engine test bench</title>
+  </head>
+  <body>
+    <div class="shell">
+      <main class="chat">
+        <header class="bar">
+          <div class="brand"><span class="mark"></span>Parlance <span class="sub">engine test bench</span></div>
+          <div class="engine" id="engine-status" data-state="starting">Starting engine…</div>
+        </header>
+
+        <ol class="thread" id="thread">
+          <li class="msg hint">
+            Click the mic (or press <kbd>Alt</kbd>+<kbd>Space</kbd>) and talk; click again to stop. Try
+            “move sessions to Redis, no wait, Postgres”, “open source slash app dot tsx”, or pause before “no wait”.
+          </li>
+        </ol>
+
+        <section class="composer">
+          <textarea id="draft" rows="4" placeholder="Message the agent…" spellcheck="false"></textarea>
+          <div class="live" id="live" aria-live="polite"></div>
+          <div class="tools">
+            <span class="status" id="status"></span>
+            <parlance-mic id="mic" preset="glass" visual="bars" size="40" label="Dictate"></parlance-mic>
+            <button class="send" id="send" disabled>Send</button>
+          </div>
+        </section>
+      </main>
+
+      <aside class="side">
+        <section>
+          <h2>Harness context</h2>
+          <p class="note">Terms the harness knows: files, symbols, agents, commands. One per line. Sent with the draft before each take; they bias the decoder.</p>
+          <textarea id="vocab" class="vocab-input" rows="8" spellcheck="false"></textarea>
+        </section>
+
+        <section>
+          <h2>Cleanup</h2>
+          <div class="toggles" id="toggles">
+            <label><input type="checkbox" data-rule="fillers,repeats" checked /> Fillers &amp; stutters</label>
+            <label><input type="checkbox" data-rule="self" checked /> Self-correction</label>
+            <label><input type="checkbox" data-rule="symbols" checked /> Spoken symbols</label>
+            <label><input type="checkbox" data-rule="punct" /> Spoken punctuation</label>
+            <label><input type="checkbox" data-rule="numbers" /> Numbers</label>
+          </div>
+          <label class="lang">Languages
+            <select id="lang">
+              <option value="en">English</option>
+              <option value="en,de">English + German</option>
+            </select>
+          </label>
+          <p class="note">Changing these restarts the engine.</p>
+        </section>
+
+        <section>
+          <h2>Test audio</h2>
+          <p class="note">Played into the same live session at real-time speed.</p>
+          <div class="samples">
+            <button data-sample="a.wav" title="Redis, no wait, actually Postgres; use state hook">Correction</button>
+            <button data-sample="b.wav" title="kubectl rollout, payment service">Vocabulary</button>
+            <button data-sample="correction-pause.wav" title="Meet on Tuesday. (pause) No, wait, on Wednesday.">Correction after a pause</button>
+            <button data-sample="correction-numbers.wav" title="30 seconds, sorry, 60 seconds">Numbers</button>
+            <button data-sample="spoken-symbols.wav" title="npm test dash dash watch; source slash components slash app dot tsx; slash compact">Spoken symbols</button>
+            <label class="file">WAV file…<input type="file" id="wavfile" accept="audio/*" hidden /></label>
+          </div>
+        </section>
+
+        <section class="log-section">
+          <h2>Finals <button class="clear" id="clear-log">clear</button></h2>
+          <div class="legend">
+            <span class="w vocab">vocabulary</span><span class="w uncertain">unsure</span><span class="w removed">removed</span>
+          </div>
+          <ol class="log" id="log"></ol>
+        </section>
+      </aside>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -30,6 +30,7 @@ struct DecodeParams {
     const float *samples = nullptr;  // 16 kHz mono window
     size_t n_samples = 0;
     int32_t window_offset_ms = 0;    // window start within the utterance (< 0: left context from before it)
+    uint32_t utterance_id = 0;       // the session's utterance (1, 2, ...); 0 when unknown
     std::string language;            // "" only for English-only models
     // After decoding, also score the window's language over these candidates.
     std::vector<std::string> detect_candidates;

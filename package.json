@@ -2,16 +2,18 @@
   "name": "parlance-workspace",
   "private": true,
   "type": "module",
-  "description": "Parlance web tooling: the <parlance-mic> mic button. The speech engine is native (native/, crates/).",
+  "description": "Parlance web tooling: the <parlance-mic> mic button and a test page for the native engine (apps/demo). The engine is native/ and crates/.",
   "license": "UNLICENSED",
   "workspaces": [
-    "packages/mic-button"
+    "packages/mic-button",
+    "apps/demo"
   ],
   "scripts": {
     "build": "npm run build -w @parlance/mic-button",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm test --workspaces --if-present",
-    "demo": "npm run demo -w @parlance/mic-button"
+    "demo": "npm run dev -w @parlance/demo",
+    "demo:mic-button": "npm run demo -w @parlance/mic-button"
   },
   "devDependencies": {
     "tsup": "^8.5.1",

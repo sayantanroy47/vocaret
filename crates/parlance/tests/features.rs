@@ -325,13 +325,16 @@ fn parakeet_model_transcribes_speech() {
     assert!(resp.transcript.to_lowercase().contains("session"), "{resp:#?}");
     assert_eq!(resp.utterances[0].join, parlance::Join::First);
 
-    // Opt-in self-correction: "to readies, no wait, actually Postgres".
+    // Self-correction is on by default: "to readies, no wait, actually Postgres".
+    assert!(!resp.transcript.contains("no wait") && !resp.transcript.contains("actually"), "{resp:#?}");
+    assert!(resp.transcript.contains("store to Postgres"), "{resp:#?}");
+    assert!(resp.utterances.iter().any(|u| u.verbatim_text.contains("no wait")), "{resp:#?}");
+
+    // Without it the correction stays in the text.
     let mut sc2 = sc.clone();
-    sc2.cleanup = parlance::Cleanup::Custom(parlance::CleanupFlags::DEFAULT.with_self_correction(true));
+    sc2.cleanup = parlance::Cleanup::Custom(parlance::CleanupFlags::DEFAULT.with_self_correction(false));
     let session = engine.open_session(&sc2).expect("open");
     let resp2 = session.transcribe(&req).expect("transcribe");
-    eprintln!("with self_correction: {:?}", resp2.transcript);
-    assert!(!resp2.transcript.contains("no wait") && !resp2.transcript.contains("actually"), "{resp2:#?}");
-    assert!(resp2.transcript.contains("store to Postgres"), "{resp2:#?}");
-    assert!(resp2.utterances.iter().any(|u| u.verbatim_text.contains("no wait")), "{resp2:#?}");
+    eprintln!("without self_correction: {:?}", resp2.transcript);
+    assert!(resp2.transcript.contains("no wait"), "{resp2:#?}");
 }

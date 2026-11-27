@@ -19,6 +19,10 @@
 //   only_lang=<code>  decodes in any other language return no text (tests the
 //                     runner-up retry). Default: none.
 //
+// " | " separates per-utterance scripts: utterance n speaks script n (cycling
+// over the scripts), once, with nothing after its last word; e.g.
+// "fake:Meet on Tuesday. | No, wait, on Wednesday.". A single script cycles.
+//
 // A decode of a window [offset, offset + N) ms of an utterance returns script
 // the script words whose start time i*ms_per_word lies in the window (cycling):
 // ceil(offset/ms_per_word) .. ceil((offset+N)/ms_per_word)-1. A window from
@@ -70,7 +74,7 @@ public:
         info.memory_bytes = 0;
         info.audio_layers = 0;
         info.text_layers = 0;
-        info.vocab_size = static_cast<uint32_t>(script_.size());
+        info.vocab_size = static_cast<uint32_t>(scripts_.front().size());
         std::snprintf(info.type, sizeof(info.type), "%s", "fake");
     }
 
@@ -114,11 +118,15 @@ public:
         // A word belongs to the window that contains its start, so consecutive
         // windows (phrase commits) partition the script with no gaps or repeats.
         const int64_t last = ceil_div(p.window_offset_ms + win_ms, ms_per_word_); // exclusive
+        const std::vector<std::string> &script =
+            scripts_[(p.utterance_id ? p.utterance_id - 1 : 0) % scripts_.size()];
         SegmentOut seg;
         seg.t0_ms = 0;
         for (int64_t i = first; i < last; ++i) {
-            const int64_t ns = static_cast<int64_t>(script_.size());
-            const std::string &w = script_[static_cast<size_t>(((i % ns) + ns) % ns)];
+            const int64_t ns = static_cast<int64_t>(script.size());
+            // Per-utterance scripts are said once; a single script cycles.
+            if (scripts_.size() > 1 && (i < 0 || i >= ns)) continue;
+            const std::string &w = script[static_cast<size_t>(((i % ns) + ns) % ns)];
             TokenOut t;
             t.text = " " + w;
             t.p = conf_;
@@ -222,14 +230,19 @@ private:
         }
         std::istringstream is(rest);
         std::string w;
-        while (is >> w) script_.push_back(w);
-        if (script_.empty()) {
-            std::istringstream d(kDefaultScript);
-            while (d >> w) script_.push_back(w);
+        scripts_.emplace_back();
+        while (is >> w) {
+            if (w == "|") scripts_.emplace_back();
+            else scripts_.back().push_back(w);
         }
+        for (auto &sc : scripts_)
+            if (sc.empty()) {
+                std::istringstream d(kDefaultScript);
+                while (d >> w) sc.push_back(w);
+            }
     }
 
-    std::vector<std::string> script_;
+    std::vector<std::vector<std::string>> scripts_; // one per utterance (cycling)
     bool period_ = false;     // close every window with a full stop (Parakeet-like)
     bool transducer_ = false; // capabilities of the Parakeet backend (no language select/detect, prompt, beam)
     double delay_ms_ = 0;

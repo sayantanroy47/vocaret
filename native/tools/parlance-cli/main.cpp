@@ -1,9 +1,11 @@
-// parlance-cli: drives a session from WAV files (benchmark harness tool).
+// parlance-cli: drives a session from WAV files (benchmark harness tool), or
+// one live session from stdin (`stream`, used by apps/demo).
 #include "parlance.h"
 #include "debug.h"
 #include "wav.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -14,12 +16,18 @@
 #include <thread>
 #include <vector>
 
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
+
 namespace {
 
 const char *kUsage =
     "usage:\n"
     "  parlance-cli info\n"
     "  parlance-cli transcribe --model <path|fake:...> [options] file.wav...\n"
+    "  parlance-cli stream --model <path|fake:...> [options] [--rate 16000]   (framed audio on stdin)\n"
     "  parlance-cli langid --model <path> [--lang en,de] [--slice-ms 3000] [--ctx N] [--threads N] file.wav...\n"
     "\n"
     "options:\n"
@@ -138,13 +146,14 @@ struct Options {
     bool partials = true;
     bool words = false;
     bool guard = true;
+    unsigned rate = 16000; // stream: input sample rate
     bool warmup = false;
     bool json = false;
     int log_level = PARLANCE_LOG_WARN;
     std::vector<std::string> files;
 };
 
-bool parse_args(int argc, char **argv, Options &o, std::string &err) {
+bool parse_args(int argc, char **argv, Options &o, std::string &err, bool need_files) {
     for (int i = 2; i < argc; ++i) {
         std::string a = argv[i];
         auto val = [&](const char *name) -> const char * {
@@ -209,6 +218,7 @@ bool parse_args(int argc, char **argv, Options &o, std::string &err) {
         } else if (a == "--boost") { if (!(v = val("--boost"))) return false; o.boost = float(std::atof(v)); }
         else if (a == "--context") { if (!(v = val("--context"))) return false; o.context = v; }
         else if (a == "--no-partials") { o.partials = false; }
+        else if (a == "--rate") { if (!(v = val("--rate"))) return false; o.rate = unsigned(std::atoi(v)); }
         else if (a == "--words") { o.words = true; }
         else if (a == "--no-guard") { o.guard = false; }
         else if (a == "--endpoint-open-ms") {
@@ -257,7 +267,8 @@ bool parse_args(int argc, char **argv, Options &o, std::string &err) {
         }
     }
     if (o.model.empty()) { err = "--model is required"; return false; }
-    if (o.files.empty()) { err = "no input files"; return false; }
+    if (need_files && o.files.empty()) { err = "no input files"; return false; }
+    if (o.rate < 8000 || o.rate > 192000) { err = "--rate must be 8000..192000"; return false; }
     if (o.chunk_ms == 0) o.chunk_ms = 100;
     return true;
 }
@@ -445,7 +456,9 @@ int cmd_info() {
     return 0;
 }
 
-int cmd_transcribe(const Options &o) {
+// Creates the engine and loads --model (as "m") and --partial-model (as "p").
+// Null on failure (reported on stderr).
+parlance_engine *create_engine(const Options &o, parlance_model_info &mi) {
     parlance_engine_config ec;
     parlance_engine_config_init(&ec);
     ec.num_threads = o.threads;
@@ -457,7 +470,7 @@ int cmd_transcribe(const Options &o) {
     parlance_status st = parlance_engine_create(&ec, &engine);
     if (st != PARLANCE_OK) {
         std::fprintf(stderr, "engine_create: %s: %s\n", parlance_status_string(st), parlance_last_error_message());
-        return 2;
+        return nullptr;
     }
     parlance_model_config mc;
     parlance_model_config_init(&mc);
@@ -468,9 +481,8 @@ int cmd_transcribe(const Options &o) {
     if (st != PARLANCE_OK) {
         std::fprintf(stderr, "load_model: %s: %s\n", parlance_status_string(st), parlance_last_error_message());
         parlance_engine_destroy(engine);
-        return 2;
+        return nullptr;
     }
-    parlance_model_info mi;
     std::memset(&mi, 0, sizeof(mi));
     mi.struct_size = sizeof(mi);
     parlance_engine_get_model_info(engine, "m", &mi);
@@ -485,7 +497,7 @@ int cmd_transcribe(const Options &o) {
             std::fprintf(stderr, "load_model (partial): %s: %s\n", parlance_status_string(st),
                          parlance_last_error_message());
             parlance_engine_destroy(engine);
-            return 2;
+            return nullptr;
         }
         parlance_model_info pi;
         std::memset(&pi, 0, sizeof(pi));
@@ -496,7 +508,42 @@ int cmd_transcribe(const Options &o) {
             std::fprintf(stderr, "partial model %s (%s backend, %s), loaded in %u ms\n", o.partial_model.c_str(),
                          pi.family, pi.type, pi.load_ms);
     }
+    return engine;
+}
 
+// Session config from the options; `vocab` must outlive the open call.
+void fill_session_config(const Options &o, parlance_session_config &sc, const std::vector<const char *> &vocab,
+                         uint32_t rate) {
+    parlance_session_config_init(&sc);
+    sc.input_sample_rate = rate;
+    sc.model_id = "m";
+    sc.languages = o.lang.c_str();
+    sc.initial_language = o.initial_lang.empty() ? nullptr : o.initial_lang.c_str();
+    sc.partials = o.partials ? 1 : 0;
+    sc.partial_interval_ms = o.partial_interval;
+    sc.endpoint_silence_ms = o.endpoint_ms;
+    sc.max_utterance_ms = o.max_utt_ms;
+    sc.vad_mode = o.vad;
+    sc.vad_threshold = o.vad_threshold;
+    sc.quality = o.quality;
+    sc.word_details = o.words ? 1 : 0;
+    sc.suppress_hallucinations = o.guard ? 1 : 0;
+    sc.cleanup = o.cleanup;
+    sc.endpoint_open_silence_ms = o.endpoint_open;
+    sc.context.preceding_text = o.context.empty() ? nullptr : o.context.c_str();
+    sc.context.vocabulary = vocab.empty() ? nullptr : vocab.data();
+    sc.context.vocabulary_count = static_cast<uint32_t>(vocab.size());
+    sc.context.vocabulary_boost = o.boost;
+    sc.partial_model_id = o.partial_model.empty() ? nullptr : "p";
+    sc.commit_pause_ms = o.commit_pause;
+    sc.commit_min_speech_ms = o.commit_min_speech;
+}
+
+int cmd_transcribe(const Options &o) {
+    parlance_model_info mi;
+    parlance_engine *engine = create_engine(o, mi);
+    if (!engine) return 2;
+    parlance_status st = PARLANCE_OK;
     std::vector<const char *> vocab;
     for (const auto &v : o.vocab) vocab.push_back(v.c_str());
     int rc = 0;
@@ -514,29 +561,7 @@ int cmd_transcribe(const Options &o) {
             continue;
         }
         parlance_session_config sc;
-        parlance_session_config_init(&sc);
-        sc.input_sample_rate = static_cast<uint32_t>(wav.sample_rate);
-        sc.model_id = "m";
-        sc.languages = o.lang.c_str();
-        sc.initial_language = o.initial_lang.empty() ? nullptr : o.initial_lang.c_str();
-        sc.partials = o.partials ? 1 : 0;
-        sc.partial_interval_ms = o.partial_interval;
-        sc.endpoint_silence_ms = o.endpoint_ms;
-        sc.max_utterance_ms = o.max_utt_ms;
-        sc.vad_mode = o.vad;
-        sc.vad_threshold = o.vad_threshold;
-        sc.quality = o.quality;
-        sc.word_details = o.words ? 1 : 0;
-        sc.suppress_hallucinations = o.guard ? 1 : 0;
-        sc.cleanup = o.cleanup;
-        sc.endpoint_open_silence_ms = o.endpoint_open;
-        sc.context.preceding_text = o.context.empty() ? nullptr : o.context.c_str();
-        sc.context.vocabulary = vocab.empty() ? nullptr : vocab.data();
-        sc.context.vocabulary_count = static_cast<uint32_t>(vocab.size());
-        sc.context.vocabulary_boost = o.boost;
-        sc.partial_model_id = o.partial_model.empty() ? nullptr : "p";
-        sc.commit_pause_ms = o.commit_pause;
-        sc.commit_min_speech_ms = o.commit_min_speech;
+        fill_session_config(o, sc, vocab, static_cast<uint32_t>(wav.sample_rate));
         parlance_session *s = nullptr;
         st = parlance_session_open(engine, &sc, &s);
         if (st != PARLANCE_OK) {
@@ -640,6 +665,173 @@ int cmd_transcribe(const Options &o) {
     return rc;
 }
 
+// ---------------------------------------------------------------- stream ----
+//
+// parlance-cli stream: one live session fed from stdin, for a host process
+// (the demo server) that relays a browser microphone.
+//
+//   stdin: frames of [1 byte type][uint32 LE payload length][payload]
+//     'A'  audio: int16 LE mono samples at --rate (default 16000)
+//     'X'  context: the draft before the caret, a NUL byte, then vocabulary
+//          terms one per line (replaces the context; takes effect next decode)
+//     'F'  finish the take; after FINISHED the session resets for the next one
+//     'R'  reset   'C' cancel (then reset)   'Q' quit
+//   stdout: JSON lines. {"type":"ready"}, then every event as `transcribe
+//     --json` prints it, and {"type":"level",...} about 30 times a second
+//     while a take is live (state, rms, peak, speech_prob, bands).
+
+bool read_exact(void *dst, size_t n) {
+    char *p = static_cast<char *>(dst);
+    while (n > 0) {
+        const size_t got = std::fread(p, 1, n, stdin);
+        if (got == 0) return false;
+        p += got;
+        n -= got;
+    }
+    return true;
+}
+
+int cmd_stream(const Options &opts) {
+    Options o = opts;
+    o.json = true; // stdout is a protocol here
+#ifdef _WIN32
+    _setmode(_fileno(stdin), _O_BINARY);
+#endif
+    parlance_model_info mi;
+    parlance_engine *engine = create_engine(o, mi);
+    if (!engine) return 2;
+    std::vector<const char *> vocab;
+    for (const auto &v : o.vocab) vocab.push_back(v.c_str());
+    parlance_session_config sc;
+    fill_session_config(o, sc, vocab, o.rate);
+    parlance_session *s = nullptr;
+    parlance_status st = parlance_session_open(engine, &sc, &s);
+    if (st != PARLANCE_OK) {
+        std::fprintf(stderr, "session_open: %s: %s\n", parlance_status_string(st), parlance_last_error_message());
+        parlance_engine_destroy(engine);
+        return 2;
+    }
+    {
+        char buf[512];
+        std::snprintf(buf, sizeof(buf),
+                      "{\"type\":\"ready\",\"backend\":\"%s\",\"model_type\":\"%s\",\"model_load_ms\":%u,\"rate\":%u}\n",
+                      mi.family, mi.type, mi.load_ms, o.rate);
+        std::fputs(buf, stdout);
+        std::fflush(stdout);
+    }
+
+    std::atomic<bool> quit{false};
+    std::atomic<bool> live{false}; // audio arrived since the last reset
+    std::thread reader([&] {
+        std::vector<char> payload;
+        std::vector<float> pcm;
+        std::string ctx_text;
+        std::vector<std::string> ctx_vocab;
+        std::vector<const char *> ctx_ptrs;
+        while (!quit) {
+            unsigned char hdr[5];
+            if (!read_exact(hdr, 5)) break; // stdin closed: the host went away
+            const uint32_t len = uint32_t(hdr[1]) | uint32_t(hdr[2]) << 8 | uint32_t(hdr[3]) << 16 | uint32_t(hdr[4]) << 24;
+            if (len > (64u << 20)) break; // garbage
+            payload.resize(len);
+            if (len && !read_exact(payload.data(), len)) break;
+            switch (hdr[0]) {
+            case 'A': {
+                const size_t n = len / 2;
+                pcm.resize(n);
+                for (size_t i = 0; i < n; ++i) {
+                    const int16_t v = int16_t(uint16_t(uint8_t(payload[2 * i])) | uint16_t(uint8_t(payload[2 * i + 1])) << 8);
+                    pcm[i] = float(v) / 32768.0f;
+                }
+                live = true;
+                // Backpressure: wait for room rather than lose audio (bounded).
+                for (int tries = 0; tries < 400; ++tries) {
+                    const parlance_status ps = parlance_session_push_audio(s, pcm.data(), pcm.size());
+                    if (ps != PARLANCE_ERR_OVERRUN) break; // OK, or not accepting (finishing): drop
+                    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                }
+                break;
+            }
+            case 'X': {
+                const char *b = payload.data();
+                const char *e = b + len;
+                const char *nul = std::find(b, e, '\0');
+                ctx_text.assign(b, nul);
+                ctx_vocab.clear();
+                for (const char *p = nul == e ? e : nul + 1; p < e;) {
+                    const char *nl = std::find(p, e, '\n');
+                    std::string term(p, nl);
+                    while (!term.empty() && (term.back() == '\r' || term.back() == ' ')) term.pop_back();
+                    if (!term.empty()) ctx_vocab.push_back(term);
+                    p = nl == e ? e : nl + 1;
+                }
+                ctx_ptrs.clear();
+                for (const auto &t : ctx_vocab) ctx_ptrs.push_back(t.c_str());
+                parlance_context c;
+                parlance_context_init(&c);
+                c.preceding_text = ctx_text.empty() ? nullptr : ctx_text.c_str();
+                c.vocabulary = ctx_ptrs.empty() ? nullptr : ctx_ptrs.data();
+                c.vocabulary_count = static_cast<uint32_t>(ctx_ptrs.size());
+                c.vocabulary_boost = o.boost;
+                parlance_session_set_context(s, &c);
+                break;
+            }
+            case 'F': parlance_session_finish(s); break;
+            case 'R':
+                parlance_session_reset(s);
+                live = false;
+                break;
+            case 'C': parlance_session_cancel(s); break;
+            case 'Q': quit = true; break;
+            default: break;
+            }
+        }
+        quit = true;
+    });
+
+    const double t0 = now_ms();
+    double last_level = 0;
+    int last_state = -1;
+    while (!quit) {
+        parlance_event *ev = nullptr;
+        if (parlance_session_poll(s, 15, &ev) == PARLANCE_OK && ev) {
+            print_event(o, "", ev, now_ms() - t0);
+            const int kind = ev->kind;
+            parlance_event_free(ev);
+            if (kind == PARLANCE_EVENT_FINISHED || kind == PARLANCE_EVENT_CANCELLED) {
+                parlance_session_reset(s); // ready for the next take
+                live = false;
+            }
+        }
+        const double now = now_ms();
+        if (now - last_level >= 33) {
+            parlance_level lv;
+            std::memset(&lv, 0, sizeof(lv));
+            lv.struct_size = sizeof(lv);
+            if (parlance_session_get_level(s, &lv) == PARLANCE_OK && (live || lv.state != last_state)) {
+                char buf[512];
+                int n = std::snprintf(buf, sizeof(buf),
+                                      "{\"type\":\"level\",\"state\":%d,\"rms\":%.3f,\"peak\":%.3f,\"speech_prob\":%.3f,"
+                                      "\"audio_ms\":%llu,\"bands\":[",
+                                      lv.state, lv.rms, lv.peak, lv.speech_prob,
+                                      static_cast<unsigned long long>(lv.audio_ms));
+                for (int b = 0; b < PARLANCE_LEVEL_BANDS && n > 0 && n < int(sizeof(buf)) - 16; ++b)
+                    n += std::snprintf(buf + n, sizeof(buf) - size_t(n), b ? ",%.3f" : "%.3f", lv.bands[b]);
+                std::snprintf(buf + n, sizeof(buf) - size_t(n), "]}\n");
+                std::fputs(buf, stdout);
+                std::fflush(stdout);
+                last_state = lv.state;
+            }
+            last_level = now;
+        }
+    }
+    // Only the reader sets `quit` (on 'Q' or EOF), so it is already ending.
+    reader.join();
+    parlance_session_close(s);
+    parlance_engine_destroy(engine);
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -654,15 +846,15 @@ int main(int argc, char **argv) {
         std::fputs(kUsage, stdout);
         return 0;
     }
-    if (cmd != "transcribe") {
+    if (cmd != "transcribe" && cmd != "stream") {
         std::fprintf(stderr, "unknown command '%s'\n%s", cmd.c_str(), kUsage);
         return 1;
     }
     Options o;
     std::string err;
-    if (!parse_args(argc, argv, o, err)) {
+    if (!parse_args(argc, argv, o, err, cmd == "transcribe")) {
         std::fprintf(stderr, "%s\n%s", err.c_str(), kUsage);
         return 1;
     }
-    return cmd_transcribe(o);
+    return cmd == "stream" ? cmd_stream(o) : cmd_transcribe(o);
 }
