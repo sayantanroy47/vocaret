@@ -4,7 +4,7 @@ import { concat, Vad, type VadOptions } from './audio/vad';
 import { fitInsertion, snapCaret } from './doc/insert';
 import { DraftTracker, type LiveSpan } from './doc/tracker';
 import { buildInsert, processUtterance } from './pipeline';
-import type { CleanupOptions } from './pipeline/cleanup';
+import { startsWithRepairCue, type CleanupOptions } from './pipeline/cleanup';
 import type { CommandOptions } from './pipeline/commands';
 import { applyStyle, detectStyle, findSpoken, wordAt } from './pipeline/ground';
 import { compileVocab, resolveVocab, type VocabOptions, type Vocabulary } from './pipeline/vocab';
@@ -18,6 +18,8 @@ export interface DictationOptions {
   vocab?: VocabOptions;
   cleanup?: CleanupOptions | false;
   commands?: CommandOptions;
+  /** Spoken symbols to characters ("src slash app dot tsx", "dash dash watch"). Default true. */
+  symbols?: boolean;
   /** Words below this confidence get underlined. Default 0.6. */
   underlineBelow?: number;
   vad?: Partial<VadOptions>;
@@ -65,7 +67,7 @@ export type DictationEvent =
   | { type: 'action'; action: Action; label: string }
   | { type: 'error'; error: Error };
 
-const HALLUCINATIONS = new Set(['thankyou', 'thanks', 'thanksforwatching', 'you', 'bye', 'byebye', 'blankaudio', 'silence', 'music', 'okay']);
+const HALLUCINATIONS = new Set(['thankyou', 'thanks', 'thanksforwatching', 'you', 'bye', 'byebye', 'blankaudio', 'silence', 'music', 'okay', 'yeah', 'mhm', 'mmhmm', 'uhhuh', 'hmm', 'oh', 'ah', 'uh', 'um']);
 
 export class Dictation {
   readonly tracker: DraftTracker;
@@ -90,6 +92,8 @@ export class Dictation {
   private vocabCache: { src: unknown; vocab: Vocabulary } | null = null;
   private wantListening = false;
   private toastId = 0;
+  /** The last plain dictation, so a following "No wait, …" utterance can correct it. */
+  private lastDictation: { words: Word[]; historyId: number; text: string; at: number } | null = null;
 
   constructor(options: DictationOptions) {
     this.o = options;
@@ -382,7 +386,10 @@ export class Dictation {
     const n = norm(words.map((w) => w.text).join(''));
     if (!n) return true;
     if (/^[\[(].*[\])]$/.test(words.map((w) => w.text).join(' ').trim())) return true; // [BLANK_AUDIO], (music)
-    return HALLUCINATIONS.has(n) && voicedMs < 900;
+    if (HALLUCINATIONS.has(n) && voicedMs < 900) return true;
+    // Breaths, keyboard clicks and background voices decode as a few words the
+    // engine is unsure of. Real speech has at least one word it is sure about.
+    return words.length <= 3 && Math.max(...words.map((w) => w.confidence)) < 0.5;
   }
 
   /* ----------------------------- pipeline ---------------------------- */
@@ -403,15 +410,55 @@ export class Dictation {
 
   private handleWords(words: Word[], meta: { audioMs?: number; decodeMs?: number } = {}) {
     if (!words.length) return;
-    const plan = processUtterance(words, {
+    const opts = {
       vocabulary: this.vocabulary(),
       vocab: this.o.vocab,
       cleanup: this.o.cleanup,
       commands: this.o.commands,
+      symbols: this.o.symbols,
       underlineBelow: this.o.underlineBelow,
-    });
+    };
+    const prev = this.lastDictation;
+    this.lastDictation = null;
+
+    // "…sessions to Redis." <pause> "No wait, actually Postgres." arrives as two
+    // utterances. Re-run both together and rewrite the first one in place.
+    if (prev && this.o.cleanup !== false && this.o.cleanup?.repairs !== false && Date.now() - prev.at < 30000 && startsWithRepairCue(words)) {
+      const range = this.lastDictationRange(prev);
+      if (range) {
+        const merged = [...prev.words, ...words];
+        const plan = processUtterance(merged, opts);
+        const only = plan.actions.length === 1 ? plan.actions[0] : null;
+        if (only?.type === 'insert' && plan.trace.some((t) => t.stage === 'repair')) {
+          this.o.onEvent?.({ type: 'utterance', words: merged, plan, ...meta });
+          this.insert(only, range);
+          this.rememberDictation(merged);
+          return;
+        }
+      }
+    }
+
+    const plan = processUtterance(words, opts);
     this.o.onEvent?.({ type: 'utterance', words, plan, ...meta });
     for (const a of plan.actions) this.execute(a);
+    if (plan.actions.length === 1 && plan.actions[0].type === 'insert') this.rememberDictation(words);
+  }
+
+  private rememberDictation(words: Word[]) {
+    const h = this.tracker.history[this.tracker.history.length - 1];
+    if (!h || h.kind !== 'insert') return;
+    this.lastDictation = { words, historyId: h.id, text: this.o.adapter.getText().slice(h.start, h.end), at: Date.now() };
+  }
+
+  /** Where the last dictation sits, if nothing has touched it and the caret is still right after it. */
+  private lastDictationRange(prev: NonNullable<Dictation['lastDictation']>): { start: number; end: number } | null {
+    const h = this.tracker.history[this.tracker.history.length - 1];
+    if (!h || h.id !== prev.historyId) return null;
+    const doc = this.o.adapter.getText();
+    if (doc.slice(h.start, h.end) !== prev.text) return null;
+    const sel = this.o.adapter.getSelection();
+    if (sel.start !== sel.end || sel.start < h.end || doc.slice(h.end, sel.start).trim()) return null;
+    return { start: h.start, end: sel.start };
   }
 
   /* ----------------------------- actions ----------------------------- */
@@ -419,19 +466,8 @@ export class Dictation {
   private execute(a: Action) {
     const ad = this.o.adapter;
     switch (a.type) {
-      case 'insert': {
-        const doc = ad.getText();
-        const sel = snapCaret(doc, ad.getSelection().start, ad.getSelection().end);
-        const fit = fitInsertion(doc, sel.start, sel.end, a.text);
-        const next = this.replaceTracked(sel.start, sel.end, fit.text, 'insert', `Inserted “${short(a.text)}”`);
-        this.tracker.addSpans(
-          sel.start + fit.shift,
-          a.spans.filter((s) => s.end <= fit.text.length - fit.shift),
-          next,
-        );
-        this.set({});
-        return this.report(a, 'Inserted');
-      }
+      case 'insert':
+        return this.insert(a);
       case 'newline': {
         const sel = ad.getSelection();
         const doc = ad.getText();
@@ -538,6 +574,23 @@ export class Dictation {
         return this.report(a, 'Cleared the draft');
       }
     }
+  }
+
+  /** Insert dictated text at the caret, or over `range` (when correcting the previous dictation). */
+  private insert(a: Extract<Action, { type: 'insert' }>, range?: { start: number; end: number }) {
+    const ad = this.o.adapter;
+    const doc = ad.getText();
+    const sel = range ?? snapCaret(doc, ad.getSelection().start, ad.getSelection().end);
+    const fit = fitInsertion(doc, sel.start, sel.end, a.text);
+    const label = range ? `Corrected to “${short(a.text)}”` : `Inserted “${short(a.text)}”`;
+    const next = this.replaceTracked(sel.start, sel.end, fit.text, 'insert', label);
+    this.tracker.addSpans(
+      sel.start + fit.shift,
+      a.spans.filter((s) => s.end <= fit.text.length - fit.shift),
+      next,
+    );
+    this.set({});
+    this.report(a, range ? 'Corrected' : 'Inserted');
   }
 
   private report(action: Action, label: string) {

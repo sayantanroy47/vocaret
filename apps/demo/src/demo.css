@@ -54,7 +54,7 @@ code { font-family: ui-monospace, 'Cascadia Code', Menlo, monospace; font-size: 
 .trace { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .trace li { display: grid; grid-template-columns: 64px 1fr; gap: 2px 10px; font-size: 12.5px; line-height: 1.45; }
 .stage { font: 10.5px ui-monospace, Menlo, monospace; text-transform: uppercase; color: var(--ink-3); padding-top: 2px; }
-.stage.vocab { color: #2f6fe0; } .stage.repair { color: #8a4fe0; } .stage.command, .stage.out { color: #1a8f5c; } .stage.cleanup { color: #b26b00; }
+.stage.vocab { color: #2f6fe0; } .stage.repair { color: #8a4fe0; } .stage.command, .stage.out { color: #1a8f5c; } .stage.cleanup { color: #b26b00; } .stage.symbols { color: #0f7f8f; }
 .trace .t { color: var(--ink); }
 .trace .d { grid-column: 2; color: var(--ink-3); font-size: 11.5px; }
 .legend { display: flex; gap: 14px; margin-top: 14px; font-size: 11.5px; color: var(--ink-3); }

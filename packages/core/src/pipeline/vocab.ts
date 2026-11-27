@@ -139,7 +139,13 @@ export function applyVocab(toks: Tok[], vocab: Vocabulary, opts: VocabOptions = 
           let accept = false;
           if (form.explicit) accept = score >= effT;
           else if (exact) accept = unsure || entry.weight >= 2 || isCasingOnly(windowText, entry.term);
-          else accept = score >= effT && (unsure || (score >= 0.92 && charSim >= 0.9));
+          else
+            accept =
+              (score >= effT && (unsure || (score >= 0.92 && charSim >= 0.9))) ||
+              // An unknown word split into ordinary ones that sound exactly like a
+              // term ("post grace" → Postgres, "cube cuddle" → kubectl): accents
+              // and missing vocabulary do this even when the engine is confident.
+              (w >= 2 && phonSim === 1 && charSim >= 0.6 && form.joined.length >= 5 && form.phon.length >= 3);
 
           // Reduced forms (no extension, no separators) rank below a full match of another term.
           const bonus = 0.01 * Math.log2(1 + entry.weight) + 0.001 * w - (fi > 0 ? 0.02 : 0);

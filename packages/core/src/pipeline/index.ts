@@ -2,6 +2,7 @@ import type { Action, Plan, Span, TraceStep, Word } from '../types';
 import { surface, toksToText, toToks, type Tok } from '../text/tokens';
 import { applyRepairs, collapseRepeats, dropFillers, type CleanupOptions, type RepairNote } from './cleanup';
 import { parseCommands, type CommandOptions } from './commands';
+import { applySymbols } from './symbols';
 import { applyVocab, compileVocab, type VocabOptions, type Vocabulary } from './vocab';
 
 export interface PipelineOptions {
@@ -9,6 +10,8 @@ export interface PipelineOptions {
   vocab?: VocabOptions;
   cleanup?: CleanupOptions | false;
   commands?: CommandOptions;
+  /** Spoken symbols to characters ("src slash app dot tsx" → src/app.tsx, "dash dash watch" → --watch). Default true. */
+  symbols?: boolean;
   /** Words below this confidence get an "uncertain" underline. Default 0.6. */
   underlineBelow?: number;
 }
@@ -19,7 +22,7 @@ const EMPTY_VOCAB = compileVocab([]);
  * Words in, actions out. Pure and synchronous: easy to unit test and to run
  * anywhere (main thread, worker, server).
  *
- *   engine words → fillers/stutters → vocabulary → self-repairs → commands → actions
+ *   engine words → fillers/stutters → vocabulary → spoken symbols → self-repairs → commands → actions
  */
 export function processUtterance(words: Word[], opts: PipelineOptions = {}): Plan {
   const trace: TraceStep[] = [];
@@ -44,6 +47,13 @@ export function processUtterance(words: Word[], opts: PipelineOptions = {}): Pla
       const changes = next.filter((t) => t.tag?.kind === 'vocab').map((t) => `${t.tag!.original} → ${t.core}`);
       trace.push({ stage: 'vocab', text: toksToText(next), detail: changes.join(', ') });
     }
+    toks = next;
+  }
+
+  if (opts.symbols !== false) {
+    const next = applySymbols(toks);
+    const text = toksToText(next);
+    if (text !== toksToText(toks)) trace.push({ stage: 'symbols', text });
     toks = next;
   }
 

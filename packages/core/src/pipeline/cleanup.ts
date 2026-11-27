@@ -1,4 +1,5 @@
-import { capitalize, endsSentence, FUNCTION_WORDS, norm, surface, type Tok } from '../text/tokens';
+import { capitalize, COMMON_WORDS, decapitalize, endsSentence, FUNCTION_WORDS, norm, surface, toToks, type Tok } from '../text/tokens';
+import type { Word } from '../types';
 
 export interface CleanupOptions {
   /** 'safe' drops um/uh/er…; 'aggressive' also drops comma-fenced "you know", "like", "I mean". */
@@ -12,6 +13,8 @@ const SAFE_FILLERS = new Set(['um', 'umm', 'uh', 'uhh', 'uhm', 'er', 'erm', 'ah'
 const AGGRESSIVE_PHRASES = [['you', 'know'], ['i', 'mean'], ['like'], ['sort', 'of'], ['kind', 'of'], ['basically']];
 /** Doubled words that are often intentional. */
 const KEEP_DOUBLE = new Set(['had', 'that', 'very', 'no', 'yes', 'bye', 'really', 'ha', 'so', 'go', 'is', 'knock', 'there', 'well', 'now']);
+/** Spoken symbols are often doubled on purpose ("dash dash watch", "dot dot slash"). */
+const SYMBOL_WORDS = new Set(['dash', 'minus', 'hyphen', 'dot', 'slash', 'backslash', 'underscore', 'tilde']);
 
 /* ------------------------------------------------------------------ */
 /*  Fillers & stutters                                                 */
@@ -67,7 +70,7 @@ export function collapseRepeats(toks: Tok[]): Tok[] {
     const t = toks[i];
     const prev = out[out.length - 1];
     const n = norm(t.core);
-    if (prev && n && norm(prev.core) === n && !/[.!?;:]/.test(prev.trail) && !KEEP_DOUBLE.has(n)) {
+    if (prev && n && norm(prev.core) === n && !/[.!?;:]/.test(prev.trail) && !KEEP_DOUBLE.has(n) && !SYMBOL_WORDS.has(n)) {
       // "I, I think" / "the the" → keep the later one (it usually has the better casing/punct)
       if (/^\p{Lu}/u.test(prev.core)) t.core = capitalize(t.core);
       t.lead = prev.lead || t.lead;
@@ -80,7 +83,7 @@ export function collapseRepeats(toks: Tok[]): Tok[] {
       const b = out[out.length - 1];
       const c = toks[i];
       const d = toks[i + 1];
-      if (norm(a.core) === norm(c.core) && norm(b.core) === norm(d.core) && n && !a.trail && !b.trail.match(/[.!?]/)) {
+      if (norm(a.core) === norm(c.core) && norm(b.core) === norm(d.core) && n && !a.trail && !b.trail.match(/[.!?]/) && !SYMBOL_WORDS.has(n)) {
         i++; // skip c and d
         b.trail = d.trail;
         continue;
@@ -95,7 +98,16 @@ export function collapseRepeats(toks: Tok[]): Tok[] {
 /*  Spoken self-repair                                                 */
 /* ------------------------------------------------------------------ */
 
-type Cue = { words: string[]; strong: boolean };
+/**
+ * `cross`: the cue may start a new sentence and still repair the end of the
+ * previous one. Engines punctuate the pause before a correction as a full
+ * stop ("…to Redis. No, wait, Postgres."), and a pause long enough can even
+ * split it into a separate utterance.
+ */
+type Cue = { words: string[]; strong: boolean; cross: boolean };
+
+// "No, no." answers a question; "Make that a list." is a command.
+const NO_CROSS = new Set(['no no', 'make that', 'or rather']);
 
 const CUES: Cue[] = [
   ['no', 'wait', 'actually'],
@@ -113,8 +125,8 @@ const CUES: Cue[] = [
   ['make', 'that'],
   ['oops'],
 ]
-  .map((words) => ({ words, strong: true }))
-  .concat([['actually'], ['i', 'mean'], ['sorry'], ['rather'], ['no']].map((words) => ({ words, strong: false })))
+  .map((words) => ({ words, strong: true, cross: !NO_CROSS.has(words.join(' ')) }))
+  .concat([['actually'], ['i', 'mean'], ['sorry'], ['rather'], ['no']].map((words) => ({ words, strong: false, cross: false })))
   .sort((a, b) => b.words.length - a.words.length);
 
 const NUMBER_WORDS = new Set(
@@ -163,8 +175,8 @@ function matchCue(toks: Tok[], at: number): Cue | null {
         ok = false;
         break;
       }
-      // a sentence break inside the cue ends it
-      if (k < cue.words.length - 1 && /[.!?]/.test(t.trail)) {
+      // a sentence break inside the cue ends it ("No. Wait." is still one cue)
+      if (k < cue.words.length - 1 && /[.!?]/.test(t.trail) && !cue.cross) {
         ok = false;
         break;
       }
@@ -197,7 +209,14 @@ function repairOnce(toks: Tok[], notes: RepairNote[]): Tok[] | null {
     if (!cue) continue;
 
     const m = cue.words.length;
-    if (c - sentenceStart < 1) continue; // nothing to repair in this sentence
+    let scope = sentenceStart;
+    if (c - sentenceStart < 1) {
+      // Cue opens a sentence: it may repair the end of the previous one,
+      // unless that was a question ("Is it ready? No wait, …" is an answer).
+      if (!cue.cross || c === 0 || /\?/.test(toks[c - 1].trail)) continue;
+      scope = c - 1;
+      while (scope > 0 && !endsSentence(toks[scope - 1])) scope--;
+    }
 
     // the repair runs to the end of the sentence
     const Y = toks.slice(c + m, findSentenceEnd(toks, c + m) + 1);
@@ -212,21 +231,21 @@ function repairOnce(toks: Tok[], notes: RepairNote[]): Tok[] | null {
     let anchor = -1;
     const y0 = norm(Y[0].core);
     if (Y.length >= 2 || !FUNCTION_WORDS.has(y0)) {
-      for (let k = c - 1; k >= sentenceStart; k--) {
+      for (let k = c - 1; k >= scope; k--) {
         if (norm(toks[k].core) === y0) {
           anchor = k;
           break;
         }
       }
     }
-    const from = anchor >= 0 ? anchor : Math.max(sentenceStart, c - h);
+    const from = anchor >= 0 ? anchor : Math.max(scope, c - h);
     const reparandum = toks.slice(from, c);
     if (!reparandum.length) continue;
 
     if (!cue.strong) {
       if (!pauseBefore(toks, c)) continue;
       const head = Y.slice(0, h);
-      const sentenceInitialFrom = from === sentenceStart;
+      const sentenceInitialFrom = from === scope;
       const parallel =
         anchor >= 0 ||
         (isNumeric(reparandum[0]) && isNumeric(head[0])) ||
@@ -243,7 +262,10 @@ function repairOnce(toks: Tok[], notes: RepairNote[]): Tok[] | null {
     notes.push({ removed: removedText, replacement: replacementText });
 
     const firstY = { ...Y[0] };
-    if (from === sentenceStart && /^\p{Lu}/u.test(toks[from].core)) firstY.core = capitalize(firstY.core);
+    if (from === scope && /^\p{Lu}/u.test(toks[from].core)) firstY.core = capitalize(firstY.core);
+    // "…on Tuesday. No, wait. On Wednesday." → "on", not "On", mid-sentence
+    else if (from > scope && endsSentence(toks[c + m - 1]) && !firstY.tag && COMMON_WORDS.has(norm(firstY.core)))
+      firstY.core = decapitalize(firstY.core);
     firstY.lead = toks[from].lead || firstY.lead;
     // Tag the repaired head so the user can restore what they first said.
     const headOriginal = reparandum.map((t) => t.core).join(' ');
@@ -265,4 +287,17 @@ function repairOnce(toks: Tok[], notes: RepairNote[]): Tok[] | null {
 function findSentenceEnd(toks: Tok[], from: number): number {
   for (let k = from; k < toks.length; k++) if (endsSentence(toks[k])) return k;
   return toks.length - 1;
+}
+
+/**
+ * True when an utterance opens with a correction cue that can reach back into
+ * text dictated before it ("No wait, actually Postgres."). The session uses
+ * this to re-run the previous utterance and this one together.
+ */
+export function startsWithRepairCue(words: Word[]): boolean {
+  const toks = toToks(words);
+  let i = 0;
+  while (i < toks.length && SAFE_FILLERS.has(norm(toks[i].core))) i++;
+  const cue = matchCue(toks, i);
+  return !!cue && cue.cross && i + cue.words.length < toks.length;
 }

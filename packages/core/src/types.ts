@@ -138,7 +138,7 @@ export type Action =
   | { type: 'clear' };
 
 export interface TraceStep {
-  stage: 'engine' | 'cleanup' | 'vocab' | 'repair' | 'command' | 'insert';
+  stage: 'engine' | 'cleanup' | 'vocab' | 'symbols' | 'repair' | 'command' | 'insert';
   text: string;
   detail?: string;
 }
