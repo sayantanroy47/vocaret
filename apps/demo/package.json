@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "server": "node server/parakeet-server.mjs",
     "build": "vite build",
     "typecheck": "tsc -p tsconfig.json"
   },

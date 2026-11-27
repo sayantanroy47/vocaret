@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
-import { decodeToPcm, webSpeechEngine, type DictationEvent, type SttEngine, type VocabEntry, type TraceStep } from '@parlance/core';
+import { decodeToPcm, httpEngine, webSpeechEngine, type DictationEvent, type SttEngine, type VocabEntry, type TraceStep } from '@parlance/core';
 import { DictationOverlay, MicButton, useDictation } from '@parlance/react';
-import { whisperEngine } from '@parlance/whisper';
+
+// Native Parakeet Ultra, served locally by apps/demo/server/parakeet-server.mjs.
+const PARAKEET_URL = 'http://localhost:5180/transcribe';
 
 const DEFAULT_VOCAB = `Redis
 Postgres
@@ -39,8 +41,11 @@ function parseVocab(src: string): VocabEntry[] {
 type Msg = { id: number; text: string };
 
 export function App() {
-  const [engineKind, setEngineKind] = useState<'whisper' | 'webspeech'>('whisper');
-  const engine: SttEngine = useMemo(() => (engineKind === 'whisper' ? whisperEngine() : webSpeechEngine()), [engineKind]);
+  const [engineKind, setEngineKind] = useState<'parakeet' | 'webspeech'>('parakeet');
+  const engine: SttEngine = useMemo(
+    () => (engineKind === 'parakeet' ? httpEngine({ url: PARAKEET_URL, id: 'parakeet' }) : webSpeechEngine()),
+    [engineKind],
+  );
   const [draft, setDraft] = useState('');
   const [messages, setMessages] = useState<Msg[]>([
     { id: 0, text: 'Hold ⌥ Space (or click the mic) and talk. Say “send it” to send, “scratch that” to undo, “replace X with Y” to edit.' },
@@ -94,7 +99,7 @@ export function App() {
           <label className="engine">
             Engine
             <select value={engineKind} onChange={(e) => setEngineKind(e.target.value as any)} disabled={dictation.listening}>
-              <option value="whisper">On-device Whisper (audio stays local)</option>
+              <option value="parakeet">Parakeet Ultra (native, local server)</option>
               <option value="webspeech">Browser Web Speech API</option>
             </select>
           </label>
@@ -166,11 +171,11 @@ export function App() {
             </button>
           </div>
           <div className="samples">
-            <span>Real audio through Whisper:</span>
-            <button onMouseDown={(e) => e.preventDefault()} onClick={() => feedSample('a.wav')} disabled={engineKind !== 'whisper'}>
+            <span>Real audio through the engine:</span>
+            <button onMouseDown={(e) => e.preventDefault()} onClick={() => feedSample('a.wav')} disabled={engineKind === 'webspeech'}>
               sample A
             </button>
-            <button onMouseDown={(e) => e.preventDefault()} onClick={() => feedSample('b.wav')} disabled={engineKind !== 'whisper'}>
+            <button onMouseDown={(e) => e.preventDefault()} onClick={() => feedSample('b.wav')} disabled={engineKind === 'webspeech'}>
               sample B
             </button>
           </div>
