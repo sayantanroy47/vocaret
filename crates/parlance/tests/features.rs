@@ -245,7 +245,7 @@ fn real_model_transcribes_speech() {
     assert!(info.capabilities.language_select && info.capabilities.prompt, "{info:?}");
 
     for vad in [VadMode::Energy, VadMode::Silero, VadMode::Auto] {
-        let (rate, pcm) = read_wav_mono16(&repo_file("apps/demo/public/samples/a.wav"));
+        let (rate, pcm) = read_wav_mono16(&repo_file("native/tests/samples/a.wav"));
         let mut sc = SessionConfig::new(model.id());
         sc.input_sample_rate = rate;
         sc.vad_mode = vad;
@@ -302,7 +302,7 @@ fn parakeet_model_transcribes_speech() {
     assert_eq!(info.family, "parakeet", "{info:?}");
     assert!(!info.capabilities.language_select && info.capabilities.vocabulary_bias, "{info:?}");
 
-    let (rate, pcm) = read_wav_mono16(&repo_file("apps/demo/public/samples/a.wav"));
+    let (rate, pcm) = read_wav_mono16(&repo_file("native/tests/samples/a.wav"));
     let mut sc = SessionConfig::new(model.id());
     sc.input_sample_rate = rate;
     sc.languages = vec!["en".into(), "de".into()];

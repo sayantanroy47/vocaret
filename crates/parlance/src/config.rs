@@ -527,23 +527,29 @@ pub struct CleanupFlags {
     pub repeats: bool,
     /// Punctuation and sentence-start capitals after removals.
     pub hygiene: bool,
-    /// Opt-in: "to Tom, no wait, to Jerry" -> "to Jerry".
+    /// "to Tom, no wait, to Jerry" -> "to Jerry"; "30 seconds, sorry, 60
+    /// seconds" -> "60 seconds". A correction spoken as its own utterance
+    /// replaces the previous final ([`Join::Replace`](crate::Join::Replace)).
     pub self_correction: bool,
     /// Opt-in: "comma", "new line" -> `,`, line break.
     pub spoken_punctuation: bool,
     /// Opt-in: number words to digits, "percent" -> `%`.
     pub numbers: bool,
+    /// "src slash app dot tsx" -> `src/app.tsx`, "dash dash watch" ->
+    /// `--watch`, "dash m" -> `-m`, "slash compact" -> `/compact`.
+    pub spoken_symbols: bool,
 }
 
 impl CleanupFlags {
-    /// The library default: fillers, repeats, hygiene.
+    /// The library default: fillers, repeats, hygiene, self-correction, spoken symbols.
     pub const DEFAULT: CleanupFlags = CleanupFlags {
         fillers: true,
         repeats: true,
         hygiene: true,
-        self_correction: false,
+        self_correction: true,
         spoken_punctuation: false,
         numbers: false,
+        spoken_symbols: true,
     };
     /// Every rule.
     pub const ALL: CleanupFlags = CleanupFlags {
@@ -553,6 +559,7 @@ impl CleanupFlags {
         self_correction: true,
         spoken_punctuation: true,
         numbers: true,
+        spoken_symbols: true,
     };
     /// No rule.
     pub const NONE: CleanupFlags = CleanupFlags {
@@ -562,6 +569,7 @@ impl CleanupFlags {
         self_correction: false,
         spoken_punctuation: false,
         numbers: false,
+        spoken_symbols: false,
     };
 
     /// Returns a copy with `fillers` set (the struct is `#[non_exhaustive]`, so
@@ -606,6 +614,13 @@ impl CleanupFlags {
         self
     }
 
+    /// Returns a copy with `spoken_symbols` set (the struct is `#[non_exhaustive]`, so
+    /// other crates build values from the constants with these).
+    pub const fn with_spoken_symbols(mut self, on: bool) -> Self {
+        self.spoken_symbols = on;
+        self
+    }
+
     /// The `PARLANCE_CLEANUP_*` rule bits.
     pub fn bits(self) -> u32 {
         let mut b = 0;
@@ -616,6 +631,7 @@ impl CleanupFlags {
             (self.self_correction, sys::PARLANCE_CLEANUP_SELF_CORRECTION),
             (self.spoken_punctuation, sys::PARLANCE_CLEANUP_SPOKEN_PUNCTUATION),
             (self.numbers, sys::PARLANCE_CLEANUP_NUMBERS),
+            (self.spoken_symbols, sys::PARLANCE_CLEANUP_SPOKEN_SYMBOLS),
         ] {
             if on {
                 b |= bit;
@@ -632,6 +648,7 @@ impl CleanupFlags {
             self_correction: b & sys::PARLANCE_CLEANUP_SELF_CORRECTION != 0,
             spoken_punctuation: b & sys::PARLANCE_CLEANUP_SPOKEN_PUNCTUATION != 0,
             numbers: b & sys::PARLANCE_CLEANUP_NUMBERS != 0,
+            spoken_symbols: b & sys::PARLANCE_CLEANUP_SPOKEN_SYMBOLS != 0,
         }
     }
 }
@@ -641,7 +658,8 @@ const CLEANUP_RULE_BITS: u32 = sys::PARLANCE_CLEANUP_FILLERS
     | sys::PARLANCE_CLEANUP_HYGIENE
     | sys::PARLANCE_CLEANUP_SELF_CORRECTION
     | sys::PARLANCE_CLEANUP_SPOKEN_PUNCTUATION
-    | sys::PARLANCE_CLEANUP_NUMBERS;
+    | sys::PARLANCE_CLEANUP_NUMBERS
+    | sys::PARLANCE_CLEANUP_SPOKEN_SYMBOLS;
 
 /// The cleanup ("polish") stage: `cleanup` of `parlance_session_config`.
 ///
@@ -651,7 +669,8 @@ const CLEANUP_RULE_BITS: u32 = sys::PARLANCE_CLEANUP_FILLERS
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
 pub enum Cleanup {
-    /// The library default, [`CleanupFlags::DEFAULT`]: fillers, repeats, hygiene.
+    /// The library default, [`CleanupFlags::DEFAULT`]: fillers, repeats, hygiene,
+    /// self-correction, spoken symbols.
     #[default]
     Default,
     /// No cleanup: `text` equals `verbatim_text`.
@@ -1127,8 +1146,8 @@ mod tests {
         assert_eq!(Cleanup::Off.to_c().unwrap(), sys::PARLANCE_CLEANUP_OFF);
         assert_eq!(Cleanup::Custom(CleanupFlags::DEFAULT).to_c().unwrap(), sys::PARLANCE_CLEANUP_DEFAULT);
         assert_eq!(Cleanup::Custom(CleanupFlags::NONE).to_c().unwrap(), sys::PARLANCE_CLEANUP_OFF);
-        assert_eq!(Cleanup::Custom(CleanupFlags::ALL).to_c().unwrap(), 0x3f);
-        for bits in [0u32, 0x01, 0x07, 0x3f, 0x28, sys::PARLANCE_CLEANUP_OFF] {
+        assert_eq!(Cleanup::Custom(CleanupFlags::ALL).to_c().unwrap(), 0x7f);
+        for bits in [0u32, 0x01, 0x07, 0x3f, 0x28, 0x4f, 0x7f, sys::PARLANCE_CLEANUP_OFF] {
             let c = Cleanup::from_bits(bits).unwrap();
             assert_eq!(Cleanup::from_bits(c.to_c().unwrap()).unwrap(), c, "{bits:#x}");
             if bits != 0 {
@@ -1136,7 +1155,7 @@ mod tests {
             }
         }
         assert!(matches!(Cleanup::from_bits(0x8000_0001), Err(Error::InvalidRequest { .. })));
-        assert!(matches!(Cleanup::from_bits(0x40), Err(Error::InvalidRequest { .. })));
+        assert!(matches!(Cleanup::from_bits(0x100), Err(Error::InvalidRequest { .. })));
         assert_eq!(Cleanup::Default.flags(), CleanupFlags::DEFAULT);
 
         assert_eq!(EndpointOpenSilence::Default.to_c().unwrap(), 0);

@@ -2,7 +2,21 @@
 
 #include "common.h"
 
+#include <set>
+
 namespace parlance {
+
+bool is_function_word_en(const std::string &norm) {
+    static const std::set<std::string> s = {
+        "a",     "an",     "the",   "and",   "or",     "but",   "so",    "to",    "of",    "in",    "on",
+        "at",    "for",    "with",  "from",  "by",     "as",    "into",  "onto",  "over",  "under", "about",
+        "after", "before", "than",  "then",  "that",   "this",  "these", "those", "is",    "are",   "was",
+        "were",  "be",     "been",  "it",    "its",    "we",    "you",   "they",  "i",     "he",    "she",
+        "our",   "your",   "their", "my",    "me",     "us",    "them",  "if",    "when",  "while", "because",
+        "which", "who",    "whom",  "whose", "not",    "do",    "does",  "did",   "have",  "has",   "had",
+        "will",  "would",  "can",   "could", "should", "must",  "am"};
+    return s.count(norm) > 0;
+}
 
 namespace {
 

@@ -41,4 +41,9 @@ std::string separator_between(const Word &prev, const Word &w);
 
 void fill_norms(std::vector<Word> &words);
 
+// English function words (articles, prepositions, pronouns, auxiliaries) on a
+// normalised word: where a spoken repair's head ends, what a spoken symbol or
+// a vocabulary term never swallows ("red is" is not "Redis").
+bool is_function_word_en(const std::string &norm);
+
 } // namespace parlance

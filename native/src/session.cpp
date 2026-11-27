@@ -284,6 +284,9 @@ parlance_status Session::reset() {
         last_lang = cfg.initial_language;
         transcript.clear();
         final_close_pos = std::string::npos;
+        final_start_pos = std::string::npos;
+        final_words.clear();
+        final_end_sample = 0;
         finishing = cancelled = ingest_drained = false;
         waiting_room = false;
         state = PARLANCE_STATE_LISTENING;

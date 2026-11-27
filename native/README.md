@@ -244,8 +244,8 @@ decode.cpp       scheduling, quality/language strategy, guard, stabilisation, co
 backend.h        Backend interface + capabilities; backend_whisper.cpp, backend_parakeet.cpp, backend_fake.cpp
 langguess.*      language estimate from decoded text (backends without language ID)
 vocabfix.*       post-hoc vocabulary correction (backends without a prompt)
-cleanup.*        cleanup stage: fillers, repeats, hygiene, opt-in self-correction /
-                 spoken punctuation / numbers (en, de)
+cleanup.*        cleanup stage: fillers, repeats, hygiene, self-correction, spoken
+                 symbols; opt-in spoken punctuation / numbers (en, de)
 resampler.*      streaming Kaiser-windowed sinc resampler (any rate -> 16 kHz)
 vad.*            energy/spectral VAD; Silero via whisper_vad_* (one context per session)
 level.*          RMS/peak/8 bands + wait-free seqlock snapshot

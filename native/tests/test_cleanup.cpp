@@ -9,11 +9,15 @@
 
 #include "cleanup.h"
 #include "text.h"
+#include "vocabfix.h"
 
 namespace {
 
 constexpr uint32_t D = parlance::kCleanDefault;
-constexpr uint32_t SC = D | parlance::kCleanSelfCorrection;
+// The rules before self-correction and spoken symbols became default.
+constexpr uint32_t BASE = parlance::kCleanFillers | parlance::kCleanRepeats | parlance::kCleanHygiene;
+constexpr uint32_t SC = BASE | parlance::kCleanSelfCorrection;
+constexpr uint32_t SYM = BASE | parlance::kCleanSpokenSymbols;
 constexpr uint32_t SP = parlance::kCleanHygiene | parlance::kCleanSpokenPunctuation;
 constexpr uint32_t NUM = parlance::kCleanHygiene | parlance::kCleanNumbers;
 
@@ -88,14 +92,49 @@ const Case kCases[] = {
     {"en", D, "Wait...", "Wait..."},
     {"en", D, "Really?!", "Really?!"},
     {"en", D, "\"Um, hello,\" she said.", "\"Hello,\" she said."},
-    // self-correction (opt-in)
-    {"en", D, "Send it to Tom, no wait, to Jerry.", "Send it to Tom, no wait, to Jerry."},
+    // self-correction
+    {"en", BASE, "Send it to Tom, no wait, to Jerry.", "Send it to Tom, no wait, to Jerry."},
+    {"en", D, "Send it to Tom, no wait, to Jerry.", "Send it to Jerry."},
+    // ... as engines punctuate it: a full stop before the cue, or inside it
+    {"en", SC, "Meet on Tuesday. No, wait, on Wednesday.", "Meet on Wednesday."},
+    {"en", SC, "Let's move sessions to Redis. No, wait, actually Postgres.", "Let's move sessions to Postgres."},
+    {"en", SC, "Meet on Tuesday. No. Wait. On Wednesday.", "Meet on Wednesday."},
+    // weak cues need a pause and a parallel repair
+    {"en", SC, "Set the timeout to 30 seconds, sorry, 60 seconds.", "Set the timeout to 60 seconds."},
+    {"en", SC, "Set the timeout to thirty <gap> sorry sixty seconds.", "Set the timeout to sixty seconds."},
+    {"en", SC, "Sorry, I'm late.", "Sorry, I'm late."},
+    {"en", SC, "I'm sorry, John left.", "I'm sorry, John left."},
+    {"en", SC, "It works, actually, pretty well.", "It works, actually, pretty well."},
+    // an answer to a question is not a correction
+    {"en", SC, "Is it ready? No wait, not yet.", "Is it ready? No wait, not yet."},
+    {"en", SC, "Did it pass? No, no, it failed.", "Did it pass? No, no, it failed."},
+    // "scratch that" opening a sentence drops the previous one
+    {"en", SC, "Ship it today. Scratch that, ship it tomorrow.", "Ship it tomorrow."},
     {"en", SC, "Send it to Tom, no wait, to Jerry.", "Send it to Jerry."},
     {"en", SC, "Move the store to Redis, no wait, actually Postgres, and update the hook.", "Move the store to Postgres, and update the hook."},
     {"en", SC, "It is actually fine.", "It is actually fine."},
     {"en", SC, "Meet at three, I mean four.", "Meet at four."},
     {"en", SC, "No wait, that's fine.", "No wait, that's fine."},
     {"en", SC, "Book the flight, sorry I mean the train.", "Book the train."},
+    // spoken symbols
+    {"en", SYM, "Open source slash components slash app dot tsx.", "Open source/components/app.tsx."},
+    {"en", SYM, "cd dot dot slash lib", "cd ../lib"},
+    {"en", SYM, "Edit the dot env file.", "Edit the .env file."},
+    {"en", SYM, "Run npm test dash dash watch.", "Run npm test --watch."},
+    {"en", SYM, "Run npm test dash, dash, watch.", "Run npm test --watch."},
+    {"en", SYM, "Run git commit dash m.", "Run git commit -m."},
+    {"en", SYM, "Try ls minus la.", "Try ls -la."},
+    {"en", SYM, "Type slash review please.", "Type /review please."},
+    {"en", SYM, "Type slash /review now.", "Type /review now."},
+    {"en", SYM, "Check the payments dash service logs.", "Check the payments-service logs."},
+    {"en", SYM, "Use snake underscore case.", "Use snake_case."},
+    {"en", SYM, "Add a dash of salt.", "Add a dash of salt."},
+    {"en", SYM, "Five minus two is three.", "Five minus two is three."},
+    {"en", SYM, "Use a slash.", "Use a slash."},
+    {"en", SYM, "It ends with a dot.", "It ends with a dot."},
+    // the repeat rule keeps doubled symbols for it
+    {"en", D, "Run npm test dash dash watch.", "Run npm test --watch."},
+    {"en", BASE, "dash dash watch", "dash dash watch"},
     // spoken punctuation (opt-in)
     {"en", D, "Hello comma how are you", "Hello comma how are you"},
     {"en", SP, "Hello comma how are you question mark", "Hello, how are you?"},
@@ -173,7 +212,8 @@ const Case kCases[] = {
     {"de", D, "Wirklich?!", "Wirklich?!"},
     {"de", D, "Na ja...", "Na ja..."},
     // self-correction (opt-in)
-    {"de", D, "Schick es an Tom, nein warte, an Jerry.", "Schick es an Tom, nein warte, an Jerry."},
+    {"de", BASE, "Schick es an Tom, nein warte, an Jerry.", "Schick es an Tom, nein warte, an Jerry."},
+    {"de", SC, "Wir treffen uns am Dienstag. Nein, warte, am Mittwoch.", "Wir treffen uns am Mittwoch."},
     {"de", SC, "Schick es an Tom, nein warte, an Jerry.", "Schick es an Jerry."},
     {"de", SC, "Nimm Redis, nein warte, doch Postgres.", "Nimm Postgres."},
     {"de", SC, "Wir treffen uns um drei, ich meine vier.", "Wir treffen uns um vier."},
@@ -306,9 +346,43 @@ void test_events() {
     t::Engine eng;
     eng.load("m", "fake:");
     parlance_session_config c = t::session_config();
-    c.cleanup = 0x40;
+    c.cleanup = 0x100;
     parlance_session *s = nullptr;
     CHECK_ST(parlance_session_open(eng.e, &c, &s), PARLANCE_ERR_INVALID_CONFIG);
+}
+
+// The session re-runs the previous FINAL with one that opens with a
+// correction cue; only strong cues that may cross sentences qualify.
+void test_correction_cue() {
+    auto starts = [](const char *s) { return parlance::starts_with_correction(make_words(s), "en"); };
+    CHECK(starts("No wait, actually Postgres."));
+    CHECK(starts("Uh, no wait, on Wednesday."));
+    CHECK(starts("No, wait. On Wednesday."));
+    CHECK(!starts("No wait."));          // nothing to repair with
+    CHECK(!starts("Sorry, I'm late."));  // weak cue
+    CHECK(!starts("No, no, it failed.")); // an answer
+    CHECK(!starts("Let's use Postgres."));
+    CHECK(parlance::starts_with_correction(make_words("Nein, warte, am Mittwoch."), "de"));
+}
+
+// Vocabulary correction: spelling and sound for unsure words, sound-alike
+// splits even when sure, never across a function word.
+void test_vocabulary() {
+    const std::vector<std::string> vocab = {"Redis", "Postgres", "kubectl"};
+    auto fix = [&](const char *s) {
+        std::vector<parlance::Word> w = make_words(s); // conf 0.9, "@low" 0.3
+        parlance::correct_vocabulary(w, vocab);
+        return parlance::join_words(w);
+    };
+    auto expect = [&](const char *in, const char *out) {
+        const std::string got = fix(in);
+        if (got != out) std::fprintf(stderr, "vocab '%s'\n   got      '%s'\n   expected '%s'\n", in, got.c_str(), out);
+        CHECK(got == out);
+    };
+    expect("Move the data to post grace today.", "Move the data to Postgres today.");
+    expect("Store sessions in readies@low now.", "Store sessions in Redis now.");
+    expect("The light was red is what I said.", "The light was red is what I said.");
+    expect("We post updates daily.", "We post updates daily.");
 }
 
 } // namespace
@@ -316,5 +390,7 @@ void test_events() {
 int main() {
     test_table();
     test_events();
+    test_correction_cue();
+    test_vocabulary();
     return t::finish("test_cleanup");
 }

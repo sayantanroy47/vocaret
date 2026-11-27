@@ -225,7 +225,7 @@ void parse_session_config(const parlance_session_config &c, SessionConfig &out) 
     } else {
         const uint32_t known = PARLANCE_CLEANUP_FILLERS | PARLANCE_CLEANUP_REPEATS | PARLANCE_CLEANUP_HYGIENE |
                                PARLANCE_CLEANUP_SELF_CORRECTION | PARLANCE_CLEANUP_SPOKEN_PUNCTUATION |
-                               PARLANCE_CLEANUP_NUMBERS;
+                               PARLANCE_CLEANUP_NUMBERS | PARLANCE_CLEANUP_SPOKEN_SYMBOLS;
         if (c.cleanup & ~known) fail(PARLANCE_ERR_INVALID_CONFIG, "cleanup has unknown bits");
         out.cleanup = c.cleanup;
     }

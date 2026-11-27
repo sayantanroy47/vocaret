@@ -256,14 +256,16 @@ fillers ("um", "uh", German "äh"), stutters and restarts ("I I think", "we
 should we should go") and the punctuation/capitals around what it removed.
 `text` is the cleaned text, and `verbatim_text` is what the model wrote. Removed
 words stay in `Transcript::words` with `removed: true`, so a UI can offer to
-restore them. Three more rules are opt-in: self-correction ("to Tom, no wait,
-to Jerry" becomes "to Jerry"), spoken punctuation ("comma", "new line") and
-numbers ("twenty percent" becomes "20%").
+restore them. Also on by default: self-correction ("to Tom, no wait, to Jerry"
+becomes "to Jerry"; "30 seconds, sorry, 60 seconds" becomes "60 seconds") and
+spoken symbols ("src slash app dot tsx" becomes `src/app.tsx`, "dash dash
+watch" becomes `--watch`). Two rules are opt-in: spoken punctuation ("comma",
+"new line") and numbers ("twenty percent" becomes "20%").
 
 ```rust
 # fn f(sc: &mut parlance::SessionConfig) {
 use parlance::{Cleanup, CleanupFlags};
-sc.cleanup = Cleanup::Default;                                                   // fillers, repeats, hygiene
+sc.cleanup = Cleanup::Default;                                                   // fillers, repeats, hygiene, self-correction, symbols
 sc.cleanup = Cleanup::Off;                                                       // text == verbatim_text
 sc.cleanup = Cleanup::Custom(CleanupFlags::DEFAULT.with_numbers(true));          // add a rule
 # }
@@ -319,6 +321,11 @@ final of the take, in `join`:
   only a pause, and the transcript already has the corrected punctuation.
 - `Join::None`: a final without text (a rejected utterance). Nothing joins and
   the transcript is unchanged.
+- `Join::Replace`: the user corrected the previous final in a new utterance
+  ("...to Redis." <pause> "No wait, Postgres."). This `text` is the corrected
+  whole and replaces the previous final's text; `words` cover both
+  utterances. Only with self-correction, which is also why
+  `transcript_stable` then stops before the last final.
 
 If you build text from `text` yourself instead of using `transcript`, follow
 `join`. Values newer than this crate arrive as `Join::Unknown(n)`.
@@ -447,7 +454,7 @@ equal the native `*_init` values, and a test checks this field by field. See
   fake-only build, or plain `cargo test --workspace` for the full build.
 - **Fake backend:** the integration tests use the core's fake backend (model
   path `fake:<script>`, no file needed).
-- **Real models:** both transcribe `apps/demo/public/samples/a.wav`. Set
+- **Real models:** both transcribe `native/tests/samples/a.wav`. Set
   `PARLANCE_SKIP_REAL_MODEL=1` to skip them.
   - `parakeet_model_transcribes_speech` uses Parakeet Ultra q6_k
     (`models/ggml-parakeet-ultra-q6_k.bin`, falling back to TDT 0.6b v3 q4_k, or

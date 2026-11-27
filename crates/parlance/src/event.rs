@@ -122,6 +122,11 @@ pub enum Join {
     /// A final without text (rejected utterance): nothing joins and the
     /// running transcript is unchanged.
     None,
+    /// The user corrected the previous final in a new utterance ("...to
+    /// Redis." <pause> "No wait, Postgres."): this final's text is the
+    /// corrected whole and replaces the previous final's text. Its words cover
+    /// both utterances. Needs [`CleanupFlags::self_correction`](crate::CleanupFlags).
+    Replace,
     /// A value this version of the crate does not know.
     Unknown(u32),
 }
@@ -133,6 +138,7 @@ impl Join {
             sys::PARLANCE_JOIN_SENTENCE => Join::Sentence,
             sys::PARLANCE_JOIN_CONTINUE => Join::Continue,
             sys::PARLANCE_JOIN_NONE => Join::None,
+            sys::PARLANCE_JOIN_REPLACE => Join::Replace,
             other => Join::Unknown(other),
         }
     }

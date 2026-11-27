@@ -52,7 +52,8 @@ const char *kUsage =
     "  --no-guard                 disable the hallucination guard\n"
     "  --endpoint-open-ms <ms|off> endpoint silence while the text is mid-sentence (default 1000)\n"
     "  --cleanup <list>           cleanup stage: default | off | comma list of fillers, repeats,\n"
-    "                             hygiene, self, punct, numbers (default: fillers,repeats,hygiene)\n"
+    "                             hygiene, self, symbols, punct, numbers\n"
+    "                             (default: fillers,repeats,hygiene,self,symbols)\n"
     "  --warmup                   run a dummy decode after loading\n"
     "  --json                     one JSON object per event and a summary per file (stdout)\n"
     "  --log-level off|error|warn|info|debug   library log level, to stderr (default warn)\n";
@@ -232,6 +233,7 @@ bool parse_args(int argc, char **argv, Options &o, std::string &err) {
                     else if (k == "self") o.cleanup |= PARLANCE_CLEANUP_SELF_CORRECTION;
                     else if (k == "punct") o.cleanup |= PARLANCE_CLEANUP_SPOKEN_PUNCTUATION;
                     else if (k == "numbers") o.cleanup |= PARLANCE_CLEANUP_NUMBERS;
+                    else if (k == "symbols") o.cleanup |= PARLANCE_CLEANUP_SPOKEN_SYMBOLS;
                     else {
                         std::fprintf(stderr, "--cleanup: unknown rule '%s'\n", k.c_str());
                         return false;
@@ -273,6 +275,7 @@ struct FileStats {
     bool finished = false;
     int errors = 0;
     std::string transcript;
+    size_t last_final_start = 0; // where the last FINAL's text begins in `text` (PARLANCE_JOIN_REPLACE)
 };
 
 void print_event(const Options &o, const std::string &file, const parlance_event *ev, double t_rel) {
@@ -361,7 +364,10 @@ void handle_event(const Options &o, const std::string &file, parlance_event *ev,
         fs.n_utterances++;
         fs.transcript = ev->transcript;
         if (ev->text[0]) {
+            // A correction spoken as its own utterance replaces the previous FINAL.
+            if (ev->join == PARLANCE_JOIN_REPLACE) fs.text.resize(fs.last_final_start);
             if (!fs.text.empty()) fs.text += " ";
+            fs.last_final_start = fs.text.empty() ? 0 : fs.text.size() - 1;
             fs.text += ev->text;
         }
         if (ev->language[0] &&

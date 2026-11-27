@@ -479,10 +479,14 @@ typedef struct parlance_session_config {
 #define PARLANCE_CLEANUP_FILLERS            0x01u /* uh, um, erm, hmm, mhm; äh, ähm, öh, öhm, hm (German "um"/"er" are kept) */
 #define PARLANCE_CLEANUP_REPEATS            0x02u /* stutters/restarts: "I I think", "we should we should go"; "very very" stays */
 #define PARLANCE_CLEANUP_HYGIENE            0x04u /* punctuation and sentence-start capitals after removals */
-#define PARLANCE_CLEANUP_SELF_CORRECTION    0x08u /* opt-in: "to Tom, no wait, to Jerry" -> "to Jerry"; "ich meine" */
+#define PARLANCE_CLEANUP_SELF_CORRECTION    0x08u /* "to Tom, no wait, to Jerry" -> "to Jerry"; "30 seconds, sorry, 60
+                                                     seconds"; "ich meine". A correction spoken as its own
+                                                     utterance rewrites the previous FINAL (PARLANCE_JOIN_REPLACE) */
 #define PARLANCE_CLEANUP_SPOKEN_PUNCTUATION 0x10u /* opt-in: "comma", "new line"; "Komma", "neue Zeile" */
 #define PARLANCE_CLEANUP_NUMBERS            0x20u /* opt-in: number words to digits, "percent"/"Prozent" -> "%" */
-#define PARLANCE_CLEANUP_DEFAULT            0x07u
+#define PARLANCE_CLEANUP_SPOKEN_SYMBOLS     0x40u /* "src slash app dot tsx" -> "src/app.tsx", "dash dash watch" ->
+                                                     "--watch", "dash m" -> "-m", "slash compact" -> "/compact" */
+#define PARLANCE_CLEANUP_DEFAULT            0x4Fu /* fillers, repeats, hygiene, self-correction, spoken symbols */
 #define PARLANCE_CLEANUP_OFF                0x80000000u
 
 #define PARLANCE_ENDPOINT_OPEN_OFF 0xFFFFFFFFu
@@ -623,7 +627,9 @@ typedef struct parlance_event {
     /* PARTIAL, FINAL: bytes of `transcript` that no later event of this
      * generation changes. They cover finished utterances only, up to (not
      * including) the closing punctuation of the last FINAL, which the next
-     * FINAL may still replace; never the separator before the live PARTIAL
+     * FINAL may still replace. With PARLANCE_CLEANUP_SELF_CORRECTION they stop
+     * before the last FINAL instead (and its separator): the next FINAL may
+     * correct it (PARLANCE_JOIN_REPLACE). Never the separator before the live PARTIAL
      * and never the utterance in progress (its FINAL may still rewrite even
      * words that PARTIAL stable_bytes reported settled: the FINAL-only
      * cleanup rules, or a rejected utterance). */
@@ -644,6 +650,9 @@ typedef struct parlance_event {
                                      ".", "?" or "!" was a pause, not a sentence end (the transcript
                                      has the corrected punctuation) */
 #define PARLANCE_JOIN_NONE     3u /* a FINAL without text: nothing joins (the transcript is unchanged) */
+#define PARLANCE_JOIN_REPLACE  4u /* this FINAL replaces the previous FINAL's text: the user corrected it in
+                                     a new utterance ("…to Redis." <pause> "No wait, Postgres."). `text` is
+                                     the corrected whole, `words` (with word_details) cover both utterances */
 
 /* Take the next event.
  *   timeout_ms == 0                     never waits

@@ -1,6 +1,0 @@
-node_modules/
-dist/
-*.tgz
-.vite/
-*.log
-.DS_Store

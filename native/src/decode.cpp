@@ -30,6 +30,13 @@ constexpr float kLangSwitchMarginShort = 0.45f; // ... with less than 2 s of spe
 constexpr float kRunnerUpCloseness = 0.25f;
 constexpr float kLowConfidence = 0.55f;    // mean token probability that triggers the fallback
 constexpr float kUncertainWord = 0.45f;
+// A FINAL opening with a correction cue may rewrite the previous one when it
+// started at most this long after it.
+constexpr uint64_t kCorrectionWindowMs = 15000;
+// Short utterances where the model is this unsure of every word are noise
+// (breath, keyboard, a voice in the background), not speech.
+constexpr float kNoiseConf = 0.5f;
+constexpr size_t kNoiseMaxWords = 3;
 constexpr int32_t kStableRightContextMs = 1000; // a word settles only with this much audio after it
 constexpr uint32_t kLidSliceMs = 3000;      // language-ID pre-pass slice
 constexpr uint64_t kRetryVoicedMs = 1000;   // empty result with this much voiced speech: try the runner-up language
@@ -1082,6 +1089,25 @@ namespace {
 
 uint32_t clamp_u32(int64_t v) { return v < 0 ? 0u : (v > 0xFFFFFFFFll ? 0xFFFFFFFFu : static_cast<uint32_t>(v)); }
 
+// End of the settled part of the running transcript: up to the last FINAL's
+// closing punctuation, or with self-correction up to the last FINAL itself
+// (the next one may correct it).
+size_t transcript_stable_end(const Session &s) {
+    if ((s.cfg.cleanup & kCleanSelfCorrection) && s.final_start_pos != std::string::npos) return s.final_start_pos;
+    return s.final_close_pos != std::string::npos ? s.final_close_pos : s.transcript.size();
+}
+
+// Utterance-relative word times -> the session's audio clock.
+void to_session_clock(std::vector<Word> &words, const UttText &tr) {
+    const int64_t base = static_cast<int64_t>(tr.start_sample / kSamplesPerMs);
+    for (auto &w : words) {
+        const int64_t t0 = base + std::max<int64_t>(0, w.t0_ms);
+        const int64_t t1 = base + std::max<int64_t>(std::max<int64_t>(0, w.t0_ms), w.t1_ms);
+        w.t0_ms = static_cast<int32_t>(clamp_u32(t0));
+        w.t1_ms = static_cast<int32_t>(clamp_u32(t1));
+    }
+}
+
 // Display words of an open utterance and the length of its settled prefix:
 // committed phrases, then each provisional phrase's promised words while
 // every earlier word is settled, then the live window's stable words.
@@ -1189,8 +1215,7 @@ bool emit_partial(Session &s, LiveWindow &w, float confidence, uint32_t decode_m
     // Finished utterances only: the utterance in progress (even its settled
     // words) is live until its FINAL, which the FINAL-only cleanup rules or a
     // rejection may change; nor is the separator before it settled.
-    ev.transcript_stable = static_cast<uint32_t>(s.final_close_pos != std::string::npos ? s.final_close_pos
-                                                                                         : s.transcript.size());
+    ev.transcript_stable = static_cast<uint32_t>(transcript_stable_end(s));
     if (!ev.transcript.empty()) ev.transcript += " ";
     ev.transcript += text;
     ev.text = std::move(text);
@@ -1216,11 +1241,18 @@ bool emit_partial(Session &s, LiveWindow &w, float confidence, uint32_t decode_m
 // previous one: if the model did not end a sentence there, the previous
 // FINAL's closing punctuation was a pause and is replaced in the transcript
 // by what the model wrote in context ("," or nothing).
-void append_transcript(Session &s, const UttText &tr, EventSpec &ev) {
+// With `replace` the FINAL's text is the corrected previous FINAL plus this
+// one, and takes the previous FINAL's place.
+void append_transcript(Session &s, const UttText &tr, EventSpec &ev, bool replace) {
     if (ev.text.empty()) ev.join = PARLANCE_JOIN_NONE; // nothing to join
     if (!ev.text.empty()) {
-        if (s.transcript.empty()) {
+        if (replace && s.final_start_pos != std::string::npos) {
+            s.transcript.resize(s.final_start_pos);
+            if (!s.transcript.empty()) s.transcript += ' ';
+            ev.join = PARLANCE_JOIN_REPLACE;
+        } else if (s.transcript.empty()) {
             ev.join = PARLANCE_JOIN_FIRST;
+            s.final_start_pos = 0;
         } else {
             bool cont;
             if (tr.ctx_join_known) {
@@ -1236,6 +1268,7 @@ void append_transcript(Session &s, const UttText &tr, EventSpec &ev) {
                     if (c == ',' || c == ';' || c == ':') repl += c;
                 s.transcript.replace(s.final_close_pos, s.transcript.size() - s.final_close_pos, repl.substr(0, 1));
             }
+            s.final_start_pos = s.transcript.size();
             s.transcript += ' ';
         }
         s.transcript += ev.text;
@@ -1244,8 +1277,7 @@ void append_transcript(Session &s, const UttText &tr, EventSpec &ev) {
         s.final_close_pos = e < s.transcript.size() ? e : std::string::npos;
     }
     ev.transcript = s.transcript;
-    ev.transcript_stable =
-        static_cast<uint32_t>(s.final_close_pos != std::string::npos ? s.final_close_pos : s.transcript.size());
+    ev.transcript_stable = static_cast<uint32_t>(transcript_stable_end(s));
 }
 
 void adopt_language(UttText &tr, const JobResult &r) {
@@ -1387,6 +1419,16 @@ void Engine::publish(Job &job, JobResult &r) {
                               tr.id);
                 words.clear();
             }
+            if (s.cfg.suppress_hallucinations && !words.empty() && words.size() <= kNoiseMaxWords) {
+                bool sure = false;
+                for (const auto &w : words)
+                    if (w.conf >= kNoiseConf || (w.flags & PARLANCE_WORD_FLAG_VOCABULARY)) sure = true;
+                if (!sure) {
+                    std::snprintf(info, sizeof(info), "parlance: utt %u: dropped as noise ('%s', every word unsure)",
+                                  tr.id, join_words(words).c_str());
+                    words.clear();
+                }
+            }
             EventSpec ev;
             ev.kind = PARLANCE_EVENT_FINAL;
             ev.utterance_id = tr.id;
@@ -1406,12 +1448,35 @@ void Engine::publish(Job &job, JobResult &r) {
             }
             for (auto &w : words)
                 if (w.conf < kUncertainWord) w.flags |= PARLANCE_WORD_FLAG_UNCERTAIN;
+            bool replace = false; // this FINAL corrects and replaces the previous one
             {
                 const bool ml = s.backend->multilingual();
                 const std::string clang =
                     ml ? (tr.lang_decided ? tr.lang : (r.lang.empty() ? job.lang : r.lang)) : "en";
                 std::vector<Word> kept = words;
-                if (s.cfg.cleanup && !words.empty()) {
+                // "...sessions to Redis." <pause> "No wait, actually Postgres.": the
+                // correction arrived as its own utterance. Clean both together and,
+                // if the repair reaches into the previous FINAL, replace it.
+                if ((s.cfg.cleanup & kCleanSelfCorrection) && !s.final_words.empty() && !words.empty() &&
+                    tr.start_sample >= s.final_end_sample &&
+                    (tr.start_sample - s.final_end_sample) / kSamplesPerMs < kCorrectionWindowMs &&
+                    starts_with_correction(words, clang)) {
+                    std::vector<Word> cur = words;
+                    to_session_clock(cur, tr);
+                    if (cur.front().sep.empty()) cur.front().sep = " ";
+                    std::vector<Word> merged = s.final_words;
+                    merged.insert(merged.end(), cur.begin(), cur.end());
+                    CleanupResult cr = cleanup_words(merged, s.cfg.cleanup, clang);
+                    for (size_t i = 0; i < s.final_words.size() && i < cr.all.size(); ++i)
+                        if (cr.all[i].flags & PARLANCE_WORD_FLAG_REMOVED) replace = true;
+                    if (replace) {
+                        ev.has_verbatim = true;
+                        ev.verbatim_text = join_words(merged);
+                        kept = std::move(cr.kept);
+                        words = std::move(cr.all);
+                    }
+                }
+                if (!replace && s.cfg.cleanup && !words.empty()) {
                     CleanupResult cr = cleanup_words(words, s.cfg.cleanup, clang);
                     if (cr.changed) {
                         ev.has_verbatim = true;
@@ -1424,18 +1489,16 @@ void Engine::publish(Job &job, JobResult &r) {
                 double conf = 0;
                 for (const auto &w : kept) conf += w.conf;
                 ev.confidence = kept.empty() ? 0.0f : float(conf / kept.size());
+                if (!kept.empty()) {
+                    s.final_words = std::move(kept);
+                    if (!replace) to_session_clock(s.final_words, tr);
+                    s.final_end_sample = tr.end_sample;
+                }
             }
             ev.stable_bytes = static_cast<uint32_t>(ev.text.size());
-            append_transcript(s, tr, ev);
+            append_transcript(s, tr, ev, replace);
             if (s.cfg.word_details) {
-                const int64_t base = static_cast<int64_t>(tr.start_sample / kSamplesPerMs);
-                for (auto &w : words) {
-                    // Utterance-relative -> session clock.
-                    const int64_t t0 = base + std::max<int64_t>(0, w.t0_ms);
-                    const int64_t t1 = base + std::max<int64_t>(std::max<int64_t>(0, w.t0_ms), w.t1_ms);
-                    w.t0_ms = static_cast<int32_t>(clamp_u32(t0));
-                    w.t1_ms = static_cast<int32_t>(clamp_u32(t1));
-                }
+                if (!replace) to_session_clock(words, tr); // a replace is on the session clock already
                 ev.words = std::move(words);
                 ev.with_words = true;
             }

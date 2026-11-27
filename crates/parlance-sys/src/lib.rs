@@ -121,11 +121,17 @@ mod tests {
         assert_eq!(core::mem::size_of::<parlance_model_info>(), 160);
         assert_eq!(
             PARLANCE_CLEANUP_DEFAULT,
-            PARLANCE_CLEANUP_FILLERS | PARLANCE_CLEANUP_REPEATS | PARLANCE_CLEANUP_HYGIENE
+            PARLANCE_CLEANUP_FILLERS
+                | PARLANCE_CLEANUP_REPEATS
+                | PARLANCE_CLEANUP_HYGIENE
+                | PARLANCE_CLEANUP_SELF_CORRECTION
+                | PARLANCE_CLEANUP_SPOKEN_SYMBOLS
         );
+        assert_eq!(PARLANCE_CLEANUP_SPOKEN_SYMBOLS, 0x40);
         assert_eq!(PARLANCE_CLEANUP_OFF, 0x8000_0000);
         assert_eq!(PARLANCE_ENDPOINT_OPEN_OFF, u32::MAX);
         assert_eq!((PARLANCE_JOIN_FIRST, PARLANCE_JOIN_SENTENCE, PARLANCE_JOIN_CONTINUE), (0, 1, 2));
+        assert_eq!((PARLANCE_JOIN_NONE, PARLANCE_JOIN_REPLACE), (3, 4));
         assert_eq!(PARLANCE_WORD_FLAG_REMOVED, 4);
     }
 

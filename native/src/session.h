@@ -28,6 +28,7 @@
 #include "level.h"
 #include "resampler.h"
 #include "stabilizer.h"
+#include "text.h"
 #include "vad.h"
 
 #include <atomic>
@@ -336,6 +337,13 @@ public:
     // closing punctuation in it (npos if none), the only part that may change.
     std::string transcript;
     size_t final_close_pos = std::string::npos;
+    // Start of the last FINAL in `transcript` (before its separator; npos if
+    // none), its kept words on the session clock and where its audio ended:
+    // a FINAL that opens with a correction cue ("No wait, Postgres.") may
+    // rewrite it (PARLANCE_JOIN_REPLACE).
+    size_t final_start_pos = std::string::npos;
+    std::vector<Word> final_words;
+    uint64_t final_end_sample = 0;
     // Speculative final (ingest.cpp / decode.cpp): spec_seg waits for a
     // worker, spec_inflight runs, spec_result holds a finished decode until
     // the endpoint is confirmed; spec_waiting is the sealed FINAL segment

@@ -199,12 +199,16 @@ bool sentence_start(const std::vector<Tok> &t, int i) {
     return p < 0 || is_sentence_end(t[static_cast<size_t>(p)].trail);
 }
 
+bool is_symbol_word(const std::string &norm);
+
 // --------------------------------------------------------------- rules ----
 
 void rule_fillers(std::vector<Tok> &t, const std::string &lang) {
     for (int i = 0; i < static_cast<int>(t.size()); ++i) {
         Tok &x = t[static_cast<size_t>(i)];
         if (x.removed || (x.w.flags & kVocabFlag) || !is_filler(x.norm, lang)) continue;
+        // "dash m" is the flag -m, not a hesitation.
+        if (const int pk = prev_kept(t, i); pk >= 0 && is_symbol_word(t[static_cast<size_t>(pk)].norm)) continue;
         // "UM", "ER" in capitals are acronyms, not hesitations.
         const std::string q = squeeze(x.norm);
         if ((q == "um" || q == "er") && x.core.size() >= 2 && is_capitalized(x.core) &&
@@ -238,7 +242,8 @@ void rule_repeats(std::vector<Tok> &t, const std::string &lang) {
                 for (int j = 0; j < n && eq; ++j) {
                     const Tok &x = t[static_cast<size_t>(k[static_cast<size_t>(a + j)])];
                     const Tok &y = t[static_cast<size_t>(k[static_cast<size_t>(a + n + j)])];
-                    eq = !x.norm.empty() && x.norm == y.norm && !(x.w.flags & kVocabFlag);
+                    // Spoken symbols are doubled on purpose ("dash dash watch", "dot dot slash").
+                    eq = !x.norm.empty() && x.norm == y.norm && !(x.w.flags & kVocabFlag) && !is_symbol_word(x.norm);
                     // Inside the first copy only commas may separate words.
                     if (eq && j + 1 < n && is_sentence_end(x.trail)) eq = false;
                 }
@@ -277,13 +282,33 @@ void rule_repeats(std::vector<Tok> &t, const std::string &lang) {
 
 struct Cue {
     std::vector<std::string> words;
+    // Strong cues are corrections whenever they are said; weak ones ("sorry",
+    // "I mean", "actually") need a pause before them and a repair parallel to
+    // what it replaces ("30 seconds, sorry, 60 seconds").
+    bool strong;
+    // May open a new sentence and still repair the end of the previous one:
+    // engines punctuate the pause before a correction as a full stop
+    // ("...to Redis. No, wait, Postgres.").
+    bool cross;
 };
+std::vector<Cue> longest_first(std::vector<Cue> v) {
+    std::stable_sort(v.begin(), v.end(), [](const Cue &a, const Cue &b) { return a.words.size() > b.words.size(); });
+    return v;
+}
 const std::vector<Cue> &cues(const std::string &lang) {
-    static const std::vector<Cue> en = {{{"no", "wait"}}, {{"i", "mean"}}, {{"or", "rather"}},
-                                        {{"sorry", "i", "mean"}}, {{"scratch", "that"}}, {{"no", "sorry"}}};
-    static const std::vector<Cue> de = {{{"nein", "warte"}}, {{"ich", "meine"}}, {{"ich", "mein"}},
-                                        {{"nein", "ich", "meine"}}, {{"äh", "nein"}}, {{"oder", "besser"}},
-                                        {{"nein", "sorry"}}};
+    static const std::vector<Cue> en = longest_first({
+        {{"no", "wait"}, true, true},      {{"wait", "no"}, true, true},     {{"no", "no"}, true, false},
+        {{"no", "actually"}, true, true},  {{"actually", "no"}, true, true}, {{"sorry", "i", "mean"}, true, true},
+        {{"no", "i", "mean"}, true, true}, {{"i", "meant"}, true, true},     {{"or", "rather"}, true, false},
+        {{"scratch", "that"}, true, true}, {{"no", "sorry"}, true, true},    {{"correction"}, true, true},
+        {{"oops"}, true, true},            {{"i", "mean"}, false, false},    {{"sorry"}, false, false},
+        {{"actually"}, false, false},      {{"rather"}, false, false},
+    });
+    static const std::vector<Cue> de = longest_first({
+        {{"nein", "warte"}, true, true},        {{"ich", "meine"}, true, false},  {{"ich", "mein"}, true, false},
+        {{"nein", "ich", "meine"}, true, true}, {{"äh", "nein"}, true, true},     {{"oder", "besser"}, true, false},
+        {{"nein", "sorry"}, true, true},        {{"korrektur"}, true, true},
+    });
     if (lang == "de") return de;
     return en;
 }
@@ -303,39 +328,252 @@ bool soft_cue_word(const std::string &norm, const std::string &lang) {
     return false;
 }
 
-void rule_self_correction(std::vector<Tok> &t, const std::string &lang) {
-    for (const Cue &c : cues(lang)) {
-        std::vector<int> k;
-        for (int i = 0; i < static_cast<int>(t.size()); ++i)
-            if (!t[static_cast<size_t>(i)].removed) k.push_back(i);
-        const int m0 = static_cast<int>(c.words.size());
-        for (int a = 1; a + m0 < static_cast<int>(k.size()); ++a) {
-            bool eq = true;
-            for (int j = 0; j < m0 && eq; ++j) eq = t[static_cast<size_t>(k[static_cast<size_t>(a + j)])].norm == c.words[static_cast<size_t>(j)];
-            if (!eq) continue;
-            // Take soft cue words into the cue while a repair word still follows.
-            int m = m0;
-            while (a + m + 1 < static_cast<int>(k.size()) &&
-                   soft_cue_word(t[static_cast<size_t>(k[static_cast<size_t>(a + m)])].norm, lang))
-                ++m;
-            // Repair = what follows the cue; anchor = its first word earlier on.
-            const std::string &r0 = t[static_cast<size_t>(k[static_cast<size_t>(a + m)])].norm;
-            int from = a - 1; // fallback: the one word before the cue
-            for (int b = a - 1; b >= std::max(0, a - 6); --b) {
-                if (t[static_cast<size_t>(k[static_cast<size_t>(b)])].norm == r0) {
-                    from = b;
+bool function_word(const std::string &n, const std::string &lang) {
+    if (lang == "de") return no_comma_after(n, "de");
+    return is_function_word_en(n);
+}
+
+bool numberish(const Tok &x) {
+    if (x.core.find_first_of("0123456789") != std::string::npos) return true;
+    static const std::set<std::string> w = {"zero", "one", "two", "three", "four", "five", "six", "seven", "eight",
+                                            "nine", "ten", "eleven", "twelve", "fifteen", "twenty", "thirty",
+                                            "forty", "fifty", "sixty", "hundred", "thousand", "million", "first",
+                                            "second", "third", "fourth", "fifth", "eins", "zwei", "drei", "vier",
+                                            "fünf", "sechs", "sieben", "acht", "neun", "zehn", "zwanzig", "hundert"};
+    return w.count(x.norm) > 0;
+}
+
+void decapitalize(std::string &s) {
+    if (!s.empty() && s[0] >= 'A' && s[0] <= 'Z') s[0] = static_cast<char>(s[0] + 32);
+}
+
+// Cue at kept position c, or null. Vocabulary words never form a cue.
+const Cue *match_cue(const std::vector<Tok> &t, const std::vector<int> &k, size_t c, const std::string &lang) {
+    for (const Cue &cue : cues(lang)) {
+        if (c + cue.words.size() > k.size()) continue;
+        bool ok = true;
+        for (size_t j = 0; j < cue.words.size() && ok; ++j) {
+            const Tok &x = t[static_cast<size_t>(k[c + j])];
+            ok = x.norm == cue.words[j] && !(x.w.flags & kVocabFlag);
+            // "No. Wait." is still one cue, but only for cues that may cross sentences.
+            if (ok && j + 1 < cue.words.size() && is_sentence_end(x.trail) && !cue.cross) ok = false;
+        }
+        if (ok) return &cue;
+    }
+    return nullptr;
+}
+
+bool pause_before(const std::vector<Tok> &t, const std::vector<int> &k, size_t c) {
+    if (c == 0) return false;
+    const Tok &p = t[static_cast<size_t>(k[c - 1])];
+    const Tok &x = t[static_cast<size_t>(k[c])];
+    if (p.trail.find_first_of(",;:") != std::string::npos) return true;
+    return p.w.t1_ms >= 0 && x.w.t0_ms >= 0 && x.w.t0_ms - p.w.t1_ms >= 250;
+}
+
+// Finds one "reparandum - cue - repair" and keeps only the repair:
+//   "use Redis, no wait, actually Postgres for sessions" -> "use Postgres for sessions"
+//   "meet on Tuesday. No, wait, on Wednesday."           -> "meet on Wednesday."
+//   "set it to 30 seconds, sorry, 60 seconds"            -> "set it to 60 seconds"
+bool repair_once(std::vector<Tok> &t, const std::string &lang) {
+    std::vector<int> k;
+    for (int i = 0; i < static_cast<int>(t.size()); ++i)
+        if (!t[static_cast<size_t>(i)].removed) k.push_back(i);
+    auto T = [&](size_t i) -> Tok & { return t[static_cast<size_t>(k[i])]; };
+    const size_t n = k.size();
+    size_t sent = 0; // kept position where the current sentence starts
+    for (size_t c = 0; c < n; ++c) {
+        if (c > 0 && is_sentence_end(T(c - 1).trail)) sent = c;
+        const Cue *cue = match_cue(t, k, c, lang);
+        if (!cue) continue;
+        size_t m = cue->words.size();
+        // Take soft cue words into a strong cue while a repair word still follows.
+        while (cue->strong && c + m + 1 < n && soft_cue_word(T(c + m).norm, lang)) ++m;
+        if (c + m >= n) continue;
+
+        size_t scope = sent;
+        const bool opens_sentence = c == sent;
+        if (opens_sentence) {
+            // Repairs the previous sentence's end, unless that was a question
+            // ("Is it ready? No wait, not yet." answers it).
+            if (!cue->strong || !cue->cross || c == 0 || T(c - 1).trail.find('?') != std::string::npos) continue;
+            scope = c - 1;
+            while (scope > 0 && !is_sentence_end(T(scope - 1).trail)) --scope;
+        }
+
+        // The repair runs to the end of its sentence; its head is the leading
+        // content words, up to a function word or a comma (at most 4).
+        const size_t y = c + m;
+        size_t yend = y;
+        while (yend + 1 < n && !is_sentence_end(T(yend).trail)) ++yend;
+        const size_t ylen = yend - y + 1;
+        size_t h = 1;
+        while (h < ylen && h < 4 && T(y + h - 1).trail.find_first_of(",;:") == std::string::npos &&
+               !function_word(T(y + h).norm, lang))
+            ++h;
+
+        // Anchor: the repair restarts from a word already said ("on Tuesday ... on Wednesday").
+        long anchor = -1;
+        const std::string y0 = T(y).norm;
+        if (ylen >= 2 || !function_word(y0, lang))
+            for (long b = static_cast<long>(c) - 1; b >= static_cast<long>(scope); --b)
+                if (T(static_cast<size_t>(b)).norm == y0) {
+                    anchor = b;
                     break;
                 }
-                if (b < a - 1 && is_sentence_end(t[static_cast<size_t>(k[static_cast<size_t>(b)])].trail)) break;
+        size_t from;
+        if (opens_sentence && cue->words.size() == 2 && cue->words[0] == "scratch") from = scope; // the whole sentence
+        else if (anchor >= 0) from = static_cast<size_t>(anchor);
+        else from = c >= scope + h ? c - h : scope;
+        if (from >= c) continue;
+
+        if (!cue->strong) {
+            if (!pause_before(t, k, c)) continue;
+            // The replaced words must parallel the repair: a number for a number,
+            // a name for a name. The reparandum may be shorter than the repair's
+            // head ("thirty, sorry, sixty seconds"), so try the nearer starts too.
+            const Tok &hd = T(y);
+            auto parallel = [&](size_t f) {
+                const Tok &r = T(f);
+                return (numberish(r) && numberish(hd)) ||
+                       (f != sent && is_capitalized(r.core) && is_capitalized(hd.core)) ||
+                       ((r.w.flags & kVocabFlag) && (hd.w.flags & kVocabFlag));
+            };
+            if (anchor < 0) {
+                bool found = false;
+                for (size_t f = from; f < c && !found; ++f)
+                    if (parallel(f)) {
+                        from = f;
+                        found = true;
+                    }
+                if (!found) continue;
             }
-            const bool cap = sentence_start(t, k[static_cast<size_t>(from)]) &&
-                             is_capitalized(t[static_cast<size_t>(k[static_cast<size_t>(from)])].core);
-            for (int b = from; b < a + m; ++b) t[static_cast<size_t>(k[static_cast<size_t>(b)])].removed = true;
-            const int p = prev_kept(t, k[static_cast<size_t>(a + m)]);
-            if (p >= 0 && t[static_cast<size_t>(p)].trail == ",") t[static_cast<size_t>(p)].trail.clear();
-            if (cap) capitalize(t[static_cast<size_t>(k[static_cast<size_t>(a + m)])].core);
-            break; // one per cue kind per pass
         }
+
+        const bool cap = sentence_start(t, k[from]) && is_capitalized(T(from).core);
+        const bool y_was_initial = is_sentence_end(T(y - 1).trail);
+        for (size_t b = from; b < y; ++b) T(b).removed = true;
+        const int p = prev_kept(t, k[y]);
+        if (p >= 0 && t[static_cast<size_t>(p)].trail == ",") t[static_cast<size_t>(p)].trail.clear();
+        if (cap) {
+            capitalize(T(y).core);
+        } else if (lang == "en" && y_was_initial && !sentence_start(t, k[y]) && !(T(y).w.flags & kVocabFlag) &&
+                   is_function_word_en(y0) && y0 != "i") {
+            // "...on Tuesday. No, wait. On Wednesday." -> "on", mid-sentence
+            decapitalize(T(y).core);
+        }
+        return true;
+    }
+    return false;
+}
+
+void rule_self_correction(std::vector<Tok> &t, const std::string &lang) {
+    for (int guard = 0; guard < 6 && repair_once(t, lang); ++guard) {
+    }
+}
+
+// ------------------------------------------------------ spoken symbols ----
+
+// Modes: infix glues both sides ("src/app"), flag only to the right
+// ("ls -la"); dash is a flag before one letter or as "dash dash" ("-m",
+// "--watch") and a hyphen between words ("payments-service").
+enum class SymMode { Infix, Flag, Dash };
+struct Sym {
+    const char *word;
+    const char *ch;
+    SymMode mode;
+};
+
+const Sym *symbol_of(const std::string &norm) {
+    static const Sym syms[] = {{"slash", "/", SymMode::Infix},  {"backslash", "\\", SymMode::Infix},
+                               {"dot", ".", SymMode::Infix},    {"underscore", "_", SymMode::Infix},
+                               {"hyphen", "-", SymMode::Infix}, {"tilde", "~", SymMode::Infix},
+                               {"dash", "-", SymMode::Dash},    {"minus", "-", SymMode::Flag}};
+    for (const Sym &s : syms)
+        if (norm == s.word) return &s;
+    return nullptr;
+}
+bool is_symbol_word(const std::string &norm) { return symbol_of(norm) != nullptr; }
+
+// Words a path or name never glues onto: "run /compact", not "run/compact".
+bool no_glue_left(const std::string &n) {
+    static const std::set<std::string> s = {
+        "open", "type", "call", "invoke", "edit", "create", "rename", "import", "export", "install", "uninstall",
+        "say", "hit", "enter", "press", "cd", "ls", "cat", "npm", "npx", "pnpm", "yarn", "git", "cargo", "pip",
+        "node", "python", "run", "use", "used", "using", "add", "update", "fix", "change", "move", "check", "send",
+        "ask", "tell", "write", "read", "see", "look", "need", "want", "try", "keep", "put", "set", "get", "go",
+        "make", "do", "does", "did", "please", "now", "also", "just", "then", "delete", "remove", "show", "find",
+        "test", "build", "start", "stop", "copy", "paste", "load", "save", "file", "folder", "directory", "path"};
+    return is_function_word_en(n) || s.count(n) > 0;
+}
+
+bool sym_word(const Tok &x) { return !(x.w.flags & kVocabFlag) && x.lead.empty() && symbol_of(x.norm); }
+
+void rule_spoken_symbols(std::vector<Tok> &t) {
+    std::vector<int> k;
+    for (int i = 0; i < static_cast<int>(t.size()); ++i)
+        if (!t[static_cast<size_t>(i)].removed) k.push_back(i);
+    auto T = [&](size_t i) -> Tok & { return t[static_cast<size_t>(k[i])]; };
+    for (size_t a = 0; a < k.size(); ++a) {
+        if (!sym_word(T(a))) continue;
+        // A run of symbol words ("dash dash", "dot dot slash"); commas the
+        // model put between them mark pauses, not punctuation.
+        size_t j = a;
+        std::string chars;
+        SymMode mode = symbol_of(T(a).norm)->mode;
+        bool broken = false;
+        float conf = 1.0f;
+        while (j < k.size() && sym_word(T(j))) {
+            const Sym *sy = symbol_of(T(j).norm);
+            chars += sy->ch;
+            if (j > a && sy->mode == SymMode::Infix) mode = SymMode::Infix;
+            conf = std::min(conf, T(j).w.conf);
+            if (T(j).trail.find_first_not_of(',') != std::string::npos) {
+                broken = true; // "...dot." ends the sentence: nothing to attach to
+                break;
+            }
+            ++j;
+        }
+        if (broken || j >= k.size()) {
+            a = j;
+            continue;
+        }
+        Tok &right = T(j);
+        // The model wrote the symbol as well as the word ("slash /compact").
+        if (right.core.compare(0, chars.size(), chars) == 0) {
+            for (size_t b = a; b < j; ++b) T(b).removed = true;
+            a = j;
+            continue;
+        }
+        const int li = prev_kept(t, k[a]);
+        Tok *left = li >= 0 ? &t[static_cast<size_t>(li)] : nullptr;
+        // Needs a real word on the right: "a dash of salt", "five minus two" stay prose.
+        if (right.core.empty() || !right.lead.empty() || is_function_word_en(right.norm) ||
+            (left && numberish(*left) && numberish(right))) {
+            a = j;
+            continue;
+        }
+        const bool left_ok =
+            left && !left->core.empty() && left->trail.empty() && !no_glue_left(left->norm) && !symbol_of(left->norm);
+        bool glue_left = left_ok;
+        if (mode == SymMode::Flag) glue_left = false;
+        else if (mode == SymMode::Dash) glue_left = left_ok && chars.size() == 1 && right.core.size() > 1;
+
+        for (size_t b = a; b < j; ++b) T(b).removed = true;
+        if (glue_left) {
+            left->core += chars + right.core;
+            left->trail = right.trail;
+            left->w.t1_ms = right.w.t1_ms;
+            left->w.conf = std::min({left->w.conf, conf, right.w.conf});
+            left->norm = normalize_text(left->core);
+            right.removed = true;
+        } else {
+            right.core = chars + right.core;
+            if (T(a).w.t0_ms >= 0) right.w.t0_ms = T(a).w.t0_ms;
+            right.w.conf = std::min(conf, right.w.conf);
+            right.norm = normalize_text(right.core);
+        }
+        a = j;
     }
 }
 
@@ -600,6 +838,7 @@ CleanupResult cleanup_words(const std::vector<Word> &words, uint32_t mask, const
     if (mask & kCleanRepeats) rule_repeats(t, l);
     if (mask & kCleanSelfCorrection) rule_self_correction(t, l);
     if (mask & kCleanSpokenPunctuation) rule_spoken_punctuation(t, l);
+    if (mask & kCleanSpokenSymbols) rule_spoken_symbols(t);
     if (mask & kCleanNumbers) rule_numbers(t, l);
     if (mask & kCleanHygiene) rule_hygiene(t, first_was_cap);
     bool first_kept = true;
@@ -621,6 +860,20 @@ CleanupResult cleanup_words(const std::vector<Word> &words, uint32_t mask, const
         r.all.push_back(x.w);
     }
     return r;
+}
+
+bool starts_with_correction(const std::vector<Word> &words, const std::string &lang) {
+    const std::string l = lang.size() >= 2 ? lang.substr(0, 2) : lang;
+    std::vector<Tok> t(words.size());
+    std::vector<int> k;
+    for (size_t i = 0; i < words.size(); ++i) {
+        t[i].w = words[i];
+        split_tok(t[i]);
+        if (k.empty() && is_filler(t[i].norm, l)) continue; // "Uh, no wait, ..."
+        k.push_back(static_cast<int>(i));
+    }
+    const Cue *cue = match_cue(t, k, 0, l);
+    return cue && cue->strong && cue->cross && k.size() > cue->words.size();
 }
 
 std::string cleanup_text(const std::string &text, uint32_t mask, const std::string &lang) {

@@ -71,7 +71,7 @@ fn session_config_appended_fields_default_to_zero_and_null() {
     assert_eq!(core::mem::offset_of!(parlance_session_config, cleanup), 136);
     assert_eq!(core::mem::offset_of!(parlance_session_config, endpoint_open_silence_ms), 140);
     assert_eq!(v.struct_size as usize, 144);
-    assert_eq!(PARLANCE_CLEANUP_DEFAULT, 0x07);
+    assert_eq!(PARLANCE_CLEANUP_DEFAULT, 0x4F); // + self-correction, spoken symbols
     assert_eq!(PARLANCE_CLEANUP_OFF, 0x8000_0000);
     assert_eq!(PARLANCE_ENDPOINT_OPEN_OFF, 0xFFFF_FFFF);
 }

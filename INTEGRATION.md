@@ -192,7 +192,9 @@ when a pause fell in the middle of a sentence.
   example when a stutter is removed).
 
 If you build text yourself from the per-utterance `text`, follow each final's
-`join` field (`Join::First`, `Sentence`, `Continue`, or `None` for an empty final). If you prefer
+`join` field (`Join::First`, `Sentence`, `Continue`, `None` for an empty final, or `Replace`
+when the user corrected the previous final in a new utterance: delete that final's text and
+insert this one, which is the corrected whole). If you prefer
 a blocking thread to an async task, use `session.blocking_events()` the same
 way; both end by themselves when the session is closed.
 
@@ -243,13 +245,23 @@ takes 15 to 33% longer.
 ### Cleanup options
 
 By default the text has fillers ("uh", "um", "äh"), stutters and repeats
-removed and punctuation tidied; the verbatim text is in `verbatim_text` and
-removed words are flagged in `words`. To change it:
+removed, punctuation tidied, spoken self-corrections applied ("to Redis, no
+wait, Postgres" -> "to Postgres") and spoken symbols turned into characters
+("src slash app dot tsx" -> `src/app.tsx`, "dash dash watch" -> `--watch`,
+"slash compact" -> `/compact`). The verbatim text is in `verbatim_text` and
+removed words are flagged in `words`.
+
+A correction can arrive as its own utterance when the user pauses before it
+("...sessions to Redis." <pause> "No wait, Postgres."). That final has
+`join == Join::Replace`: its text replaces the previous final's. With
+self-correction on, `transcript_stable` therefore stops before the last final
+rather than at its closing punctuation. To change it:
 
 ```rust
 use parlance::{Cleanup, CleanupFlags};
 cfg.cleanup = Cleanup::Off;                                                       // verbatim
-cfg.cleanup = Cleanup::Custom(CleanupFlags::DEFAULT.with_self_correction(true));  // "no wait, ..." repairs
+cfg.cleanup = Cleanup::Custom(CleanupFlags::DEFAULT.with_self_correction(false)); // no repairs, no Replace
+cfg.cleanup = Cleanup::Custom(CleanupFlags::DEFAULT.with_spoken_symbols(false));  // prose only
 ```
 
 Also opt-in: `with_spoken_punctuation(true)` ("comma", "new line", "Komma",

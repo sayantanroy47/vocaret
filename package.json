@@ -2,31 +2,18 @@
   "name": "parlance-workspace",
   "private": true,
   "type": "module",
-  "description": "Context-aware dictation for chat composers: on-device Whisper, vocabulary biasing, voice edit commands, confidence underlines and self-correction cleanup.",
+  "description": "Parlance web tooling: the <parlance-mic> mic button. The speech engine is native (native/, crates/).",
   "license": "UNLICENSED",
   "workspaces": [
-    "packages/core",
-    "packages/react",
-    "packages/whisper",
-    "packages/mic-button",
-    "apps/*"
+    "packages/mic-button"
   ],
   "scripts": {
-    "build": "npm run build -w @parlance/core && npm run build -w @parlance/react -w @parlance/whisper",
+    "build": "npm run build -w @parlance/mic-button",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm test --workspaces --if-present",
-    "demo": "npm run dev -w @parlance/demo",
-    "test:whisper": "npm run test:whisper -w @parlance/whisper --",
-    "pack": "npm run build && node -e \"require('fs').mkdirSync('artifacts',{recursive:true})\" && npm pack -w @parlance/core -w @parlance/react -w @parlance/whisper --pack-destination artifacts"
+    "demo": "npm run demo -w @parlance/mic-button"
   },
   "devDependencies": {
-    "@huggingface/transformers": "^4.3.2",
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.0",
-    "jsdom": "^29.1.1",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
     "tsup": "^8.5.1",
     "typescript": "^5.9.3",
     "vite": "^8.4.0",

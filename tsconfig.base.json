@@ -3,11 +3,8 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    // Resolve sibling workspace packages to their TypeScript source, so no
-    // build is needed for typechecking, tests or the demo.
     "customConditions": ["source"],
-    "lib": ["ES2022", "DOM", "DOM.Iterable", "WebWorker.ImportScripts"],
-    "jsx": "react-jsx",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "strict": true,
     "declaration": true,
     "esModuleInterop": true,

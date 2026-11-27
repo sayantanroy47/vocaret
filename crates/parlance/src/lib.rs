@@ -240,7 +240,8 @@ mod tests {
             assert_eq!(
                 serde_json::to_value(Cleanup::Custom(CleanupFlags::DEFAULT)).unwrap(),
                 serde_json::json!({"fillers": true, "repeats": true, "hygiene": true,
-                    "self_correction": false, "spoken_punctuation": false, "numbers": false})
+                    "self_correction": true, "spoken_punctuation": false, "numbers": false,
+                    "spoken_symbols": true})
             );
             let c: Cleanup = serde_json::from_str(r#"{"fillers": true, "numbers": true}"#).unwrap();
             assert_eq!(c.flags(), CleanupFlags { fillers: true, numbers: true, ..CleanupFlags::NONE });
@@ -253,7 +254,7 @@ mod tests {
                 serde_json::to_value(EndpointOpenSilence::Millis(1500)).unwrap(),
                 serde_json::json!({"millis": 1500})
             );
-            for j in [Join::First, Join::Sentence, Join::Continue, Join::None, Join::Unknown(9)] {
+            for j in [Join::First, Join::Sentence, Join::Continue, Join::None, Join::Replace, Join::Unknown(9)] {
                 round_trip(&j);
             }
             let s: SessionConfig =

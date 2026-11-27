@@ -83,6 +83,7 @@ struct RunOpts {
     int vad = PARLANCE_VAD_ENERGY; // these checks were written for the energy VAD (AUTO is now the built-in Silero)
     int quality = PARLANCE_QUALITY_BALANCED;
     uint32_t commit_pause = 0; // 0 = default (no pause commits)
+    uint32_t cleanup = 0;      // 0 = library default
 };
 
 struct RunResult {
@@ -108,6 +109,7 @@ RunResult run(parlance_engine *e, const char *model_id, const WavData &wav, cons
     c.context.vocabulary_count = uint32_t(o.vocab.size());
     c.context.vocabulary_boost = o.boost;
     c.commit_pause_ms = o.commit_pause;
+    c.cleanup = o.cleanup;
     parlance_session *s = t::open(e, c);
     parlance_engine_stats before;
     before.struct_size = sizeof(before);
@@ -194,8 +196,8 @@ int main() {
     whisper_log_set(quiet_log, nullptr);
     const std::string tiny = model_path("ggml-tiny.bin"), base = model_path("ggml-base.bin");
     const std::string jfk_p = root() + "/native/third_party/whisper.cpp/samples/jfk.wav";
-    const std::string a_p = root() + "/apps/demo/public/samples/a.wav";
-    const std::string b_p = root() + "/apps/demo/public/samples/b.wav";
+    const std::string a_p = root() + "/native/tests/samples/a.wav";
+    const std::string b_p = root() + "/native/tests/samples/b.wav";
     const std::string silero = model_path("ggml-silero-v5.1.2.bin");
     std::vector<std::pair<std::string, std::string>> models;
     if (exists(tiny)) models.emplace_back("tiny", tiny);
@@ -264,6 +266,9 @@ int main() {
         const WavData a = load(a_p), b = load(b_p);
         RunOpts plain;
         plain.partials = false;
+        // a.wav says "...to Redis, no, actually Postgres": with self-correction
+        // (default) the text is "...to Postgres". This checks the decode.
+        plain.cleanup = PARLANCE_CLEANUP_FILLERS | PARLANCE_CLEANUP_REPEATS | PARLANCE_CLEANUP_HYGIENE;
         RunResult ra0 = run(eng.e, best, a, plain), rb0 = run(eng.e, best, b, plain);
         RunOpts bias = plain;
         bias.vocab = {"Redis", "kubectl", "useState", "Postgres"};

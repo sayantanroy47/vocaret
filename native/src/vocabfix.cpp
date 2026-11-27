@@ -3,6 +3,7 @@
 #include "parlance.h"
 
 #include <algorithm>
+#include <cstring>
 
 namespace parlance {
 
@@ -24,6 +25,111 @@ size_t edit_distance(const std::string &a, const std::string &b) {
     return prev[b.size()];
 }
 
+double similarity(const std::string &a, const std::string &b) {
+    const size_t lmax = std::max(a.size(), b.size());
+    return lmax ? 1.0 - double(edit_distance(a, b)) / double(lmax) : 1.0;
+}
+
+std::string replace_all(const std::string &s, const char *from, const char *to) {
+    std::string out;
+    const size_t n = std::strlen(from);
+    for (size_t i = 0; i < s.size();) {
+        if (s.compare(i, n, from) == 0) {
+            out += to;
+            i += n;
+        } else {
+            out += s[i++];
+        }
+    }
+    return out;
+}
+
+// Compact sound key in the spirit of Metaphone, tuned for ASR confusions:
+// voiced/voiceless pairs collapse (d/t, b/p, g/k, v/f, z/s) and non-initial
+// vowels vanish, so "readies" ~ "Redis", "post grace" ~ "Postgres".
+std::string phonetic_key(const std::string &in) {
+    std::string s;
+    for (unsigned char c : in) {
+        if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) s += static_cast<char>(c);
+        else if (c >= 'A' && c <= 'Z') s += static_cast<char>(c + 32);
+    }
+    if (s.empty()) return s;
+    auto starts = [&](const char *p) { return s.compare(0, std::strlen(p), p) == 0; };
+    if (starts("kn") || starts("gn") || starts("pn") || starts("ps")) s.erase(0, 1);
+    if (starts("wr")) s.replace(0, 2, "r");
+    else if (starts("wh")) s.replace(0, 2, "w");
+    if (!s.empty() && s[0] == 'x') s[0] = 's';
+    s = replace_all(s, "x", "ks");
+    s = replace_all(s, "sch", "SK");
+    s = replace_all(s, "tch", "X");
+    s = replace_all(s, "ch", "X");
+    s = replace_all(s, "sh", "X");
+    {
+        std::string o;
+        for (size_t i = 0; i < s.size(); ++i) {
+            if (s[i] == 't' && i + 2 < s.size() && s[i + 1] == 'i' && (s[i + 2] == 'a' || s[i + 2] == 'o')) {
+                o += 'X';
+                ++i;
+            } else {
+                o += s[i];
+            }
+        }
+        s = o;
+    }
+    s = replace_all(s, "th", "0");
+    s = replace_all(s, "ph", "F");
+    s = replace_all(s, "ck", "K");
+    s = replace_all(s, "dg", "J");
+    {
+        std::string o;
+        for (size_t i = 0; i < s.size(); ++i) {
+            if (i > 0 && s[i] == 'g' && i + 1 < s.size() && s[i + 1] == 'h') {
+                ++i;
+                continue;
+            }
+            o += s[i];
+        }
+        s = o;
+    }
+    for (size_t i = 0; i + 1 < s.size(); ++i)
+        if (s[i] == 'c' && (s[i + 1] == 'e' || s[i + 1] == 'i' || s[i + 1] == 'y')) s[i] = 'S';
+    for (char &c : s) {
+        switch (c) {
+        case 'c': case 'q': case 'k': case 'g': c = 'K'; break;
+        case 'z': case 's': c = 'S'; break;
+        case 'v': case 'f': c = 'F'; break;
+        case 'd': case 't': c = 'T'; break;
+        case 'b': case 'p': c = 'P'; break;
+        case 'j': c = 'J'; break;
+        case 'l': c = 'L'; break;
+        case 'm': c = 'M'; break;
+        case 'n': c = 'N'; break;
+        case 'r': c = 'R'; break;
+        default: break;
+        }
+    }
+    auto vowel = [](char c) { return c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u'; };
+    {
+        // h, w and y only count before a vowel
+        std::string o;
+        for (size_t i = 0; i < s.size(); ++i) {
+            const char c = s[i];
+            if ((c == 'h' || c == 'w' || c == 'y') && !(i + 1 < s.size() && vowel(s[i + 1]))) continue;
+            o += c;
+        }
+        s = o;
+    }
+    std::string out;
+    if (!s.empty() && (vowel(s[0]) || s[0] == 'y')) out = "A";
+    for (char c : s)
+        if (!(vowel(c) || c == 'y' || c == 'h' || c == 'w'))
+            out += (c >= 'a' && c <= 'z') ? static_cast<char>(c - 32) : c;
+    std::string r;
+    for (char c : out)
+        if (r.empty() || r.back() != c) r += c;
+    return r;
+}
+
 // Similarity a recognised n-gram needs, from its mean confidence: a word the
 // model was sure of is rarely a misheard term.
 double threshold_for(float conf) {
@@ -35,7 +141,9 @@ double threshold_for(float conf) {
 struct Term {
     std::string text;            // as given
     std::string key;             // normalised, no spaces
+    std::string phon;            // phonetic_key(key)
     std::vector<std::string> parts;
+    std::string first, last;     // normalised first/last part
 };
 
 // Trailing punctuation of a recognised word ("Dockerfiler," -> ",").
@@ -60,7 +168,10 @@ int correct_vocabulary(std::vector<Word> &words, const std::vector<std::string> 
         for (const auto &w : split_words(v)) {
             t.key += w.norm;
             t.parts.push_back(w.text);
+            if (t.first.empty()) t.first = w.norm;
+            t.last = w.norm;
         }
+        t.phon = phonetic_key(t.key);
         if (!t.key.empty()) terms.push_back(std::move(t));
     }
     int replaced = 0;
@@ -80,7 +191,14 @@ int correct_vocabulary(std::vector<Word> &words, const std::vector<std::string> 
             conf_sum += w.conf;
             if (already) break;
             const float conf = conf_sum / float(n);
+            const std::string cand_phon = phonetic_key(cand);
+            const std::string &first = words[i].norm;
             for (const auto &t : terms) {
+                // A window never starts or ends on a function word the term does
+                // not have: "the light was red is" must not become "Redis".
+                if (n >= 2 && ((is_function_word_en(first) && first != t.first) ||
+                               (is_function_word_en(w.norm) && w.norm != t.last)))
+                    continue;
                 if (cand == t.key) {
                     if (!best || 1.0 > best_sim || (1.0 == best_sim && n < best_n)) {
                         best = &t;
@@ -94,10 +212,19 @@ int correct_vocabulary(std::vector<Word> &words, const std::vector<std::string> 
                 const size_t lmin = std::min(cand.size(), t.key.size());
                 if (lmax - lmin > lmax / 3) continue;
                 const double sim = 1.0 - double(edit_distance(cand, t.key)) / double(lmax);
-                if (sim >= threshold_for(conf) && sim > best_sim) {
+                // Spelling and sound together for words the model was unsure of
+                // ("readies" -> Redis); spelling alone for confident ones.
+                const double psim = t.phon.size() >= 2 ? similarity(cand_phon, t.phon) : sim;
+                double score = conf >= 0.85f ? sim : std::max(sim, (sim + psim) / 2);
+                // An unknown word split into ordinary ones that sound exactly like
+                // the term ("post grace" -> Postgres): accents and missing
+                // vocabulary do this even when the model is confident.
+                const bool merge = n >= 2 && psim == 1.0 && sim >= 0.6 && t.key.size() >= 5 && t.phon.size() >= 3;
+                if (merge) score = std::max(score, threshold_for(conf));
+                if (score >= threshold_for(conf) && score > best_sim) {
                     best = &t;
                     best_n = n;
-                    best_sim = sim;
+                    best_sim = score;
                 }
             }
         }
