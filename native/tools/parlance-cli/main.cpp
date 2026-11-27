@@ -1,0 +1,662 @@
+// parlance-cli: drives a session from WAV files (benchmark harness tool).
+#include "parlance.h"
+#include "debug.h"
+#include "wav.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace {
+
+const char *kUsage =
+    "usage:\n"
+    "  parlance-cli info\n"
+    "  parlance-cli transcribe --model <path|fake:...> [options] file.wav...\n"
+    "  parlance-cli langid --model <path> [--lang en,de] [--slice-ms 3000] [--ctx N] [--threads N] file.wav...\n"
+    "\n"
+    "options:\n"
+    "  --model <path|fake:...>    model for commits and finals (or a FakeBackend spec, see README)\n"
+    "  --partial-model <path>     separate, smaller model for partials (draft and polish)\n"
+    "  --vad-model <path>         Silero VAD ggml model (enables --vad silero/auto)\n"
+    "  --lang <codes>             language allow-list, e.g. en or en,de (default en)\n"
+    "  --initial-lang <code>      prior for the first utterance (default: first of --lang)\n"
+    "  --threads <n>              compute threads per decode (default physical cores, 1..8)\n"
+    "  --parallel <n>             decode workers (default 1)\n"
+    "  --chunk-ms <ms>            push chunk size (default 100)\n"
+    "  --realtime                 pace pushes at 1x wall clock\n"
+    "  --speed <x>                pace pushes at x times real time (default: as fast as possible)\n"
+    "  --quality fast|balanced|accurate   (default balanced)\n"
+    "  --vad auto|energy|silero|off       (default auto)\n"
+    "  --vad-threshold <p>        speech probability threshold (default 0.5)\n"
+    "  --endpoint-ms <ms>         trailing silence that ends an utterance (default 650)\n"
+    "  --max-utterance-ms <ms>    forced cut (default 24000)\n"
+    "  --partial-interval <ms>    minimum gap between partial decodes (default 300)\n"
+    "  --vocab <a,b,c>            context vocabulary terms\n"
+    "  --vocab-file <file>        context vocabulary, one term per line\n"
+    "  --boost <x>                vocabulary logit boost (0 = default, <0 = prompt only)\n"
+    "  --context <text>           preceding text (the draft before the caret)\n"
+    "  --no-partials              finals only\n"
+    "  --commit-pause <ms>        enable phrase commits: a pause this long (e.g. 300) commits the\n"
+    "                             phrase before it while speaking (default: off)\n"
+    "  --commit-min-speech <ms>   speech needed before a pause may commit (default 2000)\n"
+    "  --no-commits               no pause commits (the default; kept for scripts)\n"
+    "  --words                    word details on finals\n"
+    "  --no-guard                 disable the hallucination guard\n"
+    "  --endpoint-open-ms <ms|off> endpoint silence while the text is mid-sentence (default 1000)\n"
+    "  --cleanup <list>           cleanup stage: default | off | comma list of fillers, repeats,\n"
+    "                             hygiene, self, punct, numbers (default: fillers,repeats,hygiene)\n"
+    "  --warmup                   run a dummy decode after loading\n"
+    "  --json                     one JSON object per event and a summary per file (stdout)\n"
+    "  --log-level off|error|warn|info|debug   library log level, to stderr (default warn)\n";
+
+double now_ms() {
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+std::string json_escape(const char *s) {
+    std::string o;
+    for (const unsigned char *p = reinterpret_cast<const unsigned char *>(s); *p; ++p) {
+        switch (*p) {
+        case '"': o += "\\\""; break;
+        case '\\': o += "\\\\"; break;
+        case '\n': o += "\\n"; break;
+        case '\r': o += "\\r"; break;
+        case '\t': o += "\\t"; break;
+        default:
+            if (*p < 0x20) {
+                char b[8];
+                std::snprintf(b, sizeof(b), "\\u%04x", *p);
+                o += b;
+            } else {
+                o += static_cast<char>(*p);
+            }
+        }
+    }
+    return o;
+}
+
+const char *kind_name(int k) {
+    switch (k) {
+    case PARLANCE_EVENT_SPEECH_START: return "speech_start";
+    case PARLANCE_EVENT_PARTIAL: return "partial";
+    case PARLANCE_EVENT_SPEECH_END: return "speech_end";
+    case PARLANCE_EVENT_FINAL: return "final";
+    case PARLANCE_EVENT_FINISHED: return "finished";
+    case PARLANCE_EVENT_CANCELLED: return "cancelled";
+    case PARLANCE_EVENT_OVERRUN: return "overrun";
+    case PARLANCE_EVENT_ERROR: return "error";
+    default: return "unknown";
+    }
+}
+
+int log_level_from(const std::string &s) {
+    if (s == "off") return PARLANCE_LOG_OFF;
+    if (s == "error") return PARLANCE_LOG_ERROR;
+    if (s == "warn") return PARLANCE_LOG_WARN;
+    if (s == "info") return PARLANCE_LOG_INFO;
+    if (s == "debug") return PARLANCE_LOG_DEBUG;
+    return -1;
+}
+
+void log_to_stderr(void *, parlance_log_level level, const char *msg) {
+    static const char *names[] = {"off", "error", "warn", "info", "debug"};
+    std::fprintf(stderr, "[%s] %s\n", names[level >= 0 && level <= 4 ? level : 0], msg);
+}
+
+struct Options {
+    uint32_t endpoint_open = 0; // 0 = library default
+    uint32_t cleanup = 0; // 0 = library default
+    std::string model;
+    std::string partial_model;
+    std::string vad_model;
+    uint32_t commit_pause = 0;
+    uint32_t commit_min_speech = 0;
+    std::string lang = "en";
+    std::string initial_lang;
+    unsigned threads = 0;
+    unsigned parallel = 1;
+    unsigned chunk_ms = 100;
+    double speed = 0; // 0 = as fast as possible
+    int quality = PARLANCE_QUALITY_BALANCED;
+    int vad = PARLANCE_VAD_AUTO;
+    float vad_threshold = 0;
+    unsigned endpoint_ms = 0;
+    unsigned max_utt_ms = 0;
+    unsigned partial_interval = 0;
+    std::vector<std::string> vocab;
+    float boost = 0;
+    std::string context;
+    bool partials = true;
+    bool words = false;
+    bool guard = true;
+    bool warmup = false;
+    bool json = false;
+    int log_level = PARLANCE_LOG_WARN;
+    std::vector<std::string> files;
+};
+
+bool parse_args(int argc, char **argv, Options &o, std::string &err) {
+    for (int i = 2; i < argc; ++i) {
+        std::string a = argv[i];
+        auto val = [&](const char *name) -> const char * {
+            if (i + 1 >= argc) {
+                err = std::string(name) + " needs a value";
+                return nullptr;
+            }
+            return argv[++i];
+        };
+        const char *v = nullptr;
+        if (a == "--model") { if (!(v = val("--model"))) return false; o.model = v; }
+        else if (a == "--partial-model") { if (!(v = val("--partial-model"))) return false; o.partial_model = v; }
+        else if (a == "--commit-pause") { if (!(v = val("--commit-pause"))) return false; o.commit_pause = uint32_t(std::atoi(v)); }
+        else if (a == "--commit-min-speech") { if (!(v = val("--commit-min-speech"))) return false; o.commit_min_speech = uint32_t(std::atoi(v)); }
+        else if (a == "--no-commits") { o.commit_pause = PARLANCE_COMMIT_OFF; }
+        else if (a == "--vad-model") { if (!(v = val("--vad-model"))) return false; o.vad_model = v; }
+        else if (a == "--lang") { if (!(v = val("--lang"))) return false; o.lang = v; }
+        else if (a == "--initial-lang") { if (!(v = val("--initial-lang"))) return false; o.initial_lang = v; }
+        else if (a == "--threads") { if (!(v = val("--threads"))) return false; o.threads = unsigned(std::atoi(v)); }
+        else if (a == "--parallel") { if (!(v = val("--parallel"))) return false; o.parallel = unsigned(std::atoi(v)); }
+        else if (a == "--chunk-ms") { if (!(v = val("--chunk-ms"))) return false; o.chunk_ms = unsigned(std::atoi(v)); }
+        else if (a == "--realtime") { o.speed = 1.0; }
+        else if (a == "--speed") { if (!(v = val("--speed"))) return false; o.speed = std::atof(v); }
+        else if (a == "--quality") {
+            if (!(v = val("--quality"))) return false;
+            std::string q = v;
+            if (q == "fast") o.quality = PARLANCE_QUALITY_FAST;
+            else if (q == "balanced") o.quality = PARLANCE_QUALITY_BALANCED;
+            else if (q == "accurate") o.quality = PARLANCE_QUALITY_ACCURATE;
+            else { err = "bad --quality '" + q + "'"; return false; }
+        } else if (a == "--vad") {
+            if (!(v = val("--vad"))) return false;
+            std::string q = v;
+            if (q == "auto") o.vad = PARLANCE_VAD_AUTO;
+            else if (q == "energy") o.vad = PARLANCE_VAD_ENERGY;
+            else if (q == "silero") o.vad = PARLANCE_VAD_SILERO;
+            else if (q == "off") o.vad = PARLANCE_VAD_OFF;
+            else { err = "bad --vad '" + q + "'"; return false; }
+        } else if (a == "--vad-threshold") { if (!(v = val("--vad-threshold"))) return false; o.vad_threshold = float(std::atof(v)); }
+        else if (a == "--endpoint-ms") { if (!(v = val("--endpoint-ms"))) return false; o.endpoint_ms = unsigned(std::atoi(v)); }
+        else if (a == "--max-utterance-ms") { if (!(v = val("--max-utterance-ms"))) return false; o.max_utt_ms = unsigned(std::atoi(v)); }
+        else if (a == "--partial-interval") { if (!(v = val("--partial-interval"))) return false; o.partial_interval = unsigned(std::atoi(v)); }
+        else if (a == "--vocab") {
+            if (!(v = val("--vocab"))) return false;
+            std::string s = v;
+            size_t p = 0;
+            while (p <= s.size()) {
+                size_t q = s.find(',', p);
+                if (q == std::string::npos) q = s.size();
+                if (q > p) o.vocab.push_back(s.substr(p, q - p));
+                p = q + 1;
+            }
+        } else if (a == "--vocab-file") {
+            if (!(v = val("--vocab-file"))) return false;
+            std::ifstream in(v);
+            if (!in) { err = std::string("cannot read ") + v; return false; }
+            std::string line;
+            while (std::getline(in, line)) {
+                while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+                if (!line.empty()) o.vocab.push_back(line);
+            }
+        } else if (a == "--boost") { if (!(v = val("--boost"))) return false; o.boost = float(std::atof(v)); }
+        else if (a == "--context") { if (!(v = val("--context"))) return false; o.context = v; }
+        else if (a == "--no-partials") { o.partials = false; }
+        else if (a == "--words") { o.words = true; }
+        else if (a == "--no-guard") { o.guard = false; }
+        else if (a == "--endpoint-open-ms") {
+            if (!(v = val("--endpoint-open-ms"))) return false;
+            o.endpoint_open = std::string(v) == "off" ? PARLANCE_ENDPOINT_OPEN_OFF : uint32_t(std::atoi(v));
+        }
+        else if (a == "--cleanup") {
+            if (!(v = val("--cleanup"))) return false;
+            const std::string c = v;
+            if (c == "default") o.cleanup = 0;
+            else if (c == "off") o.cleanup = PARLANCE_CLEANUP_OFF;
+            else {
+                o.cleanup = 0;
+                size_t p0 = 0;
+                while (p0 <= c.size()) {
+                    size_t p1 = c.find(',', p0);
+                    if (p1 == std::string::npos) p1 = c.size();
+                    const std::string k = c.substr(p0, p1 - p0);
+                    if (k == "fillers") o.cleanup |= PARLANCE_CLEANUP_FILLERS;
+                    else if (k == "repeats") o.cleanup |= PARLANCE_CLEANUP_REPEATS;
+                    else if (k == "hygiene") o.cleanup |= PARLANCE_CLEANUP_HYGIENE;
+                    else if (k == "self") o.cleanup |= PARLANCE_CLEANUP_SELF_CORRECTION;
+                    else if (k == "punct") o.cleanup |= PARLANCE_CLEANUP_SPOKEN_PUNCTUATION;
+                    else if (k == "numbers") o.cleanup |= PARLANCE_CLEANUP_NUMBERS;
+                    else {
+                        std::fprintf(stderr, "--cleanup: unknown rule '%s'\n", k.c_str());
+                        return false;
+                    }
+                    p0 = p1 + 1;
+                }
+                if (o.cleanup == 0) o.cleanup = PARLANCE_CLEANUP_OFF;
+            }
+        }
+        else if (a == "--warmup") { o.warmup = true; }
+        else if (a == "--json") { o.json = true; }
+        else if (a == "--log-level") {
+            if (!(v = val("--log-level"))) return false;
+            o.log_level = log_level_from(v);
+            if (o.log_level < 0) { err = std::string("bad --log-level '") + v + "'"; return false; }
+        } else if (!a.empty() && a[0] == '-') {
+            err = "unknown option '" + a + "'";
+            return false;
+        } else {
+            o.files.push_back(a);
+        }
+    }
+    if (o.model.empty()) { err = "--model is required"; return false; }
+    if (o.files.empty()) { err = "no input files"; return false; }
+    if (o.chunk_ms == 0) o.chunk_ms = 100;
+    return true;
+}
+
+struct FileStats {
+    std::string text;
+    std::vector<std::string> languages;
+    int n_partials = 0;
+    int n_utterances = 0;
+    double first_partial_ms = -1;
+    double first_partial_after_speech_ms = -1;
+    double latency_sum = 0;
+    double latency_max = 0;
+    int latency_n = 0;
+    bool finished = false;
+    int errors = 0;
+    std::string transcript;
+};
+
+void print_event(const Options &o, const std::string &file, const parlance_event *ev, double t_rel) {
+    if (o.json) {
+        std::string line = "{\"type\":\"event\",\"file\":\"" + json_escape(file.c_str()) + "\"";
+        char buf[512];
+        std::snprintf(buf, sizeof(buf),
+                      ",\"kind\":\"%s\",\"seq\":%llu,\"generation\":%u,\"utterance\":%u,\"t_ms\":%.1f", kind_name(ev->kind),
+                      static_cast<unsigned long long>(ev->sequence), ev->generation, ev->utterance_id, t_rel);
+        line += buf;
+        line += ",\"text\":\"" + json_escape(ev->text) + "\"";
+        if (ev->kind == PARLANCE_EVENT_PARTIAL || ev->kind == PARLANCE_EVENT_FINAL) {
+            if (std::strcmp(ev->verbatim_text, ev->text) != 0)
+                line += ",\"verbatim_text\":\"" + json_escape(ev->verbatim_text) + "\"";
+            std::snprintf(buf, sizeof(buf), ",\"join\":%u,\"transcript_stable_bytes\":%u", ev->join,
+                          ev->transcript_stable_bytes);
+            line += buf;
+            line += ",\"transcript\":\"" + json_escape(ev->transcript) + "\"";
+        }
+        std::snprintf(buf, sizeof(buf),
+                      ",\"stable_bytes\":%u,\"language\":\"%s\",\"language_confidence\":%.3f,\"confidence\":%.3f,"
+                      "\"audio_start_ms\":%u,\"audio_end_ms\":%u,\"decode_ms\":%u,\"latency_ms\":%u,\"dropped_ms\":%u",
+                      ev->stable_bytes, ev->language, ev->language_confidence, ev->confidence, ev->audio_start_ms,
+                      ev->audio_end_ms, ev->decode_ms, ev->latency_ms, ev->dropped_ms);
+        line += buf;
+        if (ev->kind == PARLANCE_EVENT_ERROR) {
+            std::snprintf(buf, sizeof(buf), ",\"status\":%d", ev->status);
+            line += buf;
+            line += ",\"message\":\"" + json_escape(ev->message) + "\"";
+        }
+        if (ev->words) {
+            line += ",\"words\":[";
+            for (uint32_t i = 0; i < ev->word_count; ++i) {
+                const parlance_word &w = ev->words[i];
+                if (i) line += ",";
+                line += "{\"text\":\"" + json_escape(w.text) + "\"";
+                std::snprintf(buf, sizeof(buf), ",\"start_ms\":%u,\"end_ms\":%u,\"confidence\":%.3f,\"flags\":%u}",
+                              w.start_ms, w.end_ms, w.confidence, w.flags);
+                line += buf;
+            }
+            line += "]";
+        }
+        line += "}\n";
+        std::fputs(line.c_str(), stdout);
+        std::fflush(stdout);
+        return;
+    }
+    switch (ev->kind) {
+    case PARLANCE_EVENT_PARTIAL: {
+        std::string t = ev->text;
+        std::printf("  ~ %8.0f ms  [%s|%s]\n", t_rel, t.substr(0, ev->stable_bytes).c_str(),
+                    t.substr(ev->stable_bytes).c_str());
+        break;
+    }
+    case PARLANCE_EVENT_FINAL:
+        std::printf("  > %8.0f ms  %s  (%s, decode %u ms, latency %u ms)\n", t_rel, ev->text, ev->language,
+                    ev->decode_ms, ev->latency_ms);
+        break;
+    case PARLANCE_EVENT_ERROR:
+        std::printf("  ! %8.0f ms  error %d: %s\n", t_rel, ev->status, ev->message);
+        break;
+    case PARLANCE_EVENT_OVERRUN:
+        std::printf("  ! %8.0f ms  overrun, dropped %u ms\n", t_rel, ev->dropped_ms);
+        break;
+    default:
+        std::printf("    %8.0f ms  %s\n", t_rel, kind_name(ev->kind));
+        break;
+    }
+    std::fflush(stdout);
+}
+
+void handle_event(const Options &o, const std::string &file, parlance_event *ev, double t0, double audio_t0,
+                  FileStats &fs) {
+    const double t_rel = now_ms() - t0;
+    print_event(o, file, ev, t_rel);
+    switch (ev->kind) {
+    case PARLANCE_EVENT_PARTIAL:
+        fs.n_partials++;
+        if (fs.first_partial_ms < 0) {
+            fs.first_partial_ms = t_rel;
+            // When pacing, audio position p is pushed at audio_t0 + p / speed.
+            (void)audio_t0;
+        }
+        break;
+    case PARLANCE_EVENT_FINAL:
+        fs.n_utterances++;
+        fs.transcript = ev->transcript;
+        if (ev->text[0]) {
+            if (!fs.text.empty()) fs.text += " ";
+            fs.text += ev->text;
+        }
+        if (ev->language[0] &&
+            std::find(fs.languages.begin(), fs.languages.end(), ev->language) == fs.languages.end())
+            fs.languages.push_back(ev->language);
+        fs.latency_sum += ev->latency_ms;
+        fs.latency_max = std::max(fs.latency_max, double(ev->latency_ms));
+        fs.latency_n++;
+        break;
+    case PARLANCE_EVENT_FINISHED: fs.finished = true; break;
+    case PARLANCE_EVENT_ERROR: fs.errors++; break;
+    default: break;
+    }
+    parlance_event_free(ev);
+}
+
+// Diagnostic: the language-ID pre-pass alone (no transcription).
+//   parlance-cli langid --model m [--lang en,de] [--slice-ms 3000] [--ctx N] [--threads N] files...
+//   --ctx 0 = full encoder context, otherwise encoder positions (20 ms each).
+int cmd_langid(int argc, char **argv) {
+    std::string model, lang = "en,de";
+    int slice_ms = 3000, ctx = 0;
+    unsigned threads = 0;
+    std::vector<std::string> files;
+    for (int i = 2; i < argc; ++i) {
+        std::string a = argv[i];
+        auto next = [&]() -> const char * { return i + 1 < argc ? argv[++i] : ""; };
+        if (a == "--model") model = next();
+        else if (a == "--lang") lang = next();
+        else if (a == "--slice-ms") slice_ms = std::atoi(next());
+        else if (a == "--ctx") ctx = std::atoi(next());
+        else if (a == "--threads") threads = unsigned(std::atoi(next()));
+        else files.push_back(a);
+    }
+    parlance_engine_config ec;
+    parlance_engine_config_init(&ec);
+    ec.num_threads = threads;
+    parlance_engine *engine = nullptr;
+    if (parlance_engine_create(&ec, &engine) != PARLANCE_OK) return 2;
+    parlance_model_config mc;
+    parlance_model_config_init(&mc);
+    mc.id = "m";
+    mc.path = model.c_str();
+    if (parlance_engine_load_model(engine, &mc) != PARLANCE_OK) {
+        std::fprintf(stderr, "load_model: %s\n", parlance_last_error_message());
+        parlance_engine_destroy(engine);
+        return 2;
+    }
+    for (const auto &f : files) {
+        WavData w;
+        std::string err;
+        if (!read_wav(f, w, err) || w.sample_rate != 16000) {
+            std::fprintf(stderr, "%s: %s\n", f.c_str(), err.empty() ? "langid needs 16 kHz input" : err.c_str());
+            continue;
+        }
+        size_t n = std::min(w.mono.size(), size_t(slice_ms) * 16);
+        char lg[8] = {0};
+        float p = 0;
+        double ms = 0;
+        parlance_status st = parlance_debug_detect_language(engine, "m", w.mono.data(), n, lang.c_str(), ctx, lg, &p, &ms);
+        if (st != PARLANCE_OK) {
+            std::printf("{\"file\":\"%s\",\"error\":\"%s\"}\n", json_escape(f.c_str()).c_str(), parlance_status_string(st));
+            continue;
+        }
+        std::printf("{\"file\":\"%s\",\"lang\":\"%s\",\"p\":%.4f,\"ms\":%.1f,\"slice_ms\":%zu,\"ctx\":%d}\n",
+                    json_escape(f.c_str()).c_str(), lg, p, ms, n / 16, ctx);
+        std::fflush(stdout);
+    }
+    parlance_engine_destroy(engine);
+    return 0;
+}
+
+int cmd_info() {
+    std::printf("parlance %s (abi %u)\n%s\n", parlance_version_string(), parlance_abi_version(), parlance_build_info());
+    return 0;
+}
+
+int cmd_transcribe(const Options &o) {
+    parlance_engine_config ec;
+    parlance_engine_config_init(&ec);
+    ec.num_threads = o.threads;
+    ec.max_parallel_decodes = o.parallel;
+    ec.vad_model_path = o.vad_model.empty() ? nullptr : o.vad_model.c_str();
+    ec.log_fn = o.log_level > 0 ? log_to_stderr : nullptr;
+    ec.log_level = o.log_level;
+    parlance_engine *engine = nullptr;
+    parlance_status st = parlance_engine_create(&ec, &engine);
+    if (st != PARLANCE_OK) {
+        std::fprintf(stderr, "engine_create: %s: %s\n", parlance_status_string(st), parlance_last_error_message());
+        return 2;
+    }
+    parlance_model_config mc;
+    parlance_model_config_init(&mc);
+    mc.id = "m";
+    mc.path = o.model.c_str();
+    mc.flags = o.warmup ? PARLANCE_MODEL_FLAG_WARMUP : 0;
+    st = parlance_engine_load_model(engine, &mc);
+    if (st != PARLANCE_OK) {
+        std::fprintf(stderr, "load_model: %s: %s\n", parlance_status_string(st), parlance_last_error_message());
+        parlance_engine_destroy(engine);
+        return 2;
+    }
+    parlance_model_info mi;
+    std::memset(&mi, 0, sizeof(mi));
+    mi.struct_size = sizeof(mi);
+    parlance_engine_get_model_info(engine, "m", &mi);
+    if (!o.json)
+        std::fprintf(stderr, "model %s (%s backend, %s), loaded in %u ms, %llu MiB accounted\n", o.model.c_str(),
+                     mi.family, mi.type, mi.load_ms, static_cast<unsigned long long>(mi.memory_bytes >> 20));
+    if (!o.partial_model.empty()) {
+        mc.id = "p";
+        mc.path = o.partial_model.c_str();
+        st = parlance_engine_load_model(engine, &mc);
+        if (st != PARLANCE_OK) {
+            std::fprintf(stderr, "load_model (partial): %s: %s\n", parlance_status_string(st),
+                         parlance_last_error_message());
+            parlance_engine_destroy(engine);
+            return 2;
+        }
+        parlance_model_info pi;
+        std::memset(&pi, 0, sizeof(pi));
+        pi.struct_size = sizeof(pi);
+        parlance_engine_get_model_info(engine, "p", &pi);
+        mi.load_ms += pi.load_ms;
+        if (!o.json)
+            std::fprintf(stderr, "partial model %s (%s backend, %s), loaded in %u ms\n", o.partial_model.c_str(),
+                         pi.family, pi.type, pi.load_ms);
+    }
+
+    std::vector<const char *> vocab;
+    for (const auto &v : o.vocab) vocab.push_back(v.c_str());
+    int rc = 0;
+    for (const auto &file : o.files) {
+        WavData wav;
+        std::string err;
+        if (!read_wav(file, wav, err)) {
+            std::fprintf(stderr, "%s\n", err.c_str());
+            rc = 3;
+            continue;
+        }
+        if (wav.sample_rate < 8000 || wav.sample_rate > 192000) {
+            std::fprintf(stderr, "%s: unsupported sample rate %d\n", file.c_str(), wav.sample_rate);
+            rc = 3;
+            continue;
+        }
+        parlance_session_config sc;
+        parlance_session_config_init(&sc);
+        sc.input_sample_rate = static_cast<uint32_t>(wav.sample_rate);
+        sc.model_id = "m";
+        sc.languages = o.lang.c_str();
+        sc.initial_language = o.initial_lang.empty() ? nullptr : o.initial_lang.c_str();
+        sc.partials = o.partials ? 1 : 0;
+        sc.partial_interval_ms = o.partial_interval;
+        sc.endpoint_silence_ms = o.endpoint_ms;
+        sc.max_utterance_ms = o.max_utt_ms;
+        sc.vad_mode = o.vad;
+        sc.vad_threshold = o.vad_threshold;
+        sc.quality = o.quality;
+        sc.word_details = o.words ? 1 : 0;
+        sc.suppress_hallucinations = o.guard ? 1 : 0;
+        sc.cleanup = o.cleanup;
+        sc.endpoint_open_silence_ms = o.endpoint_open;
+        sc.context.preceding_text = o.context.empty() ? nullptr : o.context.c_str();
+        sc.context.vocabulary = vocab.empty() ? nullptr : vocab.data();
+        sc.context.vocabulary_count = static_cast<uint32_t>(vocab.size());
+        sc.context.vocabulary_boost = o.boost;
+        sc.partial_model_id = o.partial_model.empty() ? nullptr : "p";
+        sc.commit_pause_ms = o.commit_pause;
+        sc.commit_min_speech_ms = o.commit_min_speech;
+        parlance_session *s = nullptr;
+        st = parlance_session_open(engine, &sc, &s);
+        if (st != PARLANCE_OK) {
+            std::fprintf(stderr, "session_open: %s: %s\n", parlance_status_string(st), parlance_last_error_message());
+            rc = 2;
+            break;
+        }
+        parlance_engine_stats before;
+        std::memset(&before, 0, sizeof(before));
+        before.struct_size = sizeof(before);
+        parlance_engine_get_stats(engine, &before);
+
+        FileStats fs;
+        const size_t chunk = std::max<size_t>(1, size_t(wav.sample_rate) * o.chunk_ms / 1000);
+        const double audio_ms = 1000.0 * double(wav.mono.size()) / wav.sample_rate;
+        const double t0 = now_ms();
+        size_t pos = 0;
+        parlance_event *ev = nullptr;
+        while (pos < wav.mono.size()) {
+            const size_t n = std::min(chunk, wav.mono.size() - pos);
+            if (o.speed > 0) {
+                // Pace: the chunk ending at `pos + n` is pushed once that much
+                // audio "has been captured".
+                const double due = t0 + 1000.0 * double(pos + n) / wav.sample_rate / o.speed;
+                while (true) {
+                    const double wait = due - now_ms();
+                    if (wait <= 0) break;
+                    if (parlance_session_poll(s, static_cast<uint32_t>(std::ceil(wait)), &ev) == PARLANCE_OK && ev)
+                        handle_event(o, file, ev, t0, t0, fs);
+                }
+            }
+            st = parlance_session_push_audio(s, wav.mono.data() + pos, n);
+            if (st == PARLANCE_ERR_OVERRUN) {
+                // Backpressure: drain events and retry; never lose audio.
+                if (parlance_session_poll(s, 5, &ev) == PARLANCE_OK && ev) handle_event(o, file, ev, t0, t0, fs);
+                continue;
+            }
+            if (st != PARLANCE_OK) {
+                std::fprintf(stderr, "push_audio: %s: %s\n", parlance_status_string(st), parlance_last_error_message());
+                rc = 2;
+                break;
+            }
+            pos += n;
+            while (parlance_session_poll(s, 0, &ev) == PARLANCE_OK && ev) handle_event(o, file, ev, t0, t0, fs);
+        }
+        const double t_push_end = now_ms();
+        parlance_session_finish(s);
+        while (!fs.finished) {
+            st = parlance_session_poll(s, 60000, &ev);
+            if (st != PARLANCE_OK) {
+                std::fprintf(stderr, "poll: %s\n", parlance_status_string(st));
+                rc = 2;
+                break;
+            }
+            if (!ev) {
+                std::fprintf(stderr, "timed out waiting for FINISHED\n");
+                rc = 2;
+                break;
+            }
+            handle_event(o, file, ev, t0, t0, fs);
+        }
+        const double wall = now_ms() - t0;
+        parlance_engine_stats after;
+        std::memset(&after, 0, sizeof(after));
+        after.struct_size = sizeof(after);
+        parlance_engine_get_stats(engine, &after);
+        const double decode_total = double(after.decode_ms_total - before.decode_ms_total);
+        parlance_session_close(s);
+
+        if (o.json) {
+            std::string langs = "[";
+            for (size_t i = 0; i < fs.languages.size(); ++i) langs += (i ? ",\"" : "\"") + fs.languages[i] + "\"";
+            langs += "]";
+            char buf[1024];
+            std::snprintf(buf, sizeof(buf),
+                          ",\"audio_ms\":%.0f,\"wall_ms\":%.1f,\"push_ms\":%.1f,\"decode_ms_total\":%.0f,\"rtf\":%.4f,"
+                          "\"first_partial_ms\":%.1f,\"final_latency_ms\":{\"max\":%.0f,\"mean\":%.1f},"
+                          "\"n_partials\":%d,\"n_utterances\":%d,\"n_errors\":%d,\"model_load_ms\":%u,"
+                          "\"decodes\":%llu,\"partials_skipped\":%llu,\"speed\":%.2f,\"backend\":\"%s\","
+                          "\"model_type\":\"%s\"",
+                          audio_ms, wall, t_push_end - t0, decode_total, audio_ms > 0 ? decode_total / audio_ms : 0.0,
+                          fs.first_partial_ms, fs.latency_max, fs.latency_n ? fs.latency_sum / fs.latency_n : 0.0,
+                          fs.n_partials, fs.n_utterances, fs.errors, mi.load_ms,
+                          static_cast<unsigned long long>(after.decodes_total - before.decodes_total),
+                          static_cast<unsigned long long>(after.partial_decodes_skipped - before.partial_decodes_skipped),
+                          o.speed, mi.family, mi.type);
+            std::string line = "{\"type\":\"summary\",\"file\":\"" + json_escape(file.c_str()) + "\",\"text\":\"" +
+                               json_escape(fs.text.c_str()) + "\",\"transcript\":\"" +
+                               json_escape(fs.transcript.c_str()) + "\",\"languages\":" + langs + buf + "}\n";
+            std::fputs(line.c_str(), stdout);
+            std::fflush(stdout);
+        } else {
+            std::printf("%s: %s\n  audio %.0f ms, wall %.0f ms, decode %.0f ms (rtf %.3f), %d partials, %d utterances, "
+                        "first partial %.0f ms, final latency max %.0f / mean %.0f ms\n",
+                        file.c_str(), fs.text.c_str(), audio_ms, wall, decode_total,
+                        audio_ms > 0 ? decode_total / audio_ms : 0.0, fs.n_partials, fs.n_utterances,
+                        fs.first_partial_ms, fs.latency_max, fs.latency_n ? fs.latency_sum / fs.latency_n : 0.0);
+        }
+    }
+    parlance_engine_destroy(engine);
+    return rc;
+}
+
+} // namespace
+
+int main(int argc, char **argv) {
+    if (argc < 2) {
+        std::fputs(kUsage, stderr);
+        return 1;
+    }
+    std::string cmd = argv[1];
+    if (cmd == "info") return cmd_info();
+    if (cmd == "langid") return cmd_langid(argc, argv);
+    if (cmd == "--help" || cmd == "-h" || cmd == "help") {
+        std::fputs(kUsage, stdout);
+        return 0;
+    }
+    if (cmd != "transcribe") {
+        std::fprintf(stderr, "unknown command '%s'\n%s", cmd.c_str(), kUsage);
+        return 1;
+    }
+    Options o;
+    std::string err;
+    if (!parse_args(argc, argv, o, err)) {
+        std::fprintf(stderr, "%s\n%s", err.c_str(), kUsage);
+        return 1;
+    }
+    return cmd_transcribe(o);
+}

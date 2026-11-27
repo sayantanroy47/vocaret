@@ -1,0 +1,48 @@
+import { roundRect } from '../paint';
+import { clamp } from '../motion';
+import type { Visual, VizCtx } from './common';
+
+/**
+ * Meter: a segmented level meter. Flat blocks light up with loudness and a
+ * peak-hold marker lingers at the highest recent `peak`, then falls.
+ */
+export class Meter implements Visual {
+  private hold = 0;
+
+  advance(dt: number, v: VizCtx): void {
+    const pk = clamp(v.f.peak * v.gain * 1.2);
+    if (pk >= this.hold) this.hold = pk;
+    else this.hold = Math.max(pk, this.hold - dt * (0.4 + 0.3 * v.speed));
+  }
+
+  paint(v: VizCtx, side: number): void {
+    if (v.len <= 2 || v.vis <= 0.003) return;
+    const { ctx } = v;
+    const n = Math.max(1, v.count);
+    const gap = v.barGap;
+    const segW = Math.max(1, (v.len - (n - 1) * gap) / n);
+    const h = v.H * 0.44;
+    const y = -h / 2;
+    const radius = v.barR * (Math.min(segW, h) / 2);
+    const lit = clamp(v.f.rms * v.gain * 1.25) * n;
+    const holdIdx = this.hold > 0.02 ? Math.min(n - 1, Math.floor(this.hold * n)) : -1;
+    for (let i = 0; i < n; i++) {
+      const d0 = v.near + i * (segW + gap);
+      if (d0 >= v.far) break;
+      const soft = clamp(lit - i);
+      const x = side > 0 ? d0 : -(d0 + segW);
+      ctx.globalAlpha = v.vis * (0.14 + 0.86 * soft);
+      ctx.fillStyle = soft > 0.02 ? v.ramp.at(n > 1 ? i / (n - 1) : 0) : v.fg;
+      roundRect(ctx, x, y, segW, h, radius);
+      ctx.fill();
+      if (i === holdIdx) {
+        const mw = Math.max(2, segW * 0.4);
+        ctx.globalAlpha = v.vis * 0.9;
+        ctx.fillStyle = v.fg;
+        roundRect(ctx, side > 0 ? d0 + (segW - mw) / 2 : -(d0 + (segW + mw) / 2), y - 2, mw, h + 4, radius);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+}

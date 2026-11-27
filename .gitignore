@@ -4,3 +4,20 @@ dist/
 .vite/
 *.log
 .DS_Store
+artifacts/
+.claude/
+
+# native toolchain + build output
+.tools/
+target/
+native/build*/
+native/third_party/whisper.cpp/
+models/*.bin
+bench/data/
+bench/out/
+bench/tts/
+bench/*.log
+native/third_party/parakeet.cpp/
+native/third_party/transcribe.cpp/
+native/build-*/
+models/*.gguf

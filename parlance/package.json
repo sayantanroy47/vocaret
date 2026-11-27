@@ -1,0 +1,63 @@
+{
+  "name": "parlance",
+  "version": "0.1.0",
+  "description": "Context-aware dictation for chat composers: on-device Whisper, vocabulary biasing, voice edit commands, confidence underlines and self-correction cleanup.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "private": true,
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./react": {
+      "types": "./dist/react/index.d.ts",
+      "import": "./dist/react/index.js"
+    },
+    "./whisper": {
+      "types": "./dist/whisper/index.d.ts",
+      "import": "./dist/whisper/index.js"
+    },
+    "./whisper/worker": {
+      "import": "./dist/whisper/worker.js"
+    }
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:whisper": "node scripts/whisper-node-test.mjs",
+    "demo": "vite --config demo/vite.config.ts",
+    "pack:lib": "npm run build && npm pack"
+  },
+  "peerDependencies": {
+    "@huggingface/transformers": ">=3.5.0",
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "@huggingface/transformers": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "jsdom": "^29.1.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsup": "^8.5.1",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}

@@ -2,6 +2,122 @@
 
 Dictation for chat composers that knows what your harness knows.
 
+This repository holds two generations:
+
+- **The native engine** (`native/`, `crates/`, `packages/mic-button`): a C++
+  speech-to-text library with a C interface, a safe Rust crate on top, and an
+  audio-reactive mic button. This is what a desktop harness embeds. Start here.
+- **The web packages** (`packages/core`, `packages/react`, `packages/whisper`,
+  `apps/demo`): the first generation, TypeScript in the browser. Documented
+  from [Web packages](#web-packages-first-generation) down.
+
+## Native engine
+
+The host captures audio and pushes PCM; the engine returns partial text while
+the user speaks and final text at each pause. It never opens an audio device,
+starts no async runtime, and never blocks the caller on inference.
+
+```
+your capture ─▶ push_audio ─▶ [ resample ─▶ VAD ─▶ decode workers ─▶ stabiliser ] ─▶ events
+                                              ▲                                       │
+                     vocabulary + context ────┘          SpeechStart / Partial / Final / Finished
+```
+
+| Part | Where | What |
+|---|---|---|
+| C++ core, C ABI | [native/](native/README.md), header [parlance.h](native/include/parlance.h) | Engine, sessions, VAD, streaming, vocabulary biasing. Statically linked. |
+| Rust | [crates/parlance](crates/parlance/README.md), `crates/parlance-sys` | Safe API, serde types, typed errors, runtime-agnostic `Stream`. Bindings are pregenerated. |
+| Mic button | [packages/mic-button](packages/mic-button/README.md) | `<parlance-mic>` web component: a pill that opens while recording, six visualisations, seven presets, every visual property configurable. Driven by the engine's state and level. |
+| Integration guide | [INTEGRATION.md](INTEGRATION.md) | How to embed the engine, the model and the mic button in a host application. |
+| Model | [models/README.md](models/README.md) | The one recommended model file, its sources, hashes and licence for mirroring, and what else was tested. |
+| Benchmark | `bench/`, results in `bench/out/report.md` | English, German, language-switch and mixed-vocabulary sets. |
+
+### What it does
+
+- **One model, chosen by measurement.** Parakeet Ultra (Moondream's
+  post-training of NVIDIA Parakeet TDT 0.6B v3, CC-BY-4.0), one 573 MB file,
+  CPU only. See [models/README.md](models/README.md) for the file, how it is
+  produced and everything else that was tested. Whisper models still load
+  (the engine picks the backend from the file) but are not the product.
+- **English, German, and switching between them.** A session takes an
+  allow-list such as `en,de`; each utterance reports its language.
+- **Vocabulary biasing.** Terms from the harness (file names, identifiers,
+  product words) steer the decoder, which keeps two candidates alive where a
+  term could occur; a spelling pass fixes near misses, and the words are
+  flagged in the output.
+- **Cleaned text.** Fillers ("uh", "um", "äh"), stutters and repeats are
+  removed and punctuation is tidied; spoken self-corrections ("no wait, ..."),
+  spoken punctuation and number formatting are opt-in. The verbatim text
+  stays available and removed words are flagged.
+- **A running transcript.** Every event carries the joined, cleaned text of
+  the whole take (settled part plus live tail), so a composer can simply
+  display it; a pause in mid-sentence does not leave a stray full stop.
+- **Streaming on top of an offline model.** Partials within a few hundred
+  milliseconds, the final decoded speculatively during the closing silence,
+  and a longer wait before cutting when the speaker is mid-sentence.
+- **No extra files.** The voice-activity model is compiled into the library.
+- **Sessions** can be finished, reset or cancelled; events are pulled, with an
+  optional wake-up hook. Every call is safe from any thread.
+- **Bounded memory and threads.** Compute threads, parallel decodes, session
+  count, buffered audio and queued events are all capped by configuration; an
+  optional byte budget covers model weights and decode state.
+- **Typed errors, no aborts across the boundary.** Every call returns a status
+  code; nothing throws or panics into the host.
+
+### Use from Rust
+
+```rust
+use parlance::{Engine, EngineConfig, Event, ModelConfig, SessionConfig};
+
+let engine = Engine::new(EngineConfig::default())?;
+let model = engine.load_model(&ModelConfig::new("stt", "models/ggml-parakeet-ultra-q6_k.bin"))?;
+
+let mut cfg = SessionConfig::new(model.id());
+cfg.input_sample_rate = 48_000;
+cfg.languages = vec!["en".into(), "de".into()];
+cfg.context.vocabulary = vec!["kubectl".into(), "useEffect".into()];
+let session = engine.open_session(&cfg)?;
+
+session.push_audio(&samples)?;          // from your capture callback; copies and returns
+session.finish()?;
+for event in session.blocking_events() { // or session.events(): a Stream for any executor
+    match event {
+        // The whole take so far: settled text, then the live tail.
+        Event::Partial(p) => println!("{}[{}]", p.transcript_stable(), p.transcript_unstable()),
+        Event::Final(t) => println!("{}", t.transcript),
+        _ => {}
+    }
+}
+```
+
+Linking: point `PARLANCE_LIB_DIR` at a prebuilt install tree (recommended; one
+per platform from your artifact store), or let the `vendored` feature build
+`native/` with CMake. Details in [crates/parlance](crates/parlance/README.md).
+
+### Build and test
+
+```sh
+cmake -S native -B native/build -DCMAKE_BUILD_TYPE=Release
+cmake --build native/build
+ctest --test-dir native/build --output-on-failure
+cmake --install native/build --prefix native/dist
+PARLANCE_LIB_DIR=$PWD/native/dist cargo test --workspace
+```
+
+On Windows run these through `.tools\dev.cmd` (MSVC environment). whisper.cpp
+is fetched by CMake at a pinned commit, or taken from `-DPARLANCE_WHISPER_DIR`.
+
+### Status
+
+| Platform | State |
+|---|---|
+| Windows x64 (MSVC) | Built and tested here: native tests, Rust tests, real models. |
+| Linux x64 (g++) | Built and tested under WSL, including thread and address sanitizers. Rust crates not run there. |
+| macOS | Not built or run yet. [.github/workflows/native.yml](.github/workflows/native.yml) builds all three platforms but has never been executed. |
+| GPU | Not a target. CPU only; build options exist but are untested. |
+
+## Web packages (first generation)
+
 Most speech-to-text drops a transcript at the caret. Parlance treats speech as
 **edits to a draft**: it biases recognition with the harness's own vocabulary,
 cleans up how people actually talk, lets the speaker edit by voice, and marks
@@ -27,21 +143,29 @@ mic ─▶ VAD ─▶ engine ─▶ fillers/stutters ─▶ vocabulary ─▶ se
 | **Underlines that survive editing** | Spans follow the text as the user types; typing inside one removes it. Picking an alternative keeps the old word as an alternative of the new one. |
 | **Safe send** | "send it" starts a 1.5 s countdown; "cancel" or Esc stops it. |
 
+## Packages
+
+| Package | What | Peer deps |
+|---|---|---|
+| `@parlance/core` | Session, pipeline, composer adapters, audio capture, VAD, HTTP and Web Speech engines | — |
+| `@parlance/react` | `useDictation`, `DictationOverlay`, `MicButton` | `@parlance/core`, `react` |
+| `@parlance/whisper` | On-device Whisper engine (Web Worker, WebGPU/WASM) | `@parlance/core`, `@huggingface/transformers` |
+
 ## Install
 
-The library is published as a tarball (`npm run pack:lib` → `parlance-0.1.0.tgz`).
+`npm run pack` builds the packages and writes tarballs to `artifacts/`:
 
 ```bash
-npm i ./parlance-0.1.0.tgz
-npm i @huggingface/transformers   # only for the on-device Whisper engine
+npm i ./parlance-core-0.1.0.tgz ./parlance-react-0.1.0.tgz ./parlance-whisper-0.1.0.tgz
+npm i @huggingface/transformers   # only for @parlance/whisper
 ```
 
 ## React
 
 ```tsx
 import { useMemo, useRef, useState } from 'react';
-import { useDictation, DictationOverlay, MicButton } from 'parlance/react';
-import { whisperEngine } from 'parlance/whisper';
+import { useDictation, DictationOverlay, MicButton } from '@parlance/react';
+import { whisperEngine } from '@parlance/whisper';
 
 export function Composer({ onSend, openFiles, agents }) {
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -125,7 +249,7 @@ and falls back to `ScriptProcessor` if your CSP blocks that.
 If your bundler can't resolve the worker URL inside the package, construct it yourself:
 
 ```ts
-whisperEngine({ worker: () => new Worker(new URL('parlance/whisper/worker', import.meta.url), { type: 'module' }) });
+whisperEngine({ worker: () => new Worker(new URL('@parlance/whisper/worker', import.meta.url), { type: 'module' }) });
 ```
 
 ## Voice commands
@@ -149,7 +273,7 @@ Set `commands: { prefix: 'parlance' }` to require a wake word, or turn groups of
 ## Headless use
 
 ```ts
-import { processUtterance, compileVocab, wordsFromMarkup } from 'parlance';
+import { processUtterance, compileVocab, wordsFromMarkup } from '@parlance/core';
 
 const plan = processUtterance(wordsFromMarkup("move it to readies~0.3, no wait, actually postgres."), {
   vocabulary: compileVocab(['Redis', 'Postgres']),
@@ -162,9 +286,26 @@ The pipeline is pure and synchronous, so it can run on a server as well.
 
 ## Development
 
+npm workspaces monorepo:
+
+```
+packages/core      @parlance/core      (tests live here)
+packages/react     @parlance/react
+packages/whisper   @parlance/whisper   (+ scripts/whisper-node-test.mjs)
+apps/demo          @parlance/demo      (Vite app)
+```
+
+Each package exports a `source` condition pointing at `src/`. TypeScript
+(`customConditions`), Vitest and the demo's Vite config resolve sibling
+packages to source, so nothing needs building during development. The
+published `dist/` is only used by consumers.
+
 ```bash
-npm test                    # pipeline + session tests (vitest)
-npm run build               # dist/ via tsup
-npm run test:whisper -- a.wav b.wav   # real Whisper + pipeline in Node (downloads ~77 MB once)
-npm run demo                # demo app on :5178, consuming dist/
+npm install
+npm test                    # all workspace tests
+npm run typecheck           # every package + the demo
+npm run build               # core first, then react + whisper
+npm run demo                # demo on :5178, hot-reloads edits in packages/*
+npm run pack                # build + tarballs into artifacts/
+npm run test:whisper -- path/to/a.wav   # real Whisper + pipeline in Node (downloads ~77 MB once)
 ```

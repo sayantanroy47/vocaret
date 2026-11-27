@@ -1,0 +1,320 @@
+// Cleanup stage (src/cleanup.cpp): a table of cases per language covering
+// each rule and its traps, plus the event-level behaviour (verbatim text,
+// removed words kept with PARLANCE_WORD_FLAG_REMOVED) on the fake backend.
+//
+// Input syntax: words separated by spaces; "<gap>" between two words adds a
+// 300 ms pause there (words are 300 ms long with 50 ms gaps otherwise);
+// a word ending in "@low" gets confidence 0.3.
+#include "test_util.h"
+
+#include "cleanup.h"
+#include "text.h"
+
+namespace {
+
+constexpr uint32_t D = parlance::kCleanDefault;
+constexpr uint32_t SC = D | parlance::kCleanSelfCorrection;
+constexpr uint32_t SP = parlance::kCleanHygiene | parlance::kCleanSpokenPunctuation;
+constexpr uint32_t NUM = parlance::kCleanHygiene | parlance::kCleanNumbers;
+
+struct Case {
+    const char *lang;
+    uint32_t mask;
+    const char *in;
+    const char *out;
+};
+
+const Case kCases[] = {
+    // ---------------------------------------------------------------- en
+    // fillers
+    {"en", D, "Um, I think we should go.", "I think we should go."},
+    {"en", D, "So, um, I think we should, uh, move the meeting to Friday.", "So, I think we should move the meeting to Friday."},
+    {"en", D, "Uh, the build is broken.", "The build is broken."},
+    {"en", D, "The build is, uhm, broken again.", "The build is broken again."},
+    {"en", D, "I was, er, late.", "I was late."},
+    {"en", D, "Hmm, let me check.", "Let me check."},
+    {"en", D, "Mhm, yes, that works.", "Yes, that works."},
+    {"en", D, "I bought an umbrella.", "I bought an umbrella."},
+    {"en", D, "Ummm, okay.", "Okay."},
+    {"en", D, "Uhhh I don't know.", "I don't know."},
+    {"en", D, "We need to, um.", "We need to."},
+    {"en", D, "Erm, what?", "What?"},
+    {"en", D, "Hmmm.", ""},
+    {"en", D, "The error code was er 404.", "The error code was 404."},
+    {"en", D, "Yes, uh, I agree.", "Yes, I agree."},
+    {"en", D, "And, um, then we left.", "And then we left."},
+    {"en", D, "Well, um, that's fine.", "Well, that's fine."},
+    {"en", D, "It costs, uh, twenty dollars.", "It costs twenty dollars."},
+    {"en", D, "Mm-hmm, sure.", "Sure."},
+    {"en", D, "The drum um sounds good.", "The drum sounds good."},
+    {"en", D, "Hm. Okay then.", "Okay then."},
+    {"en", D, "First, uh, second.", "First, second."},
+    {"en", D, "Uh. The plan works.", "The plan works."},
+    {"en", D, "Um, uh, we start now.", "We start now."},
+    {"en", D, "We start, um, now, uh.", "We start now."},
+    {"en", D, "Okay. Um, the next point.", "Okay. The next point."},
+    {"en", D, "Ask Erm about it.", "Ask about it."},
+    {"en", D, "The UM department called.", "The UM department called."},
+    {"en", D, "Humor is important.", "Humor is important."},
+    {"en", D, "Herbs, uh, and spices.", "Herbs, and spices."},
+    // repeats
+    {"en", D, "I I think so.", "I think so."},
+    {"en", D, "We should we should go now.", "We should go now."},
+    {"en", D, "the the meeting is today", "the meeting is today"},
+    {"en", D, "It was very very good.", "It was very very good."},
+    {"en", D, "Bye bye.", "Bye bye."},
+    {"en", D, "No no, that's wrong.", "No no, that's wrong."},
+    {"en", D, "I think that that is correct.", "I think that that is correct."},
+    {"en", D, "He had had enough.", "He had had enough."},
+    {"en", D, "What it is is a problem.", "What it is is a problem."},
+    {"en", D, "The the the problem is big.", "The problem is big."},
+    {"en", D, "Can you can you hear me?", "Can you hear me?"},
+    {"en", D, "Yes. Yes.", "Yes. Yes."},
+    {"en", D, "I, I think so.", "I, I think so."},
+    {"en", D, "We need, we need more time.", "We need more time."},
+    {"en", D, "Really really nice.", "Really really nice."},
+    {"en", D, "a a problem", "a problem"},
+    {"en", D, "Go to to the store.", "Go to the store."},
+    {"en", D, "Ha ha, very funny.", "Ha ha, very funny."},
+    {"en", D, "I said that <gap> that is fine.", "I said that is fine."},
+    {"en", D, "I said that@low that is fine.", "I said that is fine."},
+    {"en", D, "Go go go!", "Go go go!"},
+    {"en", D, "I uh I think so.", "I think so."},
+    {"en", D, "Let's go to the the park.", "Let's go to the park."},
+    {"en", D, "We will see. We will see.", "We will see. We will see."},
+    // hygiene
+    {"en", D, "We did it,, finally.", "We did it, finally."},
+    {"en", D, "Done..", "Done."},
+    {"en", D, "Wait...", "Wait..."},
+    {"en", D, "Really?!", "Really?!"},
+    {"en", D, "\"Um, hello,\" she said.", "\"Hello,\" she said."},
+    // self-correction (opt-in)
+    {"en", D, "Send it to Tom, no wait, to Jerry.", "Send it to Tom, no wait, to Jerry."},
+    {"en", SC, "Send it to Tom, no wait, to Jerry.", "Send it to Jerry."},
+    {"en", SC, "Move the store to Redis, no wait, actually Postgres, and update the hook.", "Move the store to Postgres, and update the hook."},
+    {"en", SC, "It is actually fine.", "It is actually fine."},
+    {"en", SC, "Meet at three, I mean four.", "Meet at four."},
+    {"en", SC, "No wait, that's fine.", "No wait, that's fine."},
+    {"en", SC, "Book the flight, sorry I mean the train.", "Book the train."},
+    // spoken punctuation (opt-in)
+    {"en", D, "Hello comma how are you", "Hello comma how are you"},
+    {"en", SP, "Hello comma how are you question mark", "Hello, how are you?"},
+    {"en", SP, "First line new line second line", "First line\nSecond line"},
+    {"en", SP, "That's it period", "That's it."},
+    {"en", SP, "Dear Sam comma new paragraph thanks", "Dear Sam,\n\nThanks"},
+    {"en", SP, "Stop exclamation mark", "Stop!"},
+    // numbers (opt-in)
+    {"en", NUM, "twenty five percent", "25%"},
+    {"en", NUM, "It costs three hundred and forty dollars.", "It costs 340 dollars."},
+    {"en", NUM, "one of them", "one of them"},
+    {"en", NUM, "We have twenty-one days.", "We have 21 days."},
+    {"en", NUM, "in two thousand twenty six", "in 2026"},
+    {"en", NUM, "five percent", "5%"},
+    {"en", NUM, "I have five apples.", "I have five apples."},
+    {"en", NUM, "fifteen servers", "15 servers"},
+    {"en", D, "twenty five percent", "twenty five percent"},
+
+    // ---------------------------------------------------------------- de
+    // fillers
+    {"de", D, "Äh, ich glaube, das passt.", "Ich glaube, das passt."},
+    {"de", D, "Also, ähm, wir sollten gehen.", "Also, wir sollten gehen."},
+    {"de", D, "Der Build ist, öhm, kaputt.", "Der Build ist kaputt."},
+    {"de", D, "Ich gehe um acht Uhr los.", "Ich gehe um acht Uhr los."},
+    {"de", D, "Er kommt morgen.", "Er kommt morgen."},
+    {"de", D, "Hm, das ist schwierig.", "Das ist schwierig."},
+    {"de", D, "Ähhh, ja.", "Ja."},
+    {"de", D, "Öh, der Server läuft.", "Der Server läuft."},
+    {"de", D, "Wir müssen, äh.", "Wir müssen."},
+    {"de", D, "Das ist ein Umweg.", "Das ist ein Umweg."},
+    {"de", D, "Um zu gewinnen, äh, müssen wir trainieren.", "Um zu gewinnen, müssen wir trainieren."},
+    {"de", D, "Mhm, genau.", "Genau."},
+    {"de", D, "Hmm. Gut.", "Gut."},
+    {"de", D, "Äh. Der Plan steht.", "Der Plan steht."},
+    {"de", D, "Ähm, ähm, wir fangen an.", "Wir fangen an."},
+    {"de", D, "Ich habe, ähm, keine Zeit.", "Ich habe keine Zeit."},
+    {"de", D, "Wir fahren um, äh, acht Uhr.", "Wir fahren um acht Uhr."},
+    {"de", D, "Das ist ein, öh, Problem.", "Das ist ein Problem."},
+    {"de", D, "Er sagt, äh, dass es geht.", "Er sagt, dass es geht."},
+    {"de", D, "Wir müssen, hm, schneller werden.", "Wir müssen schneller werden."},
+    {"de", D, "Öhm, öhm.", ""},
+    {"de", D, "Das Problem ist ähm gelöst.", "Das Problem ist gelöst."},
+    {"de", D, "Ähm.", ""},
+    {"de", D, "Der Bild ist um schon wieder kaputt.", "Der Bild ist um schon wieder kaputt."},
+    {"de", D, "Um acht, äh, fahren wir.", "Um acht, fahren wir."},
+    {"de", D, "Er, äh, kommt später.", "Er kommt später."},
+    {"de", D, "Ähnlich wie gestern.", "Ähnlich wie gestern."},
+    {"de", D, "Öhmm, wo war ich?", "Wo war ich?"},
+    {"de", D, "Gut. Ähm, die Katze schläft.", "Gut. Die Katze schläft."},
+    {"de", D, "Hm, äh, ja.", "Ja."},
+    // repeats
+    {"de", D, "Der der Server ist down.", "Der Server ist down."},
+    {"de", D, "Ich ich weiß es nicht.", "Ich weiß es nicht."},
+    {"de", D, "Nein nein, das stimmt nicht.", "Nein nein, das stimmt nicht."},
+    {"de", D, "Ja ja, schon gut.", "Ja ja, schon gut."},
+    {"de", D, "Die Frau, die die Tür öffnet.", "Die Frau, die die Tür öffnet."},
+    {"de", D, "Wir sollten wir sollten gehen.", "Wir sollten gehen."},
+    {"de", D, "Das ist sehr sehr gut.", "Das ist sehr sehr gut."},
+    {"de", D, "Er hat hat gesagt.", "Er hat gesagt."},
+    {"de", D, "Ist, ist das richtig?", "Ist, ist das richtig?"},
+    {"de", D, "Das das ist gut.", "Das ist gut."},
+    {"de", D, "Ich sage, dass das das Beste ist.", "Ich sage, dass das das Beste ist."},
+    {"de", D, "Und und dann?", "Und dann?"},
+    {"de", D, "Tschüss tschüss!", "Tschüss tschüss!"},
+    {"de", D, "Ich glaube die <gap> die Lösung ist gut.", "Ich glaube die Lösung ist gut."},
+    {"de", D, "Danke. Danke.", "Danke. Danke."},
+    {"de", D, "Wir brauchen mehr mehr Zeit.", "Wir brauchen mehr mehr Zeit."},
+    {"de", D, "Können Sie können Sie mich hören?", "Können Sie mich hören?"},
+    {"de", D, "Wir wir wir fangen an.", "Wir fangen an."},
+    {"de", D, "Das ist ist falsch.", "Das ist falsch."},
+    {"de", D, "Ich ähm ich komme.", "Ich komme."},
+    // hygiene
+    {"de", D, "Äh, der Hund bellt.", "Der Hund bellt."},
+    {"de", D, "Das ist,, gut.", "Das ist, gut."},
+    {"de", D, "Wirklich?!", "Wirklich?!"},
+    {"de", D, "Na ja...", "Na ja..."},
+    // self-correction (opt-in)
+    {"de", D, "Schick es an Tom, nein warte, an Jerry.", "Schick es an Tom, nein warte, an Jerry."},
+    {"de", SC, "Schick es an Tom, nein warte, an Jerry.", "Schick es an Jerry."},
+    {"de", SC, "Nimm Redis, nein warte, doch Postgres.", "Nimm Postgres."},
+    {"de", SC, "Wir treffen uns um drei, ich meine vier.", "Wir treffen uns um vier."},
+    {"de", SC, "Ich meine, das ist gut.", "Ich meine, das ist gut."},
+    // spoken punctuation (opt-in)
+    {"de", SP, "Hallo Komma wie geht's Fragezeichen", "Hallo, wie geht's?"},
+    {"de", SP, "Erste Zeile neue Zeile zweite Zeile", "Erste Zeile\nZweite Zeile"},
+    {"de", SP, "Das ist alles Punkt", "Das ist alles."},
+    {"de", SP, "Achtung Ausrufezeichen", "Achtung!"},
+    {"de", SP, "Liebe Anna Komma neuer Absatz danke", "Liebe Anna,\n\nDanke"},
+    {"de", D, "Der Punkt ist wichtig.", "Der Punkt ist wichtig."},
+    // numbers (opt-in)
+    {"de", NUM, "fünfundzwanzig Prozent", "25%"},
+    {"de", NUM, "Es kostet dreihundertvierzig Euro.", "Es kostet 340 Euro."},
+    {"de", NUM, "Ich habe drei Äpfel.", "Ich habe drei Äpfel."},
+    {"de", NUM, "zweitausendsechsundzwanzig", "2026"},
+    {"de", NUM, "Ein Mann kam.", "Ein Mann kam."},
+    {"de", NUM, "zwölf Prozent", "12%"},
+    {"de", NUM, "Wir brauchen fünfzehn Server.", "Wir brauchen 15 Server."},
+    {"de", NUM, "am einundzwanzigsten Mai", "am einundzwanzigsten Mai"},
+    {"de", NUM, "dreizehn", "13"},
+    {"de", NUM, "Wir achten darauf.", "Wir achten darauf."},
+    // language-neutral session (no language rules for um/er)
+    {"fr", D, "Euh, um, voilà.", "Euh, um, voilà."},
+    {"fr", D, "Hmm, d'accord.", "D'accord."},
+};
+
+std::vector<parlance::Word> make_words(const std::string &in) {
+    std::vector<parlance::Word> out;
+    int32_t t = 0;
+    bool gap = false;
+    for (auto &w : parlance::split_words(in)) {
+        if (w.text == "<gap>") {
+            gap = true;
+            continue;
+        }
+        if (gap) t += 300;
+        gap = false;
+        parlance::Word x = w;
+        const std::string low = "@low";
+        if (x.text.size() > low.size() && x.text.compare(x.text.size() - low.size(), low.size(), low) == 0) {
+            x.text.resize(x.text.size() - low.size());
+            x.conf = 0.3f;
+        } else {
+            x.conf = 0.9f;
+        }
+        x.t0_ms = t;
+        x.t1_ms = t + 300;
+        t += 350;
+        if (!out.empty() && x.sep.empty()) x.sep = " ";
+        out.push_back(x);
+    }
+    parlance::fill_norms(out);
+    return out;
+}
+
+void test_table() {
+    int en = 0, de = 0, failed = 0;
+    for (const Case &c : kCases) {
+        std::vector<parlance::Word> w = make_words(c.in);
+        const parlance::CleanupResult r = parlance::cleanup_words(w, c.mask, c.lang);
+        const std::string got = parlance::join_words(r.kept);
+        if (got != c.out) {
+            std::fprintf(stderr, "[%s 0x%x] '%s'\n   got      '%s'\n   expected '%s'\n", c.lang, c.mask, c.in,
+                         got.c_str(), c.out);
+            ++failed;
+        }
+        // Every input word comes back in `all`, removed ones flagged.
+        size_t removed = 0;
+        for (const auto &x : r.all)
+            if (x.flags & PARLANCE_WORD_FLAG_REMOVED) ++removed;
+        CHECK_EQ(r.all.size(), w.size());
+        CHECK_EQ(removed + r.kept.size(), w.size());
+        if (std::string(c.lang) == "en") ++en;
+        if (std::string(c.lang) == "de") ++de;
+    }
+    std::printf("cleanup table: %d en + %d de cases, %d failed\n", en, de, failed);
+    CHECK(failed == 0);
+    CHECK(en >= 60 && de >= 60);
+}
+
+// End to end on the fake backend: text cleaned, verbatim kept, removed words
+// flagged, transcript built; PARLANCE_CLEANUP_OFF leaves the text alone.
+void test_events() {
+    for (const uint32_t mask : {0u, PARLANCE_CLEANUP_OFF}) {
+        t::Engine eng;
+        eng.load("m", "fake:uh I I think um we should go now and then we stop");
+        parlance_session_config c = t::session_config();
+        c.partials = 0;
+        c.word_details = 1;
+        c.cleanup = mask;
+        parlance_session *s = t::open(eng.e, c);
+        std::vector<float> a = t::tone(2.5);
+        t::append(a, t::silence(1.0));
+        t::push_all(s, a);
+        parlance_session_finish(s);
+        bool got = false;
+        const double end = t::now_ms() + 10000;
+        while (t::now_ms() < end) {
+            parlance_event *e = nullptr;
+            if (parlance_session_poll(s, 50, &e) != PARLANCE_OK || !e) continue;
+            const bool done = e->kind == PARLANCE_EVENT_FINISHED;
+            if (e->kind == PARLANCE_EVENT_FINAL && e->text[0]) {
+                got = true;
+                std::printf("cleanup 0x%x: text '%s' verbatim '%s' transcript '%s'\n", mask, e->text, e->verbatim_text,
+                            e->transcript);
+                CHECK(e->struct_size >= offsetof(parlance_event, transcript) + sizeof(e->transcript));
+                CHECK(std::string(e->transcript) == e->text);
+                CHECK(e->join == PARLANCE_JOIN_FIRST);
+                uint32_t removed = 0;
+                for (uint32_t i = 0; i < e->word_count; ++i)
+                    if (e->words[i].flags & PARLANCE_WORD_FLAG_REMOVED) ++removed;
+                if (mask == 0) {
+                    CHECK(std::string(e->text).find("uh") == std::string::npos);
+                    CHECK(std::string(e->text).find("I I") == std::string::npos);
+                    CHECK(std::string(e->verbatim_text).find("uh") != std::string::npos);
+                    CHECK(removed >= 2);
+                } else {
+                    CHECK(std::string(e->text) == e->verbatim_text);
+                    CHECK(removed == 0);
+                }
+            }
+            parlance_event_free(e);
+            if (done) break;
+        }
+        CHECK(got);
+        parlance_session_close(s);
+    }
+    // Unknown bits are rejected.
+    t::Engine eng;
+    eng.load("m", "fake:");
+    parlance_session_config c = t::session_config();
+    c.cleanup = 0x40;
+    parlance_session *s = nullptr;
+    CHECK_ST(parlance_session_open(eng.e, &c, &s), PARLANCE_ERR_INVALID_CONFIG);
+}
+
+} // namespace
+
+int main() {
+    test_table();
+    test_events();
+    return t::finish("test_cleanup");
+}

@@ -1,0 +1,28 @@
+[package]
+name = "parlance-sys"
+description = "Raw FFI bindings to the Parlance native streaming speech-to-text core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+links = "parlance"
+build = "build.rs"
+include = ["src/**", "build.rs", "build_support/**", "scripts/**", "Cargo.toml"]
+
+[features]
+default = ["vendored"]
+# Build native/ with CMake when PARLANCE_LIB_DIR is not set.
+vendored = ["dep:cmake"]
+# Link libstdc++ statically when the native build reports `cxx:libstdc++`.
+static-libstdcxx = []
+# Emit no link directives at all (cargo check, docs.rs, link-free unit tests).
+no-link = []
+
+[dependencies]
+
+[build-dependencies]
+cmake = { version = "0.1.50", optional = true }
+
+[package.metadata.docs.rs]
+no-default-features = true
+features = ["no-link"]

@@ -1,51 +1,23 @@
 {
-  "name": "parlance",
-  "version": "0.1.0",
-  "description": "Context-aware dictation for chat composers: on-device Whisper, vocabulary biasing, voice edit commands, confidence underlines and self-correction cleanup.",
-  "type": "module",
-  "license": "UNLICENSED",
+  "name": "parlance-workspace",
   "private": true,
-  "sideEffects": false,
-  "files": [
-    "dist",
-    "README.md"
+  "type": "module",
+  "description": "Context-aware dictation for chat composers: on-device Whisper, vocabulary biasing, voice edit commands, confidence underlines and self-correction cleanup.",
+  "license": "UNLICENSED",
+  "workspaces": [
+    "packages/core",
+    "packages/react",
+    "packages/whisper",
+    "packages/mic-button",
+    "apps/*"
   ],
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    },
-    "./react": {
-      "types": "./dist/react/index.d.ts",
-      "import": "./dist/react/index.js"
-    },
-    "./whisper": {
-      "types": "./dist/whisper/index.d.ts",
-      "import": "./dist/whisper/index.js"
-    },
-    "./whisper/worker": {
-      "import": "./dist/whisper/worker.js"
-    }
-  },
   "scripts": {
-    "build": "tsup",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:whisper": "node scripts/whisper-node-test.mjs",
-    "demo": "vite --config demo/vite.config.ts",
-    "pack:lib": "npm run build && npm pack"
-  },
-  "peerDependencies": {
-    "@huggingface/transformers": ">=3.5.0",
-    "react": ">=18"
-  },
-  "peerDependenciesMeta": {
-    "@huggingface/transformers": {
-      "optional": true
-    },
-    "react": {
-      "optional": true
-    }
+    "build": "npm run build -w @parlance/core && npm run build -w @parlance/react -w @parlance/whisper",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm test --workspaces --if-present",
+    "demo": "npm run dev -w @parlance/demo",
+    "test:whisper": "npm run test:whisper -w @parlance/whisper --",
+    "pack": "npm run build && node -e \"require('fs').mkdirSync('artifacts',{recursive:true})\" && npm pack -w @parlance/core -w @parlance/react -w @parlance/whisper --pack-destination artifacts"
   },
   "devDependencies": {
     "@huggingface/transformers": "^4.3.2",

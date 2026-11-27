@@ -1,0 +1,63 @@
+# Builds a plain-C consumer against an install tree using ONLY the directives
+# in lib/parlance-link.txt (what the Rust build script does).
+#
+#   cmake -S native/tools/link-check -B build-lc -DPARLANCE_DIST=<prefix>
+#   cmake --build build-lc && build-lc/link_check [model.bin]
+cmake_minimum_required(VERSION 3.16)
+project(parlance_link_check C)
+
+set(PARLANCE_DIST "" CACHE PATH "parlance install prefix")
+if(NOT EXISTS "${PARLANCE_DIST}/lib/parlance-link.txt")
+    message(FATAL_ERROR "PARLANCE_DIST must point at an install tree (lib/parlance-link.txt not found)")
+endif()
+
+file(STRINGS "${PARLANCE_DIST}/lib/parlance-link.txt" directives)
+set(libs "")
+set(search_dirs "")
+foreach(d IN LISTS directives)
+    if(d MATCHES "^cxx:(.+)$")
+        set(cxx "${CMAKE_MATCH_1}")
+    elseif(d MATCHES "^crt:(.+)$")
+        set(crt "${CMAKE_MATCH_1}")
+        if(MSVC AND crt STREQUAL "mt")
+            set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
+        endif()
+    elseif(d MATCHES "^search:(.+)$")
+        list(APPEND search_dirs "${CMAKE_MATCH_1}")
+    elseif(d MATCHES "^static:(.+)$")
+        if(MSVC)
+            set(f "${PARLANCE_DIST}/lib/${CMAKE_MATCH_1}.lib")
+        else()
+            set(f "${PARLANCE_DIST}/lib/lib${CMAKE_MATCH_1}.a")
+        endif()
+        if(NOT EXISTS "${f}")
+            message(FATAL_ERROR "parlance-link.txt names ${d} but ${f} is missing")
+        endif()
+        list(APPEND libs "${f}")
+    elseif(d MATCHES "^system:(.+)$")
+        list(APPEND libs "${CMAKE_MATCH_1}")
+    elseif(d MATCHES "^framework:(.+)$")
+        list(APPEND libs "-framework ${CMAKE_MATCH_1}")
+    else()
+        message(FATAL_ERROR "unknown directive '${d}'")
+    endif()
+endforeach()
+# The C++ runtime comes only from the cxx: line (MSVC objects pull theirs in
+# through /DEFAULTLIB directives).
+if(cxx STREQUAL "libstdc++")
+    list(APPEND libs stdc++)
+elseif(cxx STREQUAL "libc++")
+    list(APPEND libs c++)
+endif()
+if(UNIX)
+    list(APPEND libs m) # for sin() in main.c itself
+endif()
+message(STATUS "link-check: linking ${libs}")
+
+add_executable(link_check main.c)
+target_include_directories(link_check PRIVATE "${PARLANCE_DIST}/include")
+if(search_dirs)
+    target_link_directories(link_check PRIVATE ${search_dirs})
+endif()
+target_link_libraries(link_check PRIVATE ${libs})
+set_target_properties(link_check PROPERTIES LINKER_LANGUAGE C)

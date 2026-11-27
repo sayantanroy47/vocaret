@@ -1,0 +1,6343 @@
+{
+ "template_bin": "models/ggml-parakeet-tdt-0.6b-v3-f16.bin",
+ "template_gguf": "models/tcpp-parakeet-tdt-0.6b-v3-F16.gguf",
+ "tensors": [
+  {
+   "ggml": "encoder.pre_encode.out.weight",
+   "gguf": "enc.pre_encode.out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.pre_encode.out.bias",
+   "gguf": "enc.pre_encode.out.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.pre_encode.conv.0.weight",
+   "gguf": "enc.pre_encode.conv.0.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.pre_encode.conv.0.bias",
+   "gguf": "enc.pre_encode.conv.0.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.pre_encode.conv.2.weight",
+   "gguf": "enc.pre_encode.conv.2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.pre_encode.conv.2.bias",
+   "gguf": "enc.pre_encode.conv.2.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.pre_encode.conv.3.weight",
+   "gguf": "enc.pre_encode.conv.3.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.pre_encode.conv.3.bias",
+   "gguf": "enc.pre_encode.conv.3.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.pre_encode.conv.5.weight",
+   "gguf": "enc.pre_encode.conv.5.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.pre_encode.conv.5.bias",
+   "gguf": "enc.pre_encode.conv.5.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.pre_encode.conv.6.weight",
+   "gguf": "enc.pre_encode.conv.6.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.pre_encode.conv.6.bias",
+   "gguf": "enc.pre_encode.conv.6.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.0.norm_feed_forward1.weight",
+   "gguf": "enc.blocks.0.norm_ff1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.0.norm_feed_forward1.bias",
+   "gguf": "enc.blocks.0.norm_ff1.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.0.feed_forward1.linear1.weight",
+   "gguf": "enc.blocks.0.ff1.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.0.feed_forward1.linear2.weight",
+   "gguf": "enc.blocks.0.ff1.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.0.norm_conv.weight",
+   "gguf": "enc.blocks.0.norm_conv.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.0.norm_conv.bias",
+   "gguf": "enc.blocks.0.norm_conv.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.0.conv.pointwise_conv1.weight",
+   "gguf": "enc.blocks.0.conv.pointwise1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.0.conv.depthwise_conv.weight",
+   "gguf": "enc.blocks.0.conv.depthwise.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.0.conv.batch_norm.weight",
+   "gguf": "enc.blocks.0.conv.bn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.0.conv.batch_norm.bias",
+   "gguf": "enc.blocks.0.conv.bn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.0.conv.batch_norm.running_mean",
+   "gguf": "enc.blocks.0.conv.bn.running_mean",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.0.conv.batch_norm.running_var",
+   "gguf": "enc.blocks.0.conv.bn.running_var",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.0.conv.pointwise_conv2.weight",
+   "gguf": "enc.blocks.0.conv.pointwise2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.0.norm_self_att.weight",
+   "gguf": "enc.blocks.0.norm_attn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.0.norm_self_att.bias",
+   "gguf": "enc.blocks.0.norm_attn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.0.self_attn.pos_bias_u",
+   "gguf": "enc.blocks.0.attn.pos_bias_u",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.0.self_attn.pos_bias_v",
+   "gguf": "enc.blocks.0.attn.pos_bias_v",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.0.self_attn.linear_q.weight",
+   "gguf": "enc.blocks.0.attn.linear_q.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.0.self_attn.linear_k.weight",
+   "gguf": "enc.blocks.0.attn.linear_k.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.0.self_attn.linear_v.weight",
+   "gguf": "enc.blocks.0.attn.linear_v.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.0.self_attn.linear_out.weight",
+   "gguf": "enc.blocks.0.attn.linear_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.0.self_attn.linear_pos.weight",
+   "gguf": "enc.blocks.0.attn.linear_pos.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.0.norm_feed_forward2.weight",
+   "gguf": "enc.blocks.0.norm_ff2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.0.norm_feed_forward2.bias",
+   "gguf": "enc.blocks.0.norm_ff2.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.0.feed_forward2.linear1.weight",
+   "gguf": "enc.blocks.0.ff2.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.0.feed_forward2.linear2.weight",
+   "gguf": "enc.blocks.0.ff2.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.0.norm_out.weight",
+   "gguf": "enc.blocks.0.norm_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.0.norm_out.bias",
+   "gguf": "enc.blocks.0.norm_out.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.1.norm_feed_forward1.weight",
+   "gguf": "enc.blocks.1.norm_ff1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.1.norm_feed_forward1.bias",
+   "gguf": "enc.blocks.1.norm_ff1.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.1.feed_forward1.linear1.weight",
+   "gguf": "enc.blocks.1.ff1.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.1.feed_forward1.linear2.weight",
+   "gguf": "enc.blocks.1.ff1.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.1.norm_conv.weight",
+   "gguf": "enc.blocks.1.norm_conv.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.1.norm_conv.bias",
+   "gguf": "enc.blocks.1.norm_conv.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.1.conv.pointwise_conv1.weight",
+   "gguf": "enc.blocks.1.conv.pointwise1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.1.conv.depthwise_conv.weight",
+   "gguf": "enc.blocks.1.conv.depthwise.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.1.conv.batch_norm.weight",
+   "gguf": "enc.blocks.1.conv.bn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.1.conv.batch_norm.bias",
+   "gguf": "enc.blocks.1.conv.bn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.1.conv.batch_norm.running_mean",
+   "gguf": "enc.blocks.1.conv.bn.running_mean",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.1.conv.batch_norm.running_var",
+   "gguf": "enc.blocks.1.conv.bn.running_var",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.1.conv.pointwise_conv2.weight",
+   "gguf": "enc.blocks.1.conv.pointwise2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.1.norm_self_att.weight",
+   "gguf": "enc.blocks.1.norm_attn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.1.norm_self_att.bias",
+   "gguf": "enc.blocks.1.norm_attn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.1.self_attn.pos_bias_u",
+   "gguf": "enc.blocks.1.attn.pos_bias_u",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.1.self_attn.pos_bias_v",
+   "gguf": "enc.blocks.1.attn.pos_bias_v",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.1.self_attn.linear_q.weight",
+   "gguf": "enc.blocks.1.attn.linear_q.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.1.self_attn.linear_k.weight",
+   "gguf": "enc.blocks.1.attn.linear_k.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.1.self_attn.linear_v.weight",
+   "gguf": "enc.blocks.1.attn.linear_v.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.1.self_attn.linear_out.weight",
+   "gguf": "enc.blocks.1.attn.linear_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.1.self_attn.linear_pos.weight",
+   "gguf": "enc.blocks.1.attn.linear_pos.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.1.norm_feed_forward2.weight",
+   "gguf": "enc.blocks.1.norm_ff2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.1.norm_feed_forward2.bias",
+   "gguf": "enc.blocks.1.norm_ff2.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.1.feed_forward2.linear1.weight",
+   "gguf": "enc.blocks.1.ff2.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.1.feed_forward2.linear2.weight",
+   "gguf": "enc.blocks.1.ff2.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.1.norm_out.weight",
+   "gguf": "enc.blocks.1.norm_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.1.norm_out.bias",
+   "gguf": "enc.blocks.1.norm_out.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.2.norm_feed_forward1.weight",
+   "gguf": "enc.blocks.2.norm_ff1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.2.norm_feed_forward1.bias",
+   "gguf": "enc.blocks.2.norm_ff1.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.2.feed_forward1.linear1.weight",
+   "gguf": "enc.blocks.2.ff1.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.2.feed_forward1.linear2.weight",
+   "gguf": "enc.blocks.2.ff1.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.2.norm_conv.weight",
+   "gguf": "enc.blocks.2.norm_conv.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.2.norm_conv.bias",
+   "gguf": "enc.blocks.2.norm_conv.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.2.conv.pointwise_conv1.weight",
+   "gguf": "enc.blocks.2.conv.pointwise1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.2.conv.depthwise_conv.weight",
+   "gguf": "enc.blocks.2.conv.depthwise.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.2.conv.batch_norm.weight",
+   "gguf": "enc.blocks.2.conv.bn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.2.conv.batch_norm.bias",
+   "gguf": "enc.blocks.2.conv.bn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.2.conv.batch_norm.running_mean",
+   "gguf": "enc.blocks.2.conv.bn.running_mean",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.2.conv.batch_norm.running_var",
+   "gguf": "enc.blocks.2.conv.bn.running_var",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.2.conv.pointwise_conv2.weight",
+   "gguf": "enc.blocks.2.conv.pointwise2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.2.norm_self_att.weight",
+   "gguf": "enc.blocks.2.norm_attn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.2.norm_self_att.bias",
+   "gguf": "enc.blocks.2.norm_attn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.2.self_attn.pos_bias_u",
+   "gguf": "enc.blocks.2.attn.pos_bias_u",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.2.self_attn.pos_bias_v",
+   "gguf": "enc.blocks.2.attn.pos_bias_v",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.2.self_attn.linear_q.weight",
+   "gguf": "enc.blocks.2.attn.linear_q.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.2.self_attn.linear_k.weight",
+   "gguf": "enc.blocks.2.attn.linear_k.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.2.self_attn.linear_v.weight",
+   "gguf": "enc.blocks.2.attn.linear_v.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.2.self_attn.linear_out.weight",
+   "gguf": "enc.blocks.2.attn.linear_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.2.self_attn.linear_pos.weight",
+   "gguf": "enc.blocks.2.attn.linear_pos.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.2.norm_feed_forward2.weight",
+   "gguf": "enc.blocks.2.norm_ff2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.2.norm_feed_forward2.bias",
+   "gguf": "enc.blocks.2.norm_ff2.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.2.feed_forward2.linear1.weight",
+   "gguf": "enc.blocks.2.ff2.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.2.feed_forward2.linear2.weight",
+   "gguf": "enc.blocks.2.ff2.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.2.norm_out.weight",
+   "gguf": "enc.blocks.2.norm_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.2.norm_out.bias",
+   "gguf": "enc.blocks.2.norm_out.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.3.norm_feed_forward1.weight",
+   "gguf": "enc.blocks.3.norm_ff1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.3.norm_feed_forward1.bias",
+   "gguf": "enc.blocks.3.norm_ff1.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.3.feed_forward1.linear1.weight",
+   "gguf": "enc.blocks.3.ff1.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.3.feed_forward1.linear2.weight",
+   "gguf": "enc.blocks.3.ff1.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.3.norm_conv.weight",
+   "gguf": "enc.blocks.3.norm_conv.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.3.norm_conv.bias",
+   "gguf": "enc.blocks.3.norm_conv.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.3.conv.pointwise_conv1.weight",
+   "gguf": "enc.blocks.3.conv.pointwise1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.3.conv.depthwise_conv.weight",
+   "gguf": "enc.blocks.3.conv.depthwise.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.3.conv.batch_norm.weight",
+   "gguf": "enc.blocks.3.conv.bn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.3.conv.batch_norm.bias",
+   "gguf": "enc.blocks.3.conv.bn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.3.conv.batch_norm.running_mean",
+   "gguf": "enc.blocks.3.conv.bn.running_mean",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.3.conv.batch_norm.running_var",
+   "gguf": "enc.blocks.3.conv.bn.running_var",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.3.conv.pointwise_conv2.weight",
+   "gguf": "enc.blocks.3.conv.pointwise2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.3.norm_self_att.weight",
+   "gguf": "enc.blocks.3.norm_attn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.3.norm_self_att.bias",
+   "gguf": "enc.blocks.3.norm_attn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.3.self_attn.pos_bias_u",
+   "gguf": "enc.blocks.3.attn.pos_bias_u",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.3.self_attn.pos_bias_v",
+   "gguf": "enc.blocks.3.attn.pos_bias_v",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.3.self_attn.linear_q.weight",
+   "gguf": "enc.blocks.3.attn.linear_q.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.3.self_attn.linear_k.weight",
+   "gguf": "enc.blocks.3.attn.linear_k.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.3.self_attn.linear_v.weight",
+   "gguf": "enc.blocks.3.attn.linear_v.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.3.self_attn.linear_out.weight",
+   "gguf": "enc.blocks.3.attn.linear_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.3.self_attn.linear_pos.weight",
+   "gguf": "enc.blocks.3.attn.linear_pos.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.3.norm_feed_forward2.weight",
+   "gguf": "enc.blocks.3.norm_ff2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.3.norm_feed_forward2.bias",
+   "gguf": "enc.blocks.3.norm_ff2.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.3.feed_forward2.linear1.weight",
+   "gguf": "enc.blocks.3.ff2.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.3.feed_forward2.linear2.weight",
+   "gguf": "enc.blocks.3.ff2.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.3.norm_out.weight",
+   "gguf": "enc.blocks.3.norm_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.3.norm_out.bias",
+   "gguf": "enc.blocks.3.norm_out.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.4.norm_feed_forward1.weight",
+   "gguf": "enc.blocks.4.norm_ff1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.4.norm_feed_forward1.bias",
+   "gguf": "enc.blocks.4.norm_ff1.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.4.feed_forward1.linear1.weight",
+   "gguf": "enc.blocks.4.ff1.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.4.feed_forward1.linear2.weight",
+   "gguf": "enc.blocks.4.ff1.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.4.norm_conv.weight",
+   "gguf": "enc.blocks.4.norm_conv.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.4.norm_conv.bias",
+   "gguf": "enc.blocks.4.norm_conv.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.4.conv.pointwise_conv1.weight",
+   "gguf": "enc.blocks.4.conv.pointwise1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.4.conv.depthwise_conv.weight",
+   "gguf": "enc.blocks.4.conv.depthwise.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.4.conv.batch_norm.weight",
+   "gguf": "enc.blocks.4.conv.bn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.4.conv.batch_norm.bias",
+   "gguf": "enc.blocks.4.conv.bn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.4.conv.batch_norm.running_mean",
+   "gguf": "enc.blocks.4.conv.bn.running_mean",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.4.conv.batch_norm.running_var",
+   "gguf": "enc.blocks.4.conv.bn.running_var",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.4.conv.pointwise_conv2.weight",
+   "gguf": "enc.blocks.4.conv.pointwise2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.4.norm_self_att.weight",
+   "gguf": "enc.blocks.4.norm_attn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.4.norm_self_att.bias",
+   "gguf": "enc.blocks.4.norm_attn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.4.self_attn.pos_bias_u",
+   "gguf": "enc.blocks.4.attn.pos_bias_u",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.4.self_attn.pos_bias_v",
+   "gguf": "enc.blocks.4.attn.pos_bias_v",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.4.self_attn.linear_q.weight",
+   "gguf": "enc.blocks.4.attn.linear_q.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.4.self_attn.linear_k.weight",
+   "gguf": "enc.blocks.4.attn.linear_k.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.4.self_attn.linear_v.weight",
+   "gguf": "enc.blocks.4.attn.linear_v.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.4.self_attn.linear_out.weight",
+   "gguf": "enc.blocks.4.attn.linear_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.4.self_attn.linear_pos.weight",
+   "gguf": "enc.blocks.4.attn.linear_pos.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.4.norm_feed_forward2.weight",
+   "gguf": "enc.blocks.4.norm_ff2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.4.norm_feed_forward2.bias",
+   "gguf": "enc.blocks.4.norm_ff2.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.4.feed_forward2.linear1.weight",
+   "gguf": "enc.blocks.4.ff2.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.4.feed_forward2.linear2.weight",
+   "gguf": "enc.blocks.4.ff2.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.4.norm_out.weight",
+   "gguf": "enc.blocks.4.norm_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.4.norm_out.bias",
+   "gguf": "enc.blocks.4.norm_out.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.5.norm_feed_forward1.weight",
+   "gguf": "enc.blocks.5.norm_ff1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.5.norm_feed_forward1.bias",
+   "gguf": "enc.blocks.5.norm_ff1.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.5.feed_forward1.linear1.weight",
+   "gguf": "enc.blocks.5.ff1.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.5.feed_forward1.linear2.weight",
+   "gguf": "enc.blocks.5.ff1.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.5.norm_conv.weight",
+   "gguf": "enc.blocks.5.norm_conv.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.5.norm_conv.bias",
+   "gguf": "enc.blocks.5.norm_conv.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.5.conv.pointwise_conv1.weight",
+   "gguf": "enc.blocks.5.conv.pointwise1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.5.conv.depthwise_conv.weight",
+   "gguf": "enc.blocks.5.conv.depthwise.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.5.conv.batch_norm.weight",
+   "gguf": "enc.blocks.5.conv.bn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.5.conv.batch_norm.bias",
+   "gguf": "enc.blocks.5.conv.bn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.5.conv.batch_norm.running_mean",
+   "gguf": "enc.blocks.5.conv.bn.running_mean",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.5.conv.batch_norm.running_var",
+   "gguf": "enc.blocks.5.conv.bn.running_var",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.5.conv.pointwise_conv2.weight",
+   "gguf": "enc.blocks.5.conv.pointwise2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.5.norm_self_att.weight",
+   "gguf": "enc.blocks.5.norm_attn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.5.norm_self_att.bias",
+   "gguf": "enc.blocks.5.norm_attn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.5.self_attn.pos_bias_u",
+   "gguf": "enc.blocks.5.attn.pos_bias_u",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.5.self_attn.pos_bias_v",
+   "gguf": "enc.blocks.5.attn.pos_bias_v",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.5.self_attn.linear_q.weight",
+   "gguf": "enc.blocks.5.attn.linear_q.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.5.self_attn.linear_k.weight",
+   "gguf": "enc.blocks.5.attn.linear_k.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.5.self_attn.linear_v.weight",
+   "gguf": "enc.blocks.5.attn.linear_v.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.5.self_attn.linear_out.weight",
+   "gguf": "enc.blocks.5.attn.linear_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.5.self_attn.linear_pos.weight",
+   "gguf": "enc.blocks.5.attn.linear_pos.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.5.norm_feed_forward2.weight",
+   "gguf": "enc.blocks.5.norm_ff2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.5.norm_feed_forward2.bias",
+   "gguf": "enc.blocks.5.norm_ff2.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.5.feed_forward2.linear1.weight",
+   "gguf": "enc.blocks.5.ff2.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.5.feed_forward2.linear2.weight",
+   "gguf": "enc.blocks.5.ff2.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.5.norm_out.weight",
+   "gguf": "enc.blocks.5.norm_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.5.norm_out.bias",
+   "gguf": "enc.blocks.5.norm_out.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.6.norm_feed_forward1.weight",
+   "gguf": "enc.blocks.6.norm_ff1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.6.norm_feed_forward1.bias",
+   "gguf": "enc.blocks.6.norm_ff1.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.6.feed_forward1.linear1.weight",
+   "gguf": "enc.blocks.6.ff1.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.6.feed_forward1.linear2.weight",
+   "gguf": "enc.blocks.6.ff1.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.6.norm_conv.weight",
+   "gguf": "enc.blocks.6.norm_conv.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.6.norm_conv.bias",
+   "gguf": "enc.blocks.6.norm_conv.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.6.conv.pointwise_conv1.weight",
+   "gguf": "enc.blocks.6.conv.pointwise1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.6.conv.depthwise_conv.weight",
+   "gguf": "enc.blocks.6.conv.depthwise.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.6.conv.batch_norm.weight",
+   "gguf": "enc.blocks.6.conv.bn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.6.conv.batch_norm.bias",
+   "gguf": "enc.blocks.6.conv.bn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.6.conv.batch_norm.running_mean",
+   "gguf": "enc.blocks.6.conv.bn.running_mean",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.6.conv.batch_norm.running_var",
+   "gguf": "enc.blocks.6.conv.bn.running_var",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.6.conv.pointwise_conv2.weight",
+   "gguf": "enc.blocks.6.conv.pointwise2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.6.norm_self_att.weight",
+   "gguf": "enc.blocks.6.norm_attn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.6.norm_self_att.bias",
+   "gguf": "enc.blocks.6.norm_attn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.6.self_attn.pos_bias_u",
+   "gguf": "enc.blocks.6.attn.pos_bias_u",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.6.self_attn.pos_bias_v",
+   "gguf": "enc.blocks.6.attn.pos_bias_v",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.6.self_attn.linear_q.weight",
+   "gguf": "enc.blocks.6.attn.linear_q.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.6.self_attn.linear_k.weight",
+   "gguf": "enc.blocks.6.attn.linear_k.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.6.self_attn.linear_v.weight",
+   "gguf": "enc.blocks.6.attn.linear_v.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.6.self_attn.linear_out.weight",
+   "gguf": "enc.blocks.6.attn.linear_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.6.self_attn.linear_pos.weight",
+   "gguf": "enc.blocks.6.attn.linear_pos.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.6.norm_feed_forward2.weight",
+   "gguf": "enc.blocks.6.norm_ff2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.6.norm_feed_forward2.bias",
+   "gguf": "enc.blocks.6.norm_ff2.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.6.feed_forward2.linear1.weight",
+   "gguf": "enc.blocks.6.ff2.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.6.feed_forward2.linear2.weight",
+   "gguf": "enc.blocks.6.ff2.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.6.norm_out.weight",
+   "gguf": "enc.blocks.6.norm_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.6.norm_out.bias",
+   "gguf": "enc.blocks.6.norm_out.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.7.norm_feed_forward1.weight",
+   "gguf": "enc.blocks.7.norm_ff1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.7.norm_feed_forward1.bias",
+   "gguf": "enc.blocks.7.norm_ff1.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.7.feed_forward1.linear1.weight",
+   "gguf": "enc.blocks.7.ff1.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.7.feed_forward1.linear2.weight",
+   "gguf": "enc.blocks.7.ff1.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.7.norm_conv.weight",
+   "gguf": "enc.blocks.7.norm_conv.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.7.norm_conv.bias",
+   "gguf": "enc.blocks.7.norm_conv.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.7.conv.pointwise_conv1.weight",
+   "gguf": "enc.blocks.7.conv.pointwise1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.7.conv.depthwise_conv.weight",
+   "gguf": "enc.blocks.7.conv.depthwise.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.7.conv.batch_norm.weight",
+   "gguf": "enc.blocks.7.conv.bn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.7.conv.batch_norm.bias",
+   "gguf": "enc.blocks.7.conv.bn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.7.conv.batch_norm.running_mean",
+   "gguf": "enc.blocks.7.conv.bn.running_mean",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.7.conv.batch_norm.running_var",
+   "gguf": "enc.blocks.7.conv.bn.running_var",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.7.conv.pointwise_conv2.weight",
+   "gguf": "enc.blocks.7.conv.pointwise2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.7.norm_self_att.weight",
+   "gguf": "enc.blocks.7.norm_attn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.7.norm_self_att.bias",
+   "gguf": "enc.blocks.7.norm_attn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.7.self_attn.pos_bias_u",
+   "gguf": "enc.blocks.7.attn.pos_bias_u",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.7.self_attn.pos_bias_v",
+   "gguf": "enc.blocks.7.attn.pos_bias_v",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.7.self_attn.linear_q.weight",
+   "gguf": "enc.blocks.7.attn.linear_q.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.7.self_attn.linear_k.weight",
+   "gguf": "enc.blocks.7.attn.linear_k.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.7.self_attn.linear_v.weight",
+   "gguf": "enc.blocks.7.attn.linear_v.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.7.self_attn.linear_out.weight",
+   "gguf": "enc.blocks.7.attn.linear_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.7.self_attn.linear_pos.weight",
+   "gguf": "enc.blocks.7.attn.linear_pos.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.7.norm_feed_forward2.weight",
+   "gguf": "enc.blocks.7.norm_ff2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.7.norm_feed_forward2.bias",
+   "gguf": "enc.blocks.7.norm_ff2.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.7.feed_forward2.linear1.weight",
+   "gguf": "enc.blocks.7.ff2.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.7.feed_forward2.linear2.weight",
+   "gguf": "enc.blocks.7.ff2.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.7.norm_out.weight",
+   "gguf": "enc.blocks.7.norm_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.7.norm_out.bias",
+   "gguf": "enc.blocks.7.norm_out.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.8.norm_feed_forward1.weight",
+   "gguf": "enc.blocks.8.norm_ff1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.8.norm_feed_forward1.bias",
+   "gguf": "enc.blocks.8.norm_ff1.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.8.feed_forward1.linear1.weight",
+   "gguf": "enc.blocks.8.ff1.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.8.feed_forward1.linear2.weight",
+   "gguf": "enc.blocks.8.ff1.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.8.norm_conv.weight",
+   "gguf": "enc.blocks.8.norm_conv.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.8.norm_conv.bias",
+   "gguf": "enc.blocks.8.norm_conv.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.8.conv.pointwise_conv1.weight",
+   "gguf": "enc.blocks.8.conv.pointwise1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.8.conv.depthwise_conv.weight",
+   "gguf": "enc.blocks.8.conv.depthwise.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.8.conv.batch_norm.weight",
+   "gguf": "enc.blocks.8.conv.bn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.8.conv.batch_norm.bias",
+   "gguf": "enc.blocks.8.conv.bn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.8.conv.batch_norm.running_mean",
+   "gguf": "enc.blocks.8.conv.bn.running_mean",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.8.conv.batch_norm.running_var",
+   "gguf": "enc.blocks.8.conv.bn.running_var",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.8.conv.pointwise_conv2.weight",
+   "gguf": "enc.blocks.8.conv.pointwise2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.8.norm_self_att.weight",
+   "gguf": "enc.blocks.8.norm_attn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.8.norm_self_att.bias",
+   "gguf": "enc.blocks.8.norm_attn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.8.self_attn.pos_bias_u",
+   "gguf": "enc.blocks.8.attn.pos_bias_u",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.8.self_attn.pos_bias_v",
+   "gguf": "enc.blocks.8.attn.pos_bias_v",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.8.self_attn.linear_q.weight",
+   "gguf": "enc.blocks.8.attn.linear_q.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.8.self_attn.linear_k.weight",
+   "gguf": "enc.blocks.8.attn.linear_k.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.8.self_attn.linear_v.weight",
+   "gguf": "enc.blocks.8.attn.linear_v.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.8.self_attn.linear_out.weight",
+   "gguf": "enc.blocks.8.attn.linear_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.8.self_attn.linear_pos.weight",
+   "gguf": "enc.blocks.8.attn.linear_pos.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.8.norm_feed_forward2.weight",
+   "gguf": "enc.blocks.8.norm_ff2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.8.norm_feed_forward2.bias",
+   "gguf": "enc.blocks.8.norm_ff2.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.8.feed_forward2.linear1.weight",
+   "gguf": "enc.blocks.8.ff2.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.8.feed_forward2.linear2.weight",
+   "gguf": "enc.blocks.8.ff2.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.8.norm_out.weight",
+   "gguf": "enc.blocks.8.norm_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.8.norm_out.bias",
+   "gguf": "enc.blocks.8.norm_out.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.9.norm_feed_forward1.weight",
+   "gguf": "enc.blocks.9.norm_ff1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.9.norm_feed_forward1.bias",
+   "gguf": "enc.blocks.9.norm_ff1.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.9.feed_forward1.linear1.weight",
+   "gguf": "enc.blocks.9.ff1.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.9.feed_forward1.linear2.weight",
+   "gguf": "enc.blocks.9.ff1.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.9.norm_conv.weight",
+   "gguf": "enc.blocks.9.norm_conv.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.9.norm_conv.bias",
+   "gguf": "enc.blocks.9.norm_conv.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.9.conv.pointwise_conv1.weight",
+   "gguf": "enc.blocks.9.conv.pointwise1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.9.conv.depthwise_conv.weight",
+   "gguf": "enc.blocks.9.conv.depthwise.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.9.conv.batch_norm.weight",
+   "gguf": "enc.blocks.9.conv.bn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.9.conv.batch_norm.bias",
+   "gguf": "enc.blocks.9.conv.bn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.9.conv.batch_norm.running_mean",
+   "gguf": "enc.blocks.9.conv.bn.running_mean",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.9.conv.batch_norm.running_var",
+   "gguf": "enc.blocks.9.conv.bn.running_var",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.9.conv.pointwise_conv2.weight",
+   "gguf": "enc.blocks.9.conv.pointwise2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.9.norm_self_att.weight",
+   "gguf": "enc.blocks.9.norm_attn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.9.norm_self_att.bias",
+   "gguf": "enc.blocks.9.norm_attn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.9.self_attn.pos_bias_u",
+   "gguf": "enc.blocks.9.attn.pos_bias_u",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.9.self_attn.pos_bias_v",
+   "gguf": "enc.blocks.9.attn.pos_bias_v",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.9.self_attn.linear_q.weight",
+   "gguf": "enc.blocks.9.attn.linear_q.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.9.self_attn.linear_k.weight",
+   "gguf": "enc.blocks.9.attn.linear_k.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.9.self_attn.linear_v.weight",
+   "gguf": "enc.blocks.9.attn.linear_v.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.9.self_attn.linear_out.weight",
+   "gguf": "enc.blocks.9.attn.linear_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.9.self_attn.linear_pos.weight",
+   "gguf": "enc.blocks.9.attn.linear_pos.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.9.norm_feed_forward2.weight",
+   "gguf": "enc.blocks.9.norm_ff2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.9.norm_feed_forward2.bias",
+   "gguf": "enc.blocks.9.norm_ff2.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.9.feed_forward2.linear1.weight",
+   "gguf": "enc.blocks.9.ff2.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.9.feed_forward2.linear2.weight",
+   "gguf": "enc.blocks.9.ff2.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.9.norm_out.weight",
+   "gguf": "enc.blocks.9.norm_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.9.norm_out.bias",
+   "gguf": "enc.blocks.9.norm_out.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.10.norm_feed_forward1.weight",
+   "gguf": "enc.blocks.10.norm_ff1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.10.norm_feed_forward1.bias",
+   "gguf": "enc.blocks.10.norm_ff1.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.10.feed_forward1.linear1.weight",
+   "gguf": "enc.blocks.10.ff1.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.10.feed_forward1.linear2.weight",
+   "gguf": "enc.blocks.10.ff1.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.10.norm_conv.weight",
+   "gguf": "enc.blocks.10.norm_conv.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.10.norm_conv.bias",
+   "gguf": "enc.blocks.10.norm_conv.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.10.conv.pointwise_conv1.weight",
+   "gguf": "enc.blocks.10.conv.pointwise1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.10.conv.depthwise_conv.weight",
+   "gguf": "enc.blocks.10.conv.depthwise.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.10.conv.batch_norm.weight",
+   "gguf": "enc.blocks.10.conv.bn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.10.conv.batch_norm.bias",
+   "gguf": "enc.blocks.10.conv.bn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.10.conv.batch_norm.running_mean",
+   "gguf": "enc.blocks.10.conv.bn.running_mean",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.10.conv.batch_norm.running_var",
+   "gguf": "enc.blocks.10.conv.bn.running_var",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.10.conv.pointwise_conv2.weight",
+   "gguf": "enc.blocks.10.conv.pointwise2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.10.norm_self_att.weight",
+   "gguf": "enc.blocks.10.norm_attn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.10.norm_self_att.bias",
+   "gguf": "enc.blocks.10.norm_attn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.10.self_attn.pos_bias_u",
+   "gguf": "enc.blocks.10.attn.pos_bias_u",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.10.self_attn.pos_bias_v",
+   "gguf": "enc.blocks.10.attn.pos_bias_v",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.10.self_attn.linear_q.weight",
+   "gguf": "enc.blocks.10.attn.linear_q.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.10.self_attn.linear_k.weight",
+   "gguf": "enc.blocks.10.attn.linear_k.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.10.self_attn.linear_v.weight",
+   "gguf": "enc.blocks.10.attn.linear_v.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.10.self_attn.linear_out.weight",
+   "gguf": "enc.blocks.10.attn.linear_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.10.self_attn.linear_pos.weight",
+   "gguf": "enc.blocks.10.attn.linear_pos.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.10.norm_feed_forward2.weight",
+   "gguf": "enc.blocks.10.norm_ff2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.10.norm_feed_forward2.bias",
+   "gguf": "enc.blocks.10.norm_ff2.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.10.feed_forward2.linear1.weight",
+   "gguf": "enc.blocks.10.ff2.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.10.feed_forward2.linear2.weight",
+   "gguf": "enc.blocks.10.ff2.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.10.norm_out.weight",
+   "gguf": "enc.blocks.10.norm_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.10.norm_out.bias",
+   "gguf": "enc.blocks.10.norm_out.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.11.norm_feed_forward1.weight",
+   "gguf": "enc.blocks.11.norm_ff1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.11.norm_feed_forward1.bias",
+   "gguf": "enc.blocks.11.norm_ff1.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.11.feed_forward1.linear1.weight",
+   "gguf": "enc.blocks.11.ff1.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.11.feed_forward1.linear2.weight",
+   "gguf": "enc.blocks.11.ff1.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.11.norm_conv.weight",
+   "gguf": "enc.blocks.11.norm_conv.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.11.norm_conv.bias",
+   "gguf": "enc.blocks.11.norm_conv.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.11.conv.pointwise_conv1.weight",
+   "gguf": "enc.blocks.11.conv.pointwise1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.11.conv.depthwise_conv.weight",
+   "gguf": "enc.blocks.11.conv.depthwise.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.11.conv.batch_norm.weight",
+   "gguf": "enc.blocks.11.conv.bn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.11.conv.batch_norm.bias",
+   "gguf": "enc.blocks.11.conv.bn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.11.conv.batch_norm.running_mean",
+   "gguf": "enc.blocks.11.conv.bn.running_mean",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.11.conv.batch_norm.running_var",
+   "gguf": "enc.blocks.11.conv.bn.running_var",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.11.conv.pointwise_conv2.weight",
+   "gguf": "enc.blocks.11.conv.pointwise2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.11.norm_self_att.weight",
+   "gguf": "enc.blocks.11.norm_attn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.11.norm_self_att.bias",
+   "gguf": "enc.blocks.11.norm_attn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.11.self_attn.pos_bias_u",
+   "gguf": "enc.blocks.11.attn.pos_bias_u",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.11.self_attn.pos_bias_v",
+   "gguf": "enc.blocks.11.attn.pos_bias_v",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.11.self_attn.linear_q.weight",
+   "gguf": "enc.blocks.11.attn.linear_q.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.11.self_attn.linear_k.weight",
+   "gguf": "enc.blocks.11.attn.linear_k.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.11.self_attn.linear_v.weight",
+   "gguf": "enc.blocks.11.attn.linear_v.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.11.self_attn.linear_out.weight",
+   "gguf": "enc.blocks.11.attn.linear_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.11.self_attn.linear_pos.weight",
+   "gguf": "enc.blocks.11.attn.linear_pos.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.11.norm_feed_forward2.weight",
+   "gguf": "enc.blocks.11.norm_ff2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.11.norm_feed_forward2.bias",
+   "gguf": "enc.blocks.11.norm_ff2.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.11.feed_forward2.linear1.weight",
+   "gguf": "enc.blocks.11.ff2.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.11.feed_forward2.linear2.weight",
+   "gguf": "enc.blocks.11.ff2.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.11.norm_out.weight",
+   "gguf": "enc.blocks.11.norm_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.11.norm_out.bias",
+   "gguf": "enc.blocks.11.norm_out.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.12.norm_feed_forward1.weight",
+   "gguf": "enc.blocks.12.norm_ff1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.12.norm_feed_forward1.bias",
+   "gguf": "enc.blocks.12.norm_ff1.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.12.feed_forward1.linear1.weight",
+   "gguf": "enc.blocks.12.ff1.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.12.feed_forward1.linear2.weight",
+   "gguf": "enc.blocks.12.ff1.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.12.norm_conv.weight",
+   "gguf": "enc.blocks.12.norm_conv.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.12.norm_conv.bias",
+   "gguf": "enc.blocks.12.norm_conv.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.12.conv.pointwise_conv1.weight",
+   "gguf": "enc.blocks.12.conv.pointwise1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.12.conv.depthwise_conv.weight",
+   "gguf": "enc.blocks.12.conv.depthwise.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.12.conv.batch_norm.weight",
+   "gguf": "enc.blocks.12.conv.bn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.12.conv.batch_norm.bias",
+   "gguf": "enc.blocks.12.conv.bn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.12.conv.batch_norm.running_mean",
+   "gguf": "enc.blocks.12.conv.bn.running_mean",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.12.conv.batch_norm.running_var",
+   "gguf": "enc.blocks.12.conv.bn.running_var",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.12.conv.pointwise_conv2.weight",
+   "gguf": "enc.blocks.12.conv.pointwise2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.12.norm_self_att.weight",
+   "gguf": "enc.blocks.12.norm_attn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.12.norm_self_att.bias",
+   "gguf": "enc.blocks.12.norm_attn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.12.self_attn.pos_bias_u",
+   "gguf": "enc.blocks.12.attn.pos_bias_u",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.12.self_attn.pos_bias_v",
+   "gguf": "enc.blocks.12.attn.pos_bias_v",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.12.self_attn.linear_q.weight",
+   "gguf": "enc.blocks.12.attn.linear_q.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.12.self_attn.linear_k.weight",
+   "gguf": "enc.blocks.12.attn.linear_k.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.12.self_attn.linear_v.weight",
+   "gguf": "enc.blocks.12.attn.linear_v.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.12.self_attn.linear_out.weight",
+   "gguf": "enc.blocks.12.attn.linear_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.12.self_attn.linear_pos.weight",
+   "gguf": "enc.blocks.12.attn.linear_pos.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.12.norm_feed_forward2.weight",
+   "gguf": "enc.blocks.12.norm_ff2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.12.norm_feed_forward2.bias",
+   "gguf": "enc.blocks.12.norm_ff2.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.12.feed_forward2.linear1.weight",
+   "gguf": "enc.blocks.12.ff2.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.12.feed_forward2.linear2.weight",
+   "gguf": "enc.blocks.12.ff2.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.12.norm_out.weight",
+   "gguf": "enc.blocks.12.norm_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.12.norm_out.bias",
+   "gguf": "enc.blocks.12.norm_out.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.13.norm_feed_forward1.weight",
+   "gguf": "enc.blocks.13.norm_ff1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.13.norm_feed_forward1.bias",
+   "gguf": "enc.blocks.13.norm_ff1.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.13.feed_forward1.linear1.weight",
+   "gguf": "enc.blocks.13.ff1.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.13.feed_forward1.linear2.weight",
+   "gguf": "enc.blocks.13.ff1.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.13.norm_conv.weight",
+   "gguf": "enc.blocks.13.norm_conv.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.13.norm_conv.bias",
+   "gguf": "enc.blocks.13.norm_conv.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.13.conv.pointwise_conv1.weight",
+   "gguf": "enc.blocks.13.conv.pointwise1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.13.conv.depthwise_conv.weight",
+   "gguf": "enc.blocks.13.conv.depthwise.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.13.conv.batch_norm.weight",
+   "gguf": "enc.blocks.13.conv.bn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.13.conv.batch_norm.bias",
+   "gguf": "enc.blocks.13.conv.bn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.13.conv.batch_norm.running_mean",
+   "gguf": "enc.blocks.13.conv.bn.running_mean",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.13.conv.batch_norm.running_var",
+   "gguf": "enc.blocks.13.conv.bn.running_var",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.13.conv.pointwise_conv2.weight",
+   "gguf": "enc.blocks.13.conv.pointwise2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.13.norm_self_att.weight",
+   "gguf": "enc.blocks.13.norm_attn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.13.norm_self_att.bias",
+   "gguf": "enc.blocks.13.norm_attn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.13.self_attn.pos_bias_u",
+   "gguf": "enc.blocks.13.attn.pos_bias_u",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.13.self_attn.pos_bias_v",
+   "gguf": "enc.blocks.13.attn.pos_bias_v",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.13.self_attn.linear_q.weight",
+   "gguf": "enc.blocks.13.attn.linear_q.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.13.self_attn.linear_k.weight",
+   "gguf": "enc.blocks.13.attn.linear_k.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.13.self_attn.linear_v.weight",
+   "gguf": "enc.blocks.13.attn.linear_v.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.13.self_attn.linear_out.weight",
+   "gguf": "enc.blocks.13.attn.linear_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.13.self_attn.linear_pos.weight",
+   "gguf": "enc.blocks.13.attn.linear_pos.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.13.norm_feed_forward2.weight",
+   "gguf": "enc.blocks.13.norm_ff2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.13.norm_feed_forward2.bias",
+   "gguf": "enc.blocks.13.norm_ff2.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.13.feed_forward2.linear1.weight",
+   "gguf": "enc.blocks.13.ff2.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.13.feed_forward2.linear2.weight",
+   "gguf": "enc.blocks.13.ff2.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.13.norm_out.weight",
+   "gguf": "enc.blocks.13.norm_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.13.norm_out.bias",
+   "gguf": "enc.blocks.13.norm_out.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.14.norm_feed_forward1.weight",
+   "gguf": "enc.blocks.14.norm_ff1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.14.norm_feed_forward1.bias",
+   "gguf": "enc.blocks.14.norm_ff1.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.14.feed_forward1.linear1.weight",
+   "gguf": "enc.blocks.14.ff1.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.14.feed_forward1.linear2.weight",
+   "gguf": "enc.blocks.14.ff1.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.14.norm_conv.weight",
+   "gguf": "enc.blocks.14.norm_conv.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.14.norm_conv.bias",
+   "gguf": "enc.blocks.14.norm_conv.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.14.conv.pointwise_conv1.weight",
+   "gguf": "enc.blocks.14.conv.pointwise1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.14.conv.depthwise_conv.weight",
+   "gguf": "enc.blocks.14.conv.depthwise.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.14.conv.batch_norm.weight",
+   "gguf": "enc.blocks.14.conv.bn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.14.conv.batch_norm.bias",
+   "gguf": "enc.blocks.14.conv.bn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.14.conv.batch_norm.running_mean",
+   "gguf": "enc.blocks.14.conv.bn.running_mean",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.14.conv.batch_norm.running_var",
+   "gguf": "enc.blocks.14.conv.bn.running_var",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.14.conv.pointwise_conv2.weight",
+   "gguf": "enc.blocks.14.conv.pointwise2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.14.norm_self_att.weight",
+   "gguf": "enc.blocks.14.norm_attn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.14.norm_self_att.bias",
+   "gguf": "enc.blocks.14.norm_attn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.14.self_attn.pos_bias_u",
+   "gguf": "enc.blocks.14.attn.pos_bias_u",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.14.self_attn.pos_bias_v",
+   "gguf": "enc.blocks.14.attn.pos_bias_v",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.14.self_attn.linear_q.weight",
+   "gguf": "enc.blocks.14.attn.linear_q.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.14.self_attn.linear_k.weight",
+   "gguf": "enc.blocks.14.attn.linear_k.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.14.self_attn.linear_v.weight",
+   "gguf": "enc.blocks.14.attn.linear_v.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.14.self_attn.linear_out.weight",
+   "gguf": "enc.blocks.14.attn.linear_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.14.self_attn.linear_pos.weight",
+   "gguf": "enc.blocks.14.attn.linear_pos.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.14.norm_feed_forward2.weight",
+   "gguf": "enc.blocks.14.norm_ff2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.14.norm_feed_forward2.bias",
+   "gguf": "enc.blocks.14.norm_ff2.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.14.feed_forward2.linear1.weight",
+   "gguf": "enc.blocks.14.ff2.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.14.feed_forward2.linear2.weight",
+   "gguf": "enc.blocks.14.ff2.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.14.norm_out.weight",
+   "gguf": "enc.blocks.14.norm_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.14.norm_out.bias",
+   "gguf": "enc.blocks.14.norm_out.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.15.norm_feed_forward1.weight",
+   "gguf": "enc.blocks.15.norm_ff1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.15.norm_feed_forward1.bias",
+   "gguf": "enc.blocks.15.norm_ff1.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.15.feed_forward1.linear1.weight",
+   "gguf": "enc.blocks.15.ff1.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.15.feed_forward1.linear2.weight",
+   "gguf": "enc.blocks.15.ff1.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.15.norm_conv.weight",
+   "gguf": "enc.blocks.15.norm_conv.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.15.norm_conv.bias",
+   "gguf": "enc.blocks.15.norm_conv.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.15.conv.pointwise_conv1.weight",
+   "gguf": "enc.blocks.15.conv.pointwise1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.15.conv.depthwise_conv.weight",
+   "gguf": "enc.blocks.15.conv.depthwise.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.15.conv.batch_norm.weight",
+   "gguf": "enc.blocks.15.conv.bn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.15.conv.batch_norm.bias",
+   "gguf": "enc.blocks.15.conv.bn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.15.conv.batch_norm.running_mean",
+   "gguf": "enc.blocks.15.conv.bn.running_mean",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.15.conv.batch_norm.running_var",
+   "gguf": "enc.blocks.15.conv.bn.running_var",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.15.conv.pointwise_conv2.weight",
+   "gguf": "enc.blocks.15.conv.pointwise2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.15.norm_self_att.weight",
+   "gguf": "enc.blocks.15.norm_attn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.15.norm_self_att.bias",
+   "gguf": "enc.blocks.15.norm_attn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.15.self_attn.pos_bias_u",
+   "gguf": "enc.blocks.15.attn.pos_bias_u",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.15.self_attn.pos_bias_v",
+   "gguf": "enc.blocks.15.attn.pos_bias_v",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.15.self_attn.linear_q.weight",
+   "gguf": "enc.blocks.15.attn.linear_q.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.15.self_attn.linear_k.weight",
+   "gguf": "enc.blocks.15.attn.linear_k.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.15.self_attn.linear_v.weight",
+   "gguf": "enc.blocks.15.attn.linear_v.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.15.self_attn.linear_out.weight",
+   "gguf": "enc.blocks.15.attn.linear_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.15.self_attn.linear_pos.weight",
+   "gguf": "enc.blocks.15.attn.linear_pos.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.15.norm_feed_forward2.weight",
+   "gguf": "enc.blocks.15.norm_ff2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.15.norm_feed_forward2.bias",
+   "gguf": "enc.blocks.15.norm_ff2.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.15.feed_forward2.linear1.weight",
+   "gguf": "enc.blocks.15.ff2.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.15.feed_forward2.linear2.weight",
+   "gguf": "enc.blocks.15.ff2.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.15.norm_out.weight",
+   "gguf": "enc.blocks.15.norm_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.15.norm_out.bias",
+   "gguf": "enc.blocks.15.norm_out.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.16.norm_feed_forward1.weight",
+   "gguf": "enc.blocks.16.norm_ff1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.16.norm_feed_forward1.bias",
+   "gguf": "enc.blocks.16.norm_ff1.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.16.feed_forward1.linear1.weight",
+   "gguf": "enc.blocks.16.ff1.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.16.feed_forward1.linear2.weight",
+   "gguf": "enc.blocks.16.ff1.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.16.norm_conv.weight",
+   "gguf": "enc.blocks.16.norm_conv.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.16.norm_conv.bias",
+   "gguf": "enc.blocks.16.norm_conv.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.16.conv.pointwise_conv1.weight",
+   "gguf": "enc.blocks.16.conv.pointwise1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.16.conv.depthwise_conv.weight",
+   "gguf": "enc.blocks.16.conv.depthwise.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.16.conv.batch_norm.weight",
+   "gguf": "enc.blocks.16.conv.bn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.16.conv.batch_norm.bias",
+   "gguf": "enc.blocks.16.conv.bn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.16.conv.batch_norm.running_mean",
+   "gguf": "enc.blocks.16.conv.bn.running_mean",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.16.conv.batch_norm.running_var",
+   "gguf": "enc.blocks.16.conv.bn.running_var",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.16.conv.pointwise_conv2.weight",
+   "gguf": "enc.blocks.16.conv.pointwise2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.16.norm_self_att.weight",
+   "gguf": "enc.blocks.16.norm_attn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.16.norm_self_att.bias",
+   "gguf": "enc.blocks.16.norm_attn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.16.self_attn.pos_bias_u",
+   "gguf": "enc.blocks.16.attn.pos_bias_u",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.16.self_attn.pos_bias_v",
+   "gguf": "enc.blocks.16.attn.pos_bias_v",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.16.self_attn.linear_q.weight",
+   "gguf": "enc.blocks.16.attn.linear_q.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.16.self_attn.linear_k.weight",
+   "gguf": "enc.blocks.16.attn.linear_k.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.16.self_attn.linear_v.weight",
+   "gguf": "enc.blocks.16.attn.linear_v.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.16.self_attn.linear_out.weight",
+   "gguf": "enc.blocks.16.attn.linear_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.16.self_attn.linear_pos.weight",
+   "gguf": "enc.blocks.16.attn.linear_pos.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.16.norm_feed_forward2.weight",
+   "gguf": "enc.blocks.16.norm_ff2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.16.norm_feed_forward2.bias",
+   "gguf": "enc.blocks.16.norm_ff2.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.16.feed_forward2.linear1.weight",
+   "gguf": "enc.blocks.16.ff2.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.16.feed_forward2.linear2.weight",
+   "gguf": "enc.blocks.16.ff2.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.16.norm_out.weight",
+   "gguf": "enc.blocks.16.norm_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.16.norm_out.bias",
+   "gguf": "enc.blocks.16.norm_out.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.17.norm_feed_forward1.weight",
+   "gguf": "enc.blocks.17.norm_ff1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.17.norm_feed_forward1.bias",
+   "gguf": "enc.blocks.17.norm_ff1.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.17.feed_forward1.linear1.weight",
+   "gguf": "enc.blocks.17.ff1.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.17.feed_forward1.linear2.weight",
+   "gguf": "enc.blocks.17.ff1.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.17.norm_conv.weight",
+   "gguf": "enc.blocks.17.norm_conv.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.17.norm_conv.bias",
+   "gguf": "enc.blocks.17.norm_conv.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.17.conv.pointwise_conv1.weight",
+   "gguf": "enc.blocks.17.conv.pointwise1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.17.conv.depthwise_conv.weight",
+   "gguf": "enc.blocks.17.conv.depthwise.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.17.conv.batch_norm.weight",
+   "gguf": "enc.blocks.17.conv.bn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.17.conv.batch_norm.bias",
+   "gguf": "enc.blocks.17.conv.bn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.17.conv.batch_norm.running_mean",
+   "gguf": "enc.blocks.17.conv.bn.running_mean",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.17.conv.batch_norm.running_var",
+   "gguf": "enc.blocks.17.conv.bn.running_var",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.17.conv.pointwise_conv2.weight",
+   "gguf": "enc.blocks.17.conv.pointwise2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.17.norm_self_att.weight",
+   "gguf": "enc.blocks.17.norm_attn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.17.norm_self_att.bias",
+   "gguf": "enc.blocks.17.norm_attn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.17.self_attn.pos_bias_u",
+   "gguf": "enc.blocks.17.attn.pos_bias_u",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.17.self_attn.pos_bias_v",
+   "gguf": "enc.blocks.17.attn.pos_bias_v",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.17.self_attn.linear_q.weight",
+   "gguf": "enc.blocks.17.attn.linear_q.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.17.self_attn.linear_k.weight",
+   "gguf": "enc.blocks.17.attn.linear_k.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.17.self_attn.linear_v.weight",
+   "gguf": "enc.blocks.17.attn.linear_v.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.17.self_attn.linear_out.weight",
+   "gguf": "enc.blocks.17.attn.linear_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.17.self_attn.linear_pos.weight",
+   "gguf": "enc.blocks.17.attn.linear_pos.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.17.norm_feed_forward2.weight",
+   "gguf": "enc.blocks.17.norm_ff2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.17.norm_feed_forward2.bias",
+   "gguf": "enc.blocks.17.norm_ff2.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.17.feed_forward2.linear1.weight",
+   "gguf": "enc.blocks.17.ff2.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.17.feed_forward2.linear2.weight",
+   "gguf": "enc.blocks.17.ff2.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.17.norm_out.weight",
+   "gguf": "enc.blocks.17.norm_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.17.norm_out.bias",
+   "gguf": "enc.blocks.17.norm_out.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.18.norm_feed_forward1.weight",
+   "gguf": "enc.blocks.18.norm_ff1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.18.norm_feed_forward1.bias",
+   "gguf": "enc.blocks.18.norm_ff1.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.18.feed_forward1.linear1.weight",
+   "gguf": "enc.blocks.18.ff1.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.18.feed_forward1.linear2.weight",
+   "gguf": "enc.blocks.18.ff1.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.18.norm_conv.weight",
+   "gguf": "enc.blocks.18.norm_conv.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.18.norm_conv.bias",
+   "gguf": "enc.blocks.18.norm_conv.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.18.conv.pointwise_conv1.weight",
+   "gguf": "enc.blocks.18.conv.pointwise1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.18.conv.depthwise_conv.weight",
+   "gguf": "enc.blocks.18.conv.depthwise.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.18.conv.batch_norm.weight",
+   "gguf": "enc.blocks.18.conv.bn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.18.conv.batch_norm.bias",
+   "gguf": "enc.blocks.18.conv.bn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.18.conv.batch_norm.running_mean",
+   "gguf": "enc.blocks.18.conv.bn.running_mean",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.18.conv.batch_norm.running_var",
+   "gguf": "enc.blocks.18.conv.bn.running_var",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.18.conv.pointwise_conv2.weight",
+   "gguf": "enc.blocks.18.conv.pointwise2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.18.norm_self_att.weight",
+   "gguf": "enc.blocks.18.norm_attn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.18.norm_self_att.bias",
+   "gguf": "enc.blocks.18.norm_attn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.18.self_attn.pos_bias_u",
+   "gguf": "enc.blocks.18.attn.pos_bias_u",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.18.self_attn.pos_bias_v",
+   "gguf": "enc.blocks.18.attn.pos_bias_v",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.18.self_attn.linear_q.weight",
+   "gguf": "enc.blocks.18.attn.linear_q.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.18.self_attn.linear_k.weight",
+   "gguf": "enc.blocks.18.attn.linear_k.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.18.self_attn.linear_v.weight",
+   "gguf": "enc.blocks.18.attn.linear_v.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.18.self_attn.linear_out.weight",
+   "gguf": "enc.blocks.18.attn.linear_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.18.self_attn.linear_pos.weight",
+   "gguf": "enc.blocks.18.attn.linear_pos.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.18.norm_feed_forward2.weight",
+   "gguf": "enc.blocks.18.norm_ff2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.18.norm_feed_forward2.bias",
+   "gguf": "enc.blocks.18.norm_ff2.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.18.feed_forward2.linear1.weight",
+   "gguf": "enc.blocks.18.ff2.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.18.feed_forward2.linear2.weight",
+   "gguf": "enc.blocks.18.ff2.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.18.norm_out.weight",
+   "gguf": "enc.blocks.18.norm_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.18.norm_out.bias",
+   "gguf": "enc.blocks.18.norm_out.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.19.norm_feed_forward1.weight",
+   "gguf": "enc.blocks.19.norm_ff1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.19.norm_feed_forward1.bias",
+   "gguf": "enc.blocks.19.norm_ff1.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.19.feed_forward1.linear1.weight",
+   "gguf": "enc.blocks.19.ff1.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.19.feed_forward1.linear2.weight",
+   "gguf": "enc.blocks.19.ff1.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.19.norm_conv.weight",
+   "gguf": "enc.blocks.19.norm_conv.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.19.norm_conv.bias",
+   "gguf": "enc.blocks.19.norm_conv.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.19.conv.pointwise_conv1.weight",
+   "gguf": "enc.blocks.19.conv.pointwise1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.19.conv.depthwise_conv.weight",
+   "gguf": "enc.blocks.19.conv.depthwise.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.19.conv.batch_norm.weight",
+   "gguf": "enc.blocks.19.conv.bn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.19.conv.batch_norm.bias",
+   "gguf": "enc.blocks.19.conv.bn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.19.conv.batch_norm.running_mean",
+   "gguf": "enc.blocks.19.conv.bn.running_mean",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.19.conv.batch_norm.running_var",
+   "gguf": "enc.blocks.19.conv.bn.running_var",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.19.conv.pointwise_conv2.weight",
+   "gguf": "enc.blocks.19.conv.pointwise2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.19.norm_self_att.weight",
+   "gguf": "enc.blocks.19.norm_attn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.19.norm_self_att.bias",
+   "gguf": "enc.blocks.19.norm_attn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.19.self_attn.pos_bias_u",
+   "gguf": "enc.blocks.19.attn.pos_bias_u",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.19.self_attn.pos_bias_v",
+   "gguf": "enc.blocks.19.attn.pos_bias_v",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.19.self_attn.linear_q.weight",
+   "gguf": "enc.blocks.19.attn.linear_q.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.19.self_attn.linear_k.weight",
+   "gguf": "enc.blocks.19.attn.linear_k.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.19.self_attn.linear_v.weight",
+   "gguf": "enc.blocks.19.attn.linear_v.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.19.self_attn.linear_out.weight",
+   "gguf": "enc.blocks.19.attn.linear_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.19.self_attn.linear_pos.weight",
+   "gguf": "enc.blocks.19.attn.linear_pos.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.19.norm_feed_forward2.weight",
+   "gguf": "enc.blocks.19.norm_ff2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.19.norm_feed_forward2.bias",
+   "gguf": "enc.blocks.19.norm_ff2.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.19.feed_forward2.linear1.weight",
+   "gguf": "enc.blocks.19.ff2.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.19.feed_forward2.linear2.weight",
+   "gguf": "enc.blocks.19.ff2.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.19.norm_out.weight",
+   "gguf": "enc.blocks.19.norm_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.19.norm_out.bias",
+   "gguf": "enc.blocks.19.norm_out.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.20.norm_feed_forward1.weight",
+   "gguf": "enc.blocks.20.norm_ff1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.20.norm_feed_forward1.bias",
+   "gguf": "enc.blocks.20.norm_ff1.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.20.feed_forward1.linear1.weight",
+   "gguf": "enc.blocks.20.ff1.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.20.feed_forward1.linear2.weight",
+   "gguf": "enc.blocks.20.ff1.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.20.norm_conv.weight",
+   "gguf": "enc.blocks.20.norm_conv.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.20.norm_conv.bias",
+   "gguf": "enc.blocks.20.norm_conv.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.20.conv.pointwise_conv1.weight",
+   "gguf": "enc.blocks.20.conv.pointwise1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.20.conv.depthwise_conv.weight",
+   "gguf": "enc.blocks.20.conv.depthwise.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.20.conv.batch_norm.weight",
+   "gguf": "enc.blocks.20.conv.bn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.20.conv.batch_norm.bias",
+   "gguf": "enc.blocks.20.conv.bn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.20.conv.batch_norm.running_mean",
+   "gguf": "enc.blocks.20.conv.bn.running_mean",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.20.conv.batch_norm.running_var",
+   "gguf": "enc.blocks.20.conv.bn.running_var",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.20.conv.pointwise_conv2.weight",
+   "gguf": "enc.blocks.20.conv.pointwise2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.20.norm_self_att.weight",
+   "gguf": "enc.blocks.20.norm_attn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.20.norm_self_att.bias",
+   "gguf": "enc.blocks.20.norm_attn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.20.self_attn.pos_bias_u",
+   "gguf": "enc.blocks.20.attn.pos_bias_u",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.20.self_attn.pos_bias_v",
+   "gguf": "enc.blocks.20.attn.pos_bias_v",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.20.self_attn.linear_q.weight",
+   "gguf": "enc.blocks.20.attn.linear_q.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.20.self_attn.linear_k.weight",
+   "gguf": "enc.blocks.20.attn.linear_k.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.20.self_attn.linear_v.weight",
+   "gguf": "enc.blocks.20.attn.linear_v.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.20.self_attn.linear_out.weight",
+   "gguf": "enc.blocks.20.attn.linear_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.20.self_attn.linear_pos.weight",
+   "gguf": "enc.blocks.20.attn.linear_pos.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.20.norm_feed_forward2.weight",
+   "gguf": "enc.blocks.20.norm_ff2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.20.norm_feed_forward2.bias",
+   "gguf": "enc.blocks.20.norm_ff2.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.20.feed_forward2.linear1.weight",
+   "gguf": "enc.blocks.20.ff2.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.20.feed_forward2.linear2.weight",
+   "gguf": "enc.blocks.20.ff2.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.20.norm_out.weight",
+   "gguf": "enc.blocks.20.norm_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.20.norm_out.bias",
+   "gguf": "enc.blocks.20.norm_out.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.21.norm_feed_forward1.weight",
+   "gguf": "enc.blocks.21.norm_ff1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.21.norm_feed_forward1.bias",
+   "gguf": "enc.blocks.21.norm_ff1.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.21.feed_forward1.linear1.weight",
+   "gguf": "enc.blocks.21.ff1.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.21.feed_forward1.linear2.weight",
+   "gguf": "enc.blocks.21.ff1.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.21.norm_conv.weight",
+   "gguf": "enc.blocks.21.norm_conv.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.21.norm_conv.bias",
+   "gguf": "enc.blocks.21.norm_conv.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.21.conv.pointwise_conv1.weight",
+   "gguf": "enc.blocks.21.conv.pointwise1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.21.conv.depthwise_conv.weight",
+   "gguf": "enc.blocks.21.conv.depthwise.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.21.conv.batch_norm.weight",
+   "gguf": "enc.blocks.21.conv.bn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.21.conv.batch_norm.bias",
+   "gguf": "enc.blocks.21.conv.bn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.21.conv.batch_norm.running_mean",
+   "gguf": "enc.blocks.21.conv.bn.running_mean",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.21.conv.batch_norm.running_var",
+   "gguf": "enc.blocks.21.conv.bn.running_var",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.21.conv.pointwise_conv2.weight",
+   "gguf": "enc.blocks.21.conv.pointwise2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.21.norm_self_att.weight",
+   "gguf": "enc.blocks.21.norm_attn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.21.norm_self_att.bias",
+   "gguf": "enc.blocks.21.norm_attn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.21.self_attn.pos_bias_u",
+   "gguf": "enc.blocks.21.attn.pos_bias_u",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.21.self_attn.pos_bias_v",
+   "gguf": "enc.blocks.21.attn.pos_bias_v",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.21.self_attn.linear_q.weight",
+   "gguf": "enc.blocks.21.attn.linear_q.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.21.self_attn.linear_k.weight",
+   "gguf": "enc.blocks.21.attn.linear_k.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.21.self_attn.linear_v.weight",
+   "gguf": "enc.blocks.21.attn.linear_v.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.21.self_attn.linear_out.weight",
+   "gguf": "enc.blocks.21.attn.linear_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.21.self_attn.linear_pos.weight",
+   "gguf": "enc.blocks.21.attn.linear_pos.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.21.norm_feed_forward2.weight",
+   "gguf": "enc.blocks.21.norm_ff2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.21.norm_feed_forward2.bias",
+   "gguf": "enc.blocks.21.norm_ff2.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.21.feed_forward2.linear1.weight",
+   "gguf": "enc.blocks.21.ff2.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.21.feed_forward2.linear2.weight",
+   "gguf": "enc.blocks.21.ff2.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.21.norm_out.weight",
+   "gguf": "enc.blocks.21.norm_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.21.norm_out.bias",
+   "gguf": "enc.blocks.21.norm_out.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.22.norm_feed_forward1.weight",
+   "gguf": "enc.blocks.22.norm_ff1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.22.norm_feed_forward1.bias",
+   "gguf": "enc.blocks.22.norm_ff1.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.22.feed_forward1.linear1.weight",
+   "gguf": "enc.blocks.22.ff1.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.22.feed_forward1.linear2.weight",
+   "gguf": "enc.blocks.22.ff1.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.22.norm_conv.weight",
+   "gguf": "enc.blocks.22.norm_conv.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.22.norm_conv.bias",
+   "gguf": "enc.blocks.22.norm_conv.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.22.conv.pointwise_conv1.weight",
+   "gguf": "enc.blocks.22.conv.pointwise1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.22.conv.depthwise_conv.weight",
+   "gguf": "enc.blocks.22.conv.depthwise.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.22.conv.batch_norm.weight",
+   "gguf": "enc.blocks.22.conv.bn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.22.conv.batch_norm.bias",
+   "gguf": "enc.blocks.22.conv.bn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.22.conv.batch_norm.running_mean",
+   "gguf": "enc.blocks.22.conv.bn.running_mean",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.22.conv.batch_norm.running_var",
+   "gguf": "enc.blocks.22.conv.bn.running_var",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.22.conv.pointwise_conv2.weight",
+   "gguf": "enc.blocks.22.conv.pointwise2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.22.norm_self_att.weight",
+   "gguf": "enc.blocks.22.norm_attn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.22.norm_self_att.bias",
+   "gguf": "enc.blocks.22.norm_attn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.22.self_attn.pos_bias_u",
+   "gguf": "enc.blocks.22.attn.pos_bias_u",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.22.self_attn.pos_bias_v",
+   "gguf": "enc.blocks.22.attn.pos_bias_v",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.22.self_attn.linear_q.weight",
+   "gguf": "enc.blocks.22.attn.linear_q.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.22.self_attn.linear_k.weight",
+   "gguf": "enc.blocks.22.attn.linear_k.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.22.self_attn.linear_v.weight",
+   "gguf": "enc.blocks.22.attn.linear_v.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.22.self_attn.linear_out.weight",
+   "gguf": "enc.blocks.22.attn.linear_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.22.self_attn.linear_pos.weight",
+   "gguf": "enc.blocks.22.attn.linear_pos.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.22.norm_feed_forward2.weight",
+   "gguf": "enc.blocks.22.norm_ff2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.22.norm_feed_forward2.bias",
+   "gguf": "enc.blocks.22.norm_ff2.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.22.feed_forward2.linear1.weight",
+   "gguf": "enc.blocks.22.ff2.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.22.feed_forward2.linear2.weight",
+   "gguf": "enc.blocks.22.ff2.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.22.norm_out.weight",
+   "gguf": "enc.blocks.22.norm_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.22.norm_out.bias",
+   "gguf": "enc.blocks.22.norm_out.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.23.norm_feed_forward1.weight",
+   "gguf": "enc.blocks.23.norm_ff1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.23.norm_feed_forward1.bias",
+   "gguf": "enc.blocks.23.norm_ff1.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.23.feed_forward1.linear1.weight",
+   "gguf": "enc.blocks.23.ff1.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.23.feed_forward1.linear2.weight",
+   "gguf": "enc.blocks.23.ff1.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.23.norm_conv.weight",
+   "gguf": "enc.blocks.23.norm_conv.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.23.norm_conv.bias",
+   "gguf": "enc.blocks.23.norm_conv.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.23.conv.pointwise_conv1.weight",
+   "gguf": "enc.blocks.23.conv.pointwise1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.23.conv.depthwise_conv.weight",
+   "gguf": "enc.blocks.23.conv.depthwise.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.23.conv.batch_norm.weight",
+   "gguf": "enc.blocks.23.conv.bn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.23.conv.batch_norm.bias",
+   "gguf": "enc.blocks.23.conv.bn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.23.conv.batch_norm.running_mean",
+   "gguf": "enc.blocks.23.conv.bn.running_mean",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.23.conv.batch_norm.running_var",
+   "gguf": "enc.blocks.23.conv.bn.running_var",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.23.conv.pointwise_conv2.weight",
+   "gguf": "enc.blocks.23.conv.pointwise2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.23.norm_self_att.weight",
+   "gguf": "enc.blocks.23.norm_attn.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.23.norm_self_att.bias",
+   "gguf": "enc.blocks.23.norm_attn.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.23.self_attn.pos_bias_u",
+   "gguf": "enc.blocks.23.attn.pos_bias_u",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.23.self_attn.pos_bias_v",
+   "gguf": "enc.blocks.23.attn.pos_bias_v",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.23.self_attn.linear_q.weight",
+   "gguf": "enc.blocks.23.attn.linear_q.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.23.self_attn.linear_k.weight",
+   "gguf": "enc.blocks.23.attn.linear_k.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.23.self_attn.linear_v.weight",
+   "gguf": "enc.blocks.23.attn.linear_v.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.23.self_attn.linear_out.weight",
+   "gguf": "enc.blocks.23.attn.linear_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.23.self_attn.linear_pos.weight",
+   "gguf": "enc.blocks.23.attn.linear_pos.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.23.norm_feed_forward2.weight",
+   "gguf": "enc.blocks.23.norm_ff2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.23.norm_feed_forward2.bias",
+   "gguf": "enc.blocks.23.norm_ff2.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.23.feed_forward2.linear1.weight",
+   "gguf": "enc.blocks.23.ff2.linear1.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.23.feed_forward2.linear2.weight",
+   "gguf": "enc.blocks.23.ff2.linear2.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "encoder.layers.23.norm_out.weight",
+   "gguf": "enc.blocks.23.norm_out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "encoder.layers.23.norm_out.bias",
+   "gguf": "enc.blocks.23.norm_out.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "decoder.prediction.embed.weight",
+   "gguf": "pred.embed.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "decoder.prediction.dec_rnn.lstm.weight_ih_l0",
+   "gguf": "pred.lstm.0.Wx",
+   "transform": {
+    "kind": "gates",
+    "order": [
+     0,
+     1,
+     3,
+     2
+    ]
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "decoder.prediction.dec_rnn.lstm.weight_hh_l0",
+   "gguf": "pred.lstm.0.Wh",
+   "transform": {
+    "kind": "gates",
+    "order": [
+     0,
+     1,
+     3,
+     2
+    ]
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "decoder.prediction.dec_rnn.lstm.bias_h_l0",
+   "gguf": "pred.lstm.0.bias",
+   "transform": {
+    "kind": "gates",
+    "order": [
+     0,
+     1,
+     3,
+     2
+    ]
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "decoder.prediction.dec_rnn.lstm.weight_ih_l1",
+   "gguf": "pred.lstm.1.Wx",
+   "transform": {
+    "kind": "gates",
+    "order": [
+     0,
+     1,
+     3,
+     2
+    ]
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "decoder.prediction.dec_rnn.lstm.weight_hh_l1",
+   "gguf": "pred.lstm.1.Wh",
+   "transform": {
+    "kind": "gates",
+    "order": [
+     0,
+     1,
+     3,
+     2
+    ]
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "decoder.prediction.dec_rnn.lstm.bias_h_l1",
+   "gguf": "pred.lstm.1.bias",
+   "transform": {
+    "kind": "gates",
+    "order": [
+     0,
+     1,
+     3,
+     2
+    ]
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "joint.pred.weight",
+   "gguf": "joint.pred.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "joint.pred.bias",
+   "gguf": "joint.pred.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "joint.enc.weight",
+   "gguf": "joint.enc.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "joint.enc.bias",
+   "gguf": "joint.enc.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  },
+  {
+   "ggml": "joint.joint_net.2.weight",
+   "gguf": "joint.out.weight",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F16",
+   "ggml_ftype": 1
+  },
+  {
+   "ggml": "joint.joint_net.2.bias",
+   "gguf": "joint.out.bias",
+   "transform": {
+    "kind": "reshape"
+   },
+   "gguf_type": "F32",
+   "ggml_ftype": 0
+  }
+ ],
+ "unmapped_gguf": [],
+ "ambiguous": [],
+ "template_only": [
+  "encoder.layers.0.conv.batch_norm.num_batches_tracked",
+  "encoder.layers.1.conv.batch_norm.num_batches_tracked",
+  "encoder.layers.2.conv.batch_norm.num_batches_tracked",
+  "encoder.layers.3.conv.batch_norm.num_batches_tracked",
+  "encoder.layers.4.conv.batch_norm.num_batches_tracked",
+  "encoder.layers.5.conv.batch_norm.num_batches_tracked",
+  "encoder.layers.6.conv.batch_norm.num_batches_tracked",
+  "encoder.layers.7.conv.batch_norm.num_batches_tracked",
+  "encoder.layers.8.conv.batch_norm.num_batches_tracked",
+  "encoder.layers.9.conv.batch_norm.num_batches_tracked",
+  "encoder.layers.10.conv.batch_norm.num_batches_tracked",
+  "encoder.layers.11.conv.batch_norm.num_batches_tracked",
+  "encoder.layers.12.conv.batch_norm.num_batches_tracked",
+  "encoder.layers.13.conv.batch_norm.num_batches_tracked",
+  "encoder.layers.14.conv.batch_norm.num_batches_tracked",
+  "encoder.layers.15.conv.batch_norm.num_batches_tracked",
+  "encoder.layers.16.conv.batch_norm.num_batches_tracked",
+  "encoder.layers.17.conv.batch_norm.num_batches_tracked",
+  "encoder.layers.18.conv.batch_norm.num_batches_tracked",
+  "encoder.layers.19.conv.batch_norm.num_batches_tracked",
+  "encoder.layers.20.conv.batch_norm.num_batches_tracked",
+  "encoder.layers.21.conv.batch_norm.num_batches_tracked",
+  "encoder.layers.22.conv.batch_norm.num_batches_tracked",
+  "encoder.layers.23.conv.batch_norm.num_batches_tracked"
+ ]
+}

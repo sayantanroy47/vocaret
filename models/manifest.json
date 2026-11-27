@@ -1,0 +1,93 @@
+{
+  "schema": "parlance-models-v1",
+  "generated": "2026-11-27",
+  "hardware_of_measurements": "Intel i7-9700K, 8 cores, 16 GB RAM, CPU only",
+  "voice_activity_model": "built into the library (Silero VAD v6.2.0, MIT); no file needed",
+  "recommended": {
+    "file": "ggml-parakeet-ultra-q6_k.bin",
+    "bytes": 572575719,
+    "sha256": "493af766991ab61aed01eb363719566e3b633e5c92ff903282d2048242993be1",
+    "family": "parakeet",
+    "model": "Parakeet Ultra (Moondream), post-training of NVIDIA Parakeet TDT 0.6B v3",
+    "quantization": "q6_k",
+    "license": "CC-BY-4.0",
+    "license_source_urls": [
+      "https://huggingface.co/moondream/parakeet-ultra",
+      "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3"
+    ],
+    "attribution_required": true,
+    "commercial_use": true,
+    "languages_benchmarked": [
+      "en",
+      "de"
+    ],
+    "publicly_hosted": false,
+    "produced_from": [
+      {
+        "role": "weights",
+        "url": "https://huggingface.co/handy-computer/parakeet-ultra-gguf/resolve/main/parakeet-ultra-F16.gguf",
+        "bytes": 1256724448,
+        "sha256": "cd97f94fa50a034a9019a47e2ed7a2de3963eed8316d1df4de9efdccca6fe78d"
+      },
+      {
+        "role": "mapping reference",
+        "url": "https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf/resolve/main/parakeet-tdt-0.6b-v3-F16.gguf",
+        "bytes": 1255869856,
+        "sha256": "d9ec7e2c39da7b4fec3e01e71e82c7f7bbe97741e08c0c054091bf3d520a41d3"
+      },
+      {
+        "role": "format template",
+        "url": "https://huggingface.co/ggml-org/parakeet-GGUF/resolve/main/ggml-parakeet-tdt-0.6b-v3-f16.bin",
+        "bytes": 1255897319,
+        "sha256": "833bffc9513b2cae867ee9e51633cfd11e4d51aaa5597c8ac02159385a2b426f"
+      }
+    ],
+    "recipe": "native/tools/convert/README.md",
+    "measured": {
+      "wer_en": 6.4,
+      "wer_de": 5.0,
+      "wer_switch": 6.5,
+      "wer_mixed_with_vocabulary": 9.9,
+      "term_recall_with_vocabulary": 0.86,
+      "decode_ms_10_7s_utterance": {
+        "threads_8": 501,
+        "threads_4": 755
+      },
+      "final_latency_ms_after_endpoint": {
+        "default_threads": {
+          "mean": 35,
+          "max": 267
+        },
+        "threads_4": {
+          "mean": 132,
+          "max": 590
+        }
+      },
+      "model_load_ms": 196,
+      "peak_working_set_mb": 663,
+      "note": "mixed-set figures measured after the vocabulary search was added; other figures from bench/out/report.md"
+    }
+  },
+  "alternatives_same_model": [
+    {
+      "file": "ggml-parakeet-ultra-q8_0.bin",
+      "bytes": 668757119,
+      "sha256": "fa28ec8c6afd9893da9829ec9f2fa908a60bc0fbebd37fd60bbd2f0953076fb2",
+      "wer_en": 6.6,
+      "wer_de": 4.6,
+      "decode_ms_10_7s_threads_4": 1006,
+      "peak_working_set_mb": 755
+    },
+    {
+      "file": "ggml-parakeet-ultra-q5_k.bin",
+      "bytes": 491715559,
+      "sha256": "da99352e5fffe9d4b2ae1652d84bd8a9a3b52ff61dd6b289c34e78767843a957"
+    },
+    {
+      "file": "ggml-parakeet-ultra-q4_k.bin",
+      "bytes": 415611879,
+      "sha256": "c463493169bd63c4de3787357f1c41f1cd51f83fb0b05a56bf64990fcc82f2f6"
+    }
+  ],
+  "tested_not_recommended": "see models/README.md and bench/out/report.md"
+}

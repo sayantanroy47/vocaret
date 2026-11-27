@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Parlance Mic Button</title>
+    <meta name="color-scheme" content="light dark" />
+    <link rel="stylesheet" href="./demo.css" />
+  </head>
+  <body>
+    <header class="masthead">
+      <div class="wrap">
+        <p class="eyebrow"><span class="mark" aria-hidden="true"></span>Parlance <span class="sep">/</span> @parlance/mic-button</p>
+        <h1>One mic. Six visuals. Every option.</h1>
+        <p class="lede">
+          Audio-reactive dictation buttons for the chat composer. Each one is a ribbon pill that opens while you talk
+          and shows the engine's live level (rms, peak, speech probability and eight bands) as one of six
+          visualisations. Every visual property is configurable from JavaScript, HTML attributes or CSS custom properties.
+        </p>
+        <nav class="jump" aria-label="Sections">
+          <a href="#presets">Presets</a><a href="#visuals">Visuals</a><a href="#playground">Playground</a>
+        </nav>
+      </div>
+    </header>
+
+    <div class="dock" role="toolbar" aria-label="Demo controls">
+      <div class="wrap dock-inner">
+        <div class="group">
+          <span class="glabel" id="lbl-state">State</span>
+          <div class="seg" id="state-seg" aria-labelledby="lbl-state">
+            <button data-state="auto" aria-pressed="true">Auto</button>
+            <button data-state="idle">Idle</button>
+            <button data-state="listening">Listening</button>
+            <button data-state="speech">Speech</button>
+            <button data-state="finalizing">Finalizing</button>
+            <button data-state="error">Error</button>
+            <button data-state="disabled">Disabled</button>
+          </div>
+        </div>
+        <div class="group">
+          <span class="glabel" id="lbl-src">Source</span>
+          <div class="seg" id="src-seg" aria-labelledby="lbl-src">
+            <button data-src="sim" aria-pressed="true">Simulator</button>
+            <button data-src="mic">My microphone</button>
+          </div>
+        </div>
+        <div class="group">
+          <span class="glabel" id="lbl-rate">Host rate</span>
+          <div class="seg" id="rate-seg" aria-labelledby="lbl-rate">
+            <button data-rate="60" aria-pressed="true">60 Hz</button>
+            <button data-rate="30">30 Hz</button>
+            <button data-rate="20">20 Hz</button>
+          </div>
+        </div>
+        <div class="group">
+          <span class="glabel" id="lbl-theme">Theme</span>
+          <div class="seg" id="theme-seg" aria-labelledby="lbl-theme">
+            <button data-theme="auto" aria-pressed="true">System</button>
+            <button data-theme="light">Light</button>
+            <button data-theme="dark">Dark</button>
+          </div>
+        </div>
+        <div class="group">
+          <span class="glabel" id="lbl-motion">Motion</span>
+          <div class="seg" id="motion-seg" aria-labelledby="lbl-motion">
+            <button data-motion="auto" aria-pressed="true">System</button>
+            <button data-motion="full">Full</button>
+            <button data-motion="reduce">Reduced</button>
+          </div>
+        </div>
+        <div class="meter" aria-hidden="true">
+          <div class="bars" id="meter-bars"></div>
+          <dl class="readout">
+            <div><dt>state</dt><dd id="ro-state">idle</dd></div>
+            <div><dt>rms</dt><dd id="ro-rms">0.00</dd></div>
+            <div><dt>p(speech)</dt><dd id="ro-prob">0.00</dd></div>
+          </dl>
+        </div>
+      </div>
+    </div>
+    <p class="wrap mic-note mono" id="mic-note" role="status"></p>
+
+    <main class="wrap">
+      <section class="sec" id="presets" aria-labelledby="presets-h">
+        <div class="sec-head">
+          <h2 id="presets-h">Presets</h2>
+          <p>Each preset is a plain object of options (<code>MIC_PRESETS</code>). Use the attribute, or spread one and override.</p>
+        </div>
+        <div class="preset-grid" id="preset-grid"></div>
+      </section>
+
+      <section class="sec" id="visuals" aria-labelledby="visuals-h">
+        <div class="sec-head">
+          <h2 id="visuals-h">Visuals in every state</h2>
+          <p>Six visuals, each a different reading of the same level data, shown at 40&nbsp;px in each state.</p>
+        </div>
+        <div class="scroll"><div class="matrix" id="matrix"></div></div>
+      </section>
+
+      <section class="sec" id="playground" aria-labelledby="play-h">
+        <div class="sec-head">
+          <h2 id="play-h">Playground</h2>
+          <p>Change any option. The three snippets are the same configuration in HTML attributes, CSS custom properties and JS options.</p>
+        </div>
+        <div class="play">
+          <div class="controls" id="controls"></div>
+          <div class="out">
+            <div class="stage" id="stage">
+              <div class="stage-hero" id="stage-hero"></div>
+              <div class="stage-composer">
+                <div class="composer">
+                  <span class="icon-btn" aria-hidden="true"></span>
+                  <span class="field">Reply in <b>#launch-review</b>&hellip;</span>
+                  <span class="slot" id="stage-slot"></span>
+                  <span class="send" aria-hidden="true"></span>
+                </div>
+              </div>
+            </div>
+            <div class="snips">
+              <section class="snip">
+                <header><h3>HTML attributes</h3><button class="copy" data-copy="snip-html" type="button">Copy</button></header>
+                <pre><code id="snip-html"></code></pre>
+              </section>
+              <section class="snip">
+                <header><h3>CSS custom properties</h3><button class="copy" data-copy="snip-css" type="button">Copy</button></header>
+                <pre><code id="snip-css"></code></pre>
+              </section>
+              <section class="snip">
+                <header><h3>JS options</h3><button class="copy" data-copy="snip-js" type="button">Copy</button></header>
+                <pre><code id="snip-js"></code></pre>
+              </section>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="wrap foot">
+      <p>
+        Click any mic (or focus it and press Space) to start and stop the simulated session. Canvas 2D, zero runtime
+        dependencies, one animation loop per button that sleeps when idle, hidden or off-screen.
+      </p>
+    </footer>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
