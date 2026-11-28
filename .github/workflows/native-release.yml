@@ -147,6 +147,7 @@ jobs:
             dist/${{ env.NAME }}.tar.gz
             dist/${{ env.NAME }}.*.sha256
           if-no-files-found: error
+          retention-days: 7
 
   release:
     name: draft release

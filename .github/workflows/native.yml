@@ -1,8 +1,8 @@
 # Builds the native core and the Rust crates on the three target platforms.
 #
-# NOT YET RUN: this file was written on a Windows machine without access to a
-# CI runner. The Windows and Linux steps mirror commands that pass locally;
-# the macOS job is the first real macOS build of this code.
+# First run 2026-11-28: the native build, its tests, the install tree, the
+# plain-C link check and the Rust tests pass on Linux x64 (gcc), macOS arm64
+# (Metal and CPU-only) and macOS x64.
 #
 # whisper.cpp is fetched by CMake at the pinned commit. Behind a proxy, mirror
 # it and pass -DPARLANCE_WHISPER_DIR=<checkout> instead.
@@ -91,17 +91,22 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
+      # Default shell on purpose: under Git Bash on Windows, /usr/bin/link.exe
+      # shadows the MSVC linker and every Rust link step fails.
       - name: Test (Rust, against the installed library)
-        shell: bash
         env:
           PARLANCE_LIB_DIR: ${{ github.workspace }}/native/dist
         run: cargo test --workspace
 
+      # A convenience copy for a few days. Not fatal: an account that is out
+      # of artifact storage must not turn a passing build red.
       - name: Upload install tree
         uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: parlance-${{ matrix.name }}
           path: native/dist
+          retention-days: 3
 
   sanitizers:
     name: linux sanitizers (fake backend)
@@ -109,6 +114,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: TSan
-        run: PARLANCE_BUILD_ROOT="$RUNNER_TEMP/parlance" PARLANCE_CTEST_REPEAT=3 native/tools/linux-check.sh tsan
+        run: PARLANCE_BUILD_ROOT="$RUNNER_TEMP/parlance" PARLANCE_CTEST_REPEAT=3 bash native/tools/linux-check.sh tsan
       - name: ASan + UBSan
-        run: PARLANCE_BUILD_ROOT="$RUNNER_TEMP/parlance" PARLANCE_CTEST_REPEAT=3 native/tools/linux-check.sh asan
+        run: PARLANCE_BUILD_ROOT="$RUNNER_TEMP/parlance" PARLANCE_CTEST_REPEAT=3 bash native/tools/linux-check.sh asan
