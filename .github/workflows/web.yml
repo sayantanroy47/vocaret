@@ -48,6 +48,10 @@ jobs:
       - name: Test
         run: npm test
 
+      # Chrome is preinstalled on the runner; the tests drive it headless.
+      - name: Test in a real browser
+        run: npm run test:browser
+
       - name: Build
         run: npm run build
 

@@ -5,6 +5,7 @@ export default defineConfig({
   test: {
     root: '.',
     include: ['test/**/*.test.ts'],
+    exclude: ['test/browser/**'], // real-browser tests: vitest.browser.config.ts
     environment: 'node',
   },
 });

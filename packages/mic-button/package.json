@@ -56,6 +56,7 @@
     "prepack": "npm run build",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
+    "test:browser": "vitest run --config vitest.browser.config.ts",
     "demo": "vite --config vite.config.ts"
   }
 }

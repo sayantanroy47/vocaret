@@ -13,10 +13,14 @@
     "build": "npm run build -w @parlance/mic-button -w @parlance/composer",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm test --workspaces --if-present",
+    "test:browser": "npm run test:browser --workspaces --if-present",
     "demo": "npm run dev -w @parlance/demo",
     "demo:mic-button": "npm run demo -w @parlance/mic-button"
   },
   "devDependencies": {
+    "@vitest/browser-playwright": "^5.1.2",
+    "jsdom": "^29.1.1",
+    "playwright": "^1.65.1",
     "tsup": "^8.5.1",
     "typescript": "^5.9.3",
     "vite": "^8.4.0",
