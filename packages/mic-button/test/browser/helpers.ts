@@ -74,14 +74,21 @@ export async function emulate(features: { name: string; value: string }[]) {
   await cdp().send('Emulation.setEmulatedMedia', { features });
 }
 
-/** Computed colour of a system or CSS colour, as an rgb() triple. */
-export function systemColour(name: string): [number, number, number] {
+/** Computed colour of a system or CSS colour: red, green, blue (0..255) and alpha (0..1). */
+export function systemColour(name: string): [number, number, number, number] {
   const p = document.createElement('span');
   p.style.cssText = `forced-color-adjust:none;background-color:${name}`;
   document.body.append(p);
-  const m = /rgba?\((\d+), (\d+), (\d+)/.exec(getComputedStyle(p).backgroundColor)!;
+  const m = /rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?/.exec(getComputedStyle(p).backgroundColor)!;
   p.remove();
-  return [Number(m[1]), Number(m[2]), Number(m[3])];
+  return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])];
+}
+
+/** `top` painted over an opaque `bottom`: what ends up on the canvas when `top` is translucent. */
+export function over(top: ArrayLike<number>, bottom: ArrayLike<number>): [number, number, number] {
+  const a = top[3] ?? 1;
+  const mixed = (i: number) => Math.round(top[i] * a + bottom[i] * (1 - a));
+  return [mixed(0), mixed(1), mixed(2)];
 }
 
 export const near = (a: ArrayLike<number>, b: ArrayLike<number>, tol = 6) =>
