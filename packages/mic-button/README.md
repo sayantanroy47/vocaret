@@ -119,7 +119,7 @@ Every option below is available as a JS option, an attribute and a CSS custom pr
 | `size` | `size` | `--parlance-mic-size` | integer 16..256 | 40 | Button height in px. |
 | `stretch` | `stretch` | `--parlance-mic-stretch` | number 1..6 | 3.1 | Open width as a multiple of size. |
 | `openWidth` | `open-width` | `--parlance-mic-open-width` | integer 0..1024 | 0 | Explicit open width in px. 0 uses stretch. |
-| `expand` | `expand` | `--parlance-mic-expand` | `start` \| `end` \| `center` | `start` | Which way the pill grows: start (inline start), end, or center (both ways). |
+| `expand` | `expand` | `--parlance-mic-expand` | `start` \| `end` \| `center` \| `left` \| `right` | `start` | Which side of the mic the pill opens on: start or end (follow the writing direction), left or right (do not), or center (both sides, mic in the middle). |
 | `iconSide` | `icon-side` | `--parlance-mic-icon-side` | `auto` \| `start` \| `end` | `auto` | Side of the mic icon. auto puts it opposite the growth direction. |
 | `icon` | `icon` | `--parlance-mic-icon` | `mic` \| `none` | `mic` | Mic glyph, or none. |
 | `open` | `open` | `--parlance-mic-open` | `active` \| `always` | `active` | active: pill only while recording. always: stays a pill when idle. |
@@ -149,7 +149,16 @@ Every option below is available as a JS option, an attribute and a CSS custom pr
 
 Notes:
 
-- **Growth and icon side.** `expand: 'start'` grows toward the inline start (left in LTR), `end` toward the inline end, `center` both ways. `icon-side: 'auto'` (default) puts the icon opposite the growth direction; an explicit value sets the icon side and flips the growth to match. `expand` and `icon-side` are ignored for the icon when `center` is used.
+- **Which side the visual is on.** `expand` decides where the pill opens, and the visual runs in the part that opens:
+
+  | `expand` | pill opens | looks like |
+  | --- | --- | --- |
+  | `start` (default) | toward the inline start: left in LTR, right in RTL | visual, then mic |
+  | `end` | toward the inline end | mic, then visual |
+  | `left` / `right` | to that side, whatever the writing direction | |
+  | `center` | both ways, mic in the middle | visual, mic, visual |
+
+  `icon-side: 'auto'` (default) puts the icon opposite the growth direction; an explicit value sets the icon side and flips the growth to match. `icon-side` is ignored with `left`, `right` and `center`.
 - **Open.** `open: 'active'` (default) is a pill only while recording. `open: 'always'` stays a pill when idle.
 - **Open width.** `open-width` in px wins over `stretch` when it is above zero.
 - **Flat.** `fill: 'flat'` removes every gradient: the surface, the disc, the visuals and the spinner. The glow becomes a solid outer ring.

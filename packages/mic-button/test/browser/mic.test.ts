@@ -321,6 +321,48 @@ describe('direction', () => {
       if (dir === 'ltr') expect(left).toBeGreaterThan(1000), expect(right).toBe(0);
       else expect(right).toBeGreaterThan(1000), expect(left).toBe(0);
     });
+
+    // Painted pixels left and right of the element's own box.
+    const sides = (el: ParlanceMicElement) => {
+      const { c, data } = pixels(el);
+      const cr = c.getBoundingClientRect();
+      const hr = el.getBoundingClientRect();
+      const k = c.width / cr.width;
+      let left = 0;
+      let right = 0;
+      for (let y = 0; y < c.height; y++) {
+        for (let x = 0; x < c.width; x++) {
+          if (data[(y * c.width + x) * 4 + 3] < 9) continue;
+          const px = cr.left + (x + 0.5) / k;
+          if (px < hr.left - 2) left++;
+          else if (px > hr.right + 2) right++;
+        }
+      }
+      return { left, right };
+    };
+
+    for (const side of ['left', 'right'] as const) {
+      it(`expand="${side}" opens to the ${side} whatever the writing direction (${dir})`, async () => {
+        const s = stage();
+        s.dir = dir;
+        // icon-side is relative to the writing direction and must not flip a physical side.
+        const el = mic({ preset: 'flat', expand: side, 'icon-side': 'start', state: 'listening' }, s);
+        await until(() => sides(el)[side] > 1000);
+        const got = sides(el);
+        expect(got[side]).toBeGreaterThan(1000);
+        expect(got[side === 'left' ? 'right' : 'left']).toBe(0);
+      });
+    }
+
+    it(`expand="center" opens both ways (${dir})`, async () => {
+      const s = stage();
+      s.dir = dir;
+      const el = mic({ preset: 'flat', expand: 'center', state: 'listening' }, s);
+      await until(() => sides(el).left > 500 && sides(el).right > 500);
+      const got = sides(el);
+      expect(got.left).toBeGreaterThan(500);
+      expect(Math.abs(got.left - got.right)).toBeLessThan(got.left * 0.1); // symmetric
+    });
   }
 });
 

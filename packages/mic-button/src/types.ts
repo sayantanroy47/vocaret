@@ -25,7 +25,12 @@ export type MicTheme = (typeof MIC_THEMES)[number];
 export const MIC_FILLS = ['gradient', 'flat'] as const;
 export type MicFill = (typeof MIC_FILLS)[number];
 
-export const MIC_EXPANDS = ['start', 'end', 'center'] as const;
+/**
+ * Where the pill opens, i.e. which side of the mic the visual is on:
+ * `start` / `end` follow the writing direction, `left` / `right` do not,
+ * `center` opens both ways with the mic in the middle.
+ */
+export const MIC_EXPANDS = ['start', 'end', 'center', 'left', 'right'] as const;
 export type MicExpand = (typeof MIC_EXPANDS)[number];
 
 export const MIC_ICON_SIDES = ['auto', 'start', 'end'] as const;

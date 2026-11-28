@@ -57,7 +57,7 @@ export const SPECS: { readonly [K in OptionKey]-?: Spec } = {
   size: num('Geometry', 16, 256, 40, 'Button height in px.', true),
   stretch: num('Geometry', 1, 6, 3.1, 'Open width as a multiple of size.'),
   openWidth: num('Geometry', 0, 1024, 0, 'Explicit open width in px. 0 uses stretch.', true),
-  expand: en('Geometry', MIC_EXPANDS, 'start', 'Which way the pill grows: start (inline start), end, or center (both ways).'),
+  expand: en('Geometry', MIC_EXPANDS, 'start', 'Which side of the mic the pill opens on: start or end (follow the writing direction), left or right (do not), or center (both sides, mic in the middle).'),
   iconSide: en('Geometry', MIC_ICON_SIDES, 'auto', 'Side of the mic icon. auto puts it opposite the growth direction.'),
   icon: en('Geometry', MIC_ICONS, 'mic', 'Mic glyph, or none.'),
   open: en('Geometry', MIC_OPENS, 'active', 'active: pill only while recording. always: stays a pill when idle.'),

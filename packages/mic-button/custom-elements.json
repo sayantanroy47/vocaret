@@ -206,9 +206,9 @@
             {
               "name": "expand",
               "type": {
-                "text": "'start' | 'end' | 'center'"
+                "text": "'start' | 'end' | 'center' | 'left' | 'right'"
               },
-              "description": "Which way the pill grows: start (inline start), end, or center (both ways). Also the `expand` option and `--parlance-mic-expand`.",
+              "description": "Which side of the mic the pill opens on: start or end (follow the writing direction), left or right (do not), or center (both sides, mic in the middle). Also the `expand` option and `--parlance-mic-expand`.",
               "default": "\"start\""
             },
             {
@@ -599,7 +599,7 @@
             },
             {
               "name": "--parlance-mic-expand",
-              "description": "Which way the pill grows: start (inline start), end, or center (both ways).",
+              "description": "Which side of the mic the pill opens on: start or end (follow the writing direction), left or right (do not), or center (both sides, mic in the middle).",
               "syntax": "*",
               "default": "start"
             },

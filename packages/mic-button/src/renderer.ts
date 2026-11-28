@@ -308,6 +308,9 @@ export abstract class MicRenderer {
   }
 
   protected get growsLeft(): boolean {
+    // A physical side is taken literally: no writing direction, no icon-side.
+    if (this.res.expand === 'left') return true;
+    if (this.res.expand === 'right') return false;
     return this.growsToStart === (this.dir === 'ltr');
   }
 
