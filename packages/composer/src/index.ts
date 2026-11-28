@@ -1,4 +1,4 @@
-export { Composer, type ComposerOptions } from './composer';
+export { Composer, type ComposerOptions, type SuggestionContext } from './composer';
 export {
   Command,
   Draft,

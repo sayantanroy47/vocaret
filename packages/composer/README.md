@@ -36,9 +36,46 @@ Events are the engine's events with the C API's field names (as
 `words` (`text`, `confidence`, `flags`, `original`). Turn on
 `word_details` in the session config for underlines.
 
+## Suggestions: use, restyle, replace, or turn off
+
+| you want | do |
+|---|---|
+| the built-in underlines and popover | nothing (the default) |
+| different colours | set `--parlance-uncertain`, `--parlance-corrected`, `--parlance-pop-bg`, `--parlance-pop-ink`, `--parlance-pop-line`, `--parlance-pop-chip` |
+| your own CSS from scratch | `injectStyles: false`, then style `.parlance-ul.uncertain`, `.parlance-ul.corrected` (2 px underline boxes) and `.parlance-pop` |
+| your own popover (with the built-in underlines and positioning) | `renderSuggestions` (below) |
+| no suggestions at all | `suggestions: false`: dictation and commands still work |
+| your own underline UI in another editor | use `Draft`: `liveSpans()`, `choose(id, text)`, `dismiss(id)` |
+
+```ts
+new Composer(textarea, {
+  renderSuggestions: ({ span, choose, dismiss }) => {
+    const menu = document.createElement('div');
+    menu.className = 'my-menu';
+    for (const alt of span.alternatives) {
+      const b = document.createElement('button');
+      b.textContent = alt;
+      b.onmousedown = (e) => e.preventDefault(); // keep the caret in the textarea
+      b.onclick = () => choose(alt);
+      menu.append(b);
+    }
+    const keep = document.createElement('button');
+    keep.textContent = 'Keep';
+    keep.onclick = dismiss;
+    menu.append(keep);
+    return menu; // or null: no popover for this word
+  },
+});
+```
+
+`span.kind` is `'uncertain'` (the engine was unsure) or `'corrected'` (a
+stage rewrote it; `alternatives[0]` is what was heard). The composer adds
+the returned element to the page, places it under the word
+(`position: fixed`; it flips above near the bottom edge) and removes it when
+the pointer leaves both the word and the element. The element can be
+anything, including one rendered by a framework into a container you return.
+
 `Draft` is the same logic without a DOM (text, caret, take, commands, undo,
-spans), for other editors or tests. Theme the underlines and popover with
-`--parlance-uncertain`, `--parlance-corrected`, `--parlance-pop-bg`,
-`--parlance-pop-ink`, `--parlance-pop-line` and `--parlance-pop-chip`.
+spans), for other editors or tests.
 
 `apps/demo` uses it end to end: `npm run demo`.

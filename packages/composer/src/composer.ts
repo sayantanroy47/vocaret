@@ -7,6 +7,34 @@ export interface ComposerOptions extends DraftOptions {
   onEffect?: (effect: Effect) => void;
   /** Underlines and the suggestion popover. Default true. */
   suggestions?: boolean;
+  /**
+   * Add the built-in stylesheet for underlines and the popover. Default true.
+   * Set false to style `.parlance-layer`, `.parlance-ul` (`.uncertain`,
+   * `.corrected`) and `.parlance-pop` entirely yourself.
+   */
+  injectStyles?: boolean;
+  /**
+   * Build the popover yourself. Called when the pointer rests on an
+   * underlined word; return an element (the composer adds it to the page,
+   * positions it under the word with `position: fixed`, and removes it when
+   * the pointer leaves both) or null for no popover. Use `ctx.choose` and
+   * `ctx.dismiss` from its buttons.
+   */
+  renderSuggestions?: (ctx: SuggestionContext) => HTMLElement | null;
+}
+
+/** What `renderSuggestions` gets. */
+export interface SuggestionContext {
+  /** The underlined word: its text, kind, alternatives (best first) and confidence. */
+  span: Span;
+  /** Where the word is on screen. */
+  rect: DOMRect;
+  /** Replace the word with an alternative (or any text) and close the popover. */
+  choose(text: string): void;
+  /** Accept the word as it is: remove the underline and close the popover. */
+  dismiss(): void;
+  /** Close the popover. */
+  close(): void;
 }
 
 const MIRROR_PROPS = [
@@ -64,7 +92,7 @@ export class Composer {
   private readonly el: HTMLTextAreaElement;
   private readonly opts: ComposerOptions;
   private layer: HTMLDivElement | null = null;
-  private pop: HTMLDivElement | null = null;
+  private pop: HTMLElement | null = null;
   private popSpan: number | null = null;
   private mirror: HTMLDivElement | null = null;
   private raf = 0;
@@ -76,10 +104,12 @@ export class Composer {
     this.opts = opts;
     this.draft = new Draft(textarea.value, opts);
     if (opts.suggestions !== false) {
-      injectCss();
+      if (opts.injectStyles !== false) injectCss();
       this.layer = document.createElement('div');
       this.layer.className = 'parlance-layer';
       this.layer.setAttribute('aria-hidden', 'true');
+      // Layout is inline so it works without the stylesheet; the look is in CSS.
+      Object.assign(this.layer.style, { position: 'fixed', pointerEvents: 'none', overflow: 'hidden' });
       document.body.appendChild(this.layer);
     }
     const onInput = () => {
@@ -161,7 +191,12 @@ export class Composer {
       for (const rect of this.rects(s.start, s.end)) {
         const u = document.createElement('div');
         u.className = `parlance-ul ${s.kind}`;
-        Object.assign(u.style, { left: `${rect.left - r.left}px`, top: `${rect.bottom - r.top - 1}px`, width: `${rect.width}px` });
+        Object.assign(u.style, {
+          position: 'absolute',
+          left: `${rect.left - r.left}px`,
+          top: `${rect.bottom - r.top - 1}px`,
+          width: `${rect.width}px`,
+        });
         layer.appendChild(u);
       }
     }
@@ -227,41 +262,28 @@ export class Composer {
 
   private showPop(s: Span, rect: DOMRect) {
     this.hidePop();
-    const pop = document.createElement('div');
-    pop.className = 'parlance-pop';
-    pop.setAttribute('role', 'menu');
-    const why = document.createElement('div');
-    why.className = 'why';
-    why.textContent =
-      s.kind === 'corrected'
-        ? 'Changed from what was heard'
-        : `Not sure${s.confidence ? ` (${Math.round(s.confidence * 100)}%)` : ''}${s.alternatives.length ? '. Did you mean' : ''}`;
-    pop.append(why);
-    for (const alt of s.alternatives) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = alt;
-      b.setAttribute('role', 'menuitem');
-      b.addEventListener('mousedown', (e) => e.preventDefault());
-      b.addEventListener('click', () => {
+    const close = () => this.hidePop();
+    const ctx: SuggestionContext = {
+      span: { ...s, alternatives: [...s.alternatives] },
+      rect,
+      choose: (text: string) => {
         this.sync();
-        this.draft.choose(s.id, alt);
+        this.draft.choose(s.id, text);
         this.write();
-        this.hidePop();
-      });
-      pop.append(b);
-    }
-    const keep = document.createElement('button');
-    keep.type = 'button';
-    keep.className = 'keep';
-    keep.textContent = `Keep “${s.text}”`;
-    keep.addEventListener('mousedown', (e) => e.preventDefault());
-    keep.addEventListener('click', () => {
-      this.draft.dismiss(s.id);
-      this.hidePop();
-      this.schedule();
-    });
-    pop.append(keep);
+        close();
+      },
+      dismiss: () => {
+        this.draft.dismiss(s.id);
+        close();
+        this.schedule();
+      },
+      close,
+    };
+    const pop = this.opts.renderSuggestions ? this.opts.renderSuggestions(ctx) : defaultPopover(ctx);
+    this.popSpan = s.id; // even without a popover: do not ask again while the pointer stays on the word
+    if (!pop) return;
+    pop.style.position = 'fixed';
+    pop.style.pointerEvents = 'auto';
     pop.addEventListener('mouseenter', () => this.cancelHide());
     pop.addEventListener('mouseleave', () => this.hidePopSoon());
     document.body.appendChild(pop);
@@ -271,7 +293,6 @@ export class Composer {
     const top = below + pop.offsetHeight > window.innerHeight - 8 ? rect.top - pop.offsetHeight - 6 : below;
     Object.assign(pop.style, { left: `${left}px`, top: `${top}px` });
     this.pop = pop;
-    this.popSpan = s.id;
   }
 
   private cancelHide() {
@@ -280,7 +301,7 @@ export class Composer {
   }
 
   private hidePopSoon() {
-    if (!this.pop || this.hideTimer) return;
+    if (this.popSpan === null || this.hideTimer) return;
     this.hideTimer = setTimeout(() => this.hidePop(), 250);
   }
 
@@ -298,4 +319,32 @@ export class Composer {
     this.layer?.remove();
     this.mirror?.remove();
   }
+}
+
+/** The built-in popover: why the word is marked, its alternatives, and keep. */
+function defaultPopover(ctx: SuggestionContext): HTMLElement {
+  const { span: s } = ctx;
+  const pop = document.createElement('div');
+  pop.className = 'parlance-pop';
+  pop.setAttribute('role', 'menu');
+  const why = document.createElement('div');
+  why.className = 'why';
+  why.textContent =
+    s.kind === 'corrected'
+      ? 'Changed from what was heard'
+      : `Not sure${s.confidence ? ` (${Math.round(s.confidence * 100)}%)` : ''}${s.alternatives.length ? '. Did you mean' : ''}`;
+  pop.append(why);
+  const button = (label: string, onClick: () => void, cls = '') => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.setAttribute('role', 'menuitem');
+    if (cls) b.className = cls;
+    b.addEventListener('mousedown', (e) => e.preventDefault()); // keep the textarea's focus and caret
+    b.addEventListener('click', onClick);
+    pop.append(b);
+  };
+  for (const alt of s.alternatives) button(alt, () => ctx.choose(alt));
+  button(`Keep “${s.text}”`, () => ctx.dismiss(), 'keep');
+  return pop;
 }
