@@ -211,6 +211,12 @@ int main() {
     t::Engine eng(1, 4); // 4 threads: ggml barriers spin, 8 on a busy 8-core box crawl
     for (const auto &m : models) eng.load(m.first.c_str(), m.second.c_str());
 
+    // 0. An interrupted download is refused: 100 bytes short ends inside the
+    //    last tensor (whisper's own loader accepts that and runs on zeros),
+    //    1 MB short ends several tensors earlier.
+    t::check_truncated_model_refused(eng.e, models.front().second, 100);
+    t::check_truncated_model_refused(eng.e, models.front().second, size_t(1) << 20);
+
     for (const auto &m : models) {
         const char *id = m.first.c_str();
         // 1. Streaming vs plain whisper on the whole file.

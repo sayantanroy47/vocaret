@@ -25,6 +25,17 @@ pub(crate) fn chars_lossy(chars: &[c_char]) -> String {
     String::from_utf8_lossy(&bytes).into_owned()
 }
 
+/// Runs a callback body the library called, containing any panic: nothing may
+/// unwind into the C caller.
+pub(crate) fn contain_panic(f: impl FnOnce()) {
+    if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
+        // Dropping the payload can panic too (a payload whose Drop panics),
+        // and that unwind would leave the `extern "C"` function: undefined
+        // behaviour before Rust 1.81. Leak it instead.
+        core::mem::forget(payload);
+    }
+}
+
 /// Converts a Rust string for the library, naming the field on interior NUL.
 pub(crate) fn cstring(field: &str, s: &str) -> Result<CString> {
     CString::new(s).map_err(|_| Error::InteriorNul { field: field.to_owned() })

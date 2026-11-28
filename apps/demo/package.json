@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "description": "Test page for the native engine: a chat composer, the <parlance-mic> button, live transcript and per-word details. The engine runs as `parlance-cli stream` behind the Vite dev server.",
-  "license": "UNLICENSED",
+  "license": "Apache-2.0",
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc -p tsconfig.json"

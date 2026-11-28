@@ -90,6 +90,8 @@ export abstract class MicRenderer {
   private onScreen = true;
   private pageVisible = true;
   private ownsCanvas = false;
+  /** mount() made the container `position: relative`; destroy() undoes it. */
+  private positioned: HTMLElement | null = null;
   private host: Element | null = null;
   private layoutBox: Layout = { w: 0, h: 0, cx: 0, cy: 0 };
   private opacity = 1;
@@ -138,7 +140,10 @@ export abstract class MicRenderer {
       c.setAttribute('aria-hidden', 'true');
       c.style.position = 'absolute';
       c.style.pointerEvents = 'none';
-      if (getComputedStyle(target).position === 'static') target.style.position = 'relative';
+      if (getComputedStyle(target).position === 'static') {
+        target.style.position = 'relative';
+        this.positioned = target;
+      }
       target.appendChild(c);
       this.canvas = c;
       this.ownsCanvas = true;
@@ -170,8 +175,9 @@ export abstract class MicRenderer {
   }
 
   /**
-   * Replace the style layers (JS options, attributes, preset). CSS custom
-   * properties are re-read from the host at the same time.
+   * Replace the style layers (JS options, attributes, preset). All three are
+   * replaced: a layer left out is cleared, so pass again what should stay.
+   * CSS custom properties are re-read from the host at the same time.
    */
   setStyle(layers: StyleLayers): void {
     this.layers = { js: layers.js, attrs: layers.attrs, preset: layers.preset };
@@ -255,6 +261,8 @@ export abstract class MicRenderer {
     if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.onPageVis);
     if (this.ownsCanvas) this.canvas?.remove();
     else if (this.canvas && this.ctx) this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    if (this.positioned) this.positioned.style.position = '';
+    this.positioned = null;
     this.canvas = null;
     this.ctx = null;
     this.host = null;

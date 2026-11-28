@@ -5,7 +5,8 @@
 //!    `parlance-link.txt` is).
 //! 2. Otherwise, with feature `vendored` (default): build `native/` with CMake
 //!    (Release), install into `OUT_DIR`, link from the install's `lib/`.
-//!    The source is `PARLANCE_NATIVE_DIR` or `../../native` from this crate.
+//!    The source is `PARLANCE_NATIVE_DIR`, else `native/` inside this crate
+//!    (a packaged crate: see scripts/package-native.sh), else `../../native`.
 //! 3. Either way, what to link comes only from `parlance-link.txt`.
 //!
 //! Feature `no-link` short-circuits everything: no link directives at all.
@@ -42,9 +43,17 @@ fn main() {
     println!("cargo:rerun-if-env-changed={ALLOW_SKEW_ENV}");
 
     let crate_dir = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
-    let native_dir = env::var_os("PARLANCE_NATIVE_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| crate_dir.join("..").join("..").join("native"));
+    // The native sources: PARLANCE_NATIVE_DIR, else `native/` inside this
+    // crate (a packaged crate carries a copy, see scripts/package-native.sh),
+    // else the repository layout this crate lives in.
+    let native_dir = env::var_os("PARLANCE_NATIVE_DIR").map(PathBuf::from).unwrap_or_else(|| {
+        let packaged = crate_dir.join("native");
+        if packaged.join("CMakeLists.txt").is_file() {
+            packaged
+        } else {
+            crate_dir.join("..").join("..").join("native")
+        }
+    });
     let recorded = recorded_header_hash(&crate_dir);
 
     if env::var_os("CARGO_FEATURE_NO_LINK").is_some() {

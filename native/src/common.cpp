@@ -11,9 +11,20 @@ thread_local std::string tl_last_error;
     throw Error(status, message);
 }
 
-void set_last_error(const std::string &message) {
+void set_last_error(const std::string &message) noexcept {
     try {
         tl_last_error = message;
+    } catch (...) {
+        tl_last_error.clear();
+    }
+}
+
+// Takes the C string itself so the copy happens inside the try: callers on
+// paths that are not wrapped in `guarded` (parlance_session_get_level) rely
+// on this not throwing when memory is exhausted.
+void set_last_error(const char *message) noexcept {
+    try {
+        tl_last_error = message ? message : "";
     } catch (...) {
         tl_last_error.clear();
     }

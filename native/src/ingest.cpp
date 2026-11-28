@@ -105,6 +105,7 @@ void reset_ingest(Session &s, IngestState &is, uint64_t epoch, Engine &eng) {
     is.last_utt_end = 0;
     is.pause_cut_done = false;
     is.pending_skip = 0;
+    is.gap_unreported = 0;
     is.vad_context_start = 0;
     is.report_vad_error = false;
     if (!is.vad) {
@@ -800,6 +801,9 @@ bool Engine::ingest_round(Session &s, const std::shared_ptr<Session> &sp) {
             if (s.in_epoch != epoch) return true; // reset/cancel raced; the next round resyncs
             gap_in = s.in_dropped;
             s.in_dropped = 0;
+            // Owed until the OVERRUN event is queued below: a round that
+            // returns early (VAD fallback) must not lose the report.
+            is.gap_unreported += gap_in;
             const size_t max_n = size_t(cfg.input_rate) * kRoundMs / 1000;
             raw.resize(std::min(max_n, s.in_q.size()));
             s.in_q.pop(raw.data(), raw.size());
@@ -813,7 +817,10 @@ bool Engine::ingest_round(Session &s, const std::shared_ptr<Session> &sp) {
             // utterances (so utterance times stay exact).
             const uint64_t gap16 = gap_in * kSampleRate / cfg.input_rate;
             is.rs.flush(is.staging);
-            const uint64_t fill = std::min<uint64_t>(gap16, ms_to_samples(cfg.endpoint_silence_ms + 100));
+            // The silence must outlast the longest endpoint wait: mid-sentence
+            // the endpointer needs endpoint_open_ms, not endpoint_silence_ms.
+            const uint32_t end_ms = std::max(cfg.endpoint_silence_ms, cfg.endpoint_open_ms);
+            const uint64_t fill = std::min<uint64_t>(gap16, ms_to_samples(end_ms + 100));
             is.staging.insert(is.staging.end(), static_cast<size_t>(fill), 0.0f);
             is.pending_skip += gap16 - fill;
         }
@@ -841,6 +848,13 @@ bool Engine::ingest_round(Session &s, const std::shared_ptr<Session> &sp) {
                 is.staging.insert(is.staging.begin(), is.frames.begin(), is.frames.end());
                 is.frames.clear();
                 is.frame_probs.clear();
+                if (is.flushed) {
+                    // The final padding was sized for the old frame; without
+                    // re-padding, a remainder would stay in `staging` for
+                    // ever and the session would never report FINISHED.
+                    const size_t rem = is.staging.size() % size_t(is.frame);
+                    if (rem) is.staging.insert(is.staging.end(), size_t(is.frame) - rem, 0.0f);
+                }
                 return true;
             }
             // Voicing: the energy VAD reports harmonic frames; Silero has no
@@ -867,11 +881,12 @@ bool Engine::ingest_round(Session &s, const std::shared_ptr<Session> &sp) {
             ev.utterance_id = s.last_utt_id;
             emit(s, std::move(ev), fx);
         }
-        if (gap_in > 0) {
+        if (is.gap_unreported > 0) {
             EventSpec ev;
             ev.kind = PARLANCE_EVENT_OVERRUN;
             ev.utterance_id = s.last_utt_id;
-            ev.dropped_ms = static_cast<uint32_t>(gap_in * 1000 / cfg.input_rate);
+            ev.dropped_ms = static_cast<uint32_t>(is.gap_unreported * 1000 / cfg.input_rate);
+            is.gap_unreported = 0;
             emit(s, std::move(ev), fx);
         }
         const size_t F = size_t(is.frame);

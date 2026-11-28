@@ -379,6 +379,15 @@ foreach(_t IN LISTS PARLANCE_STATIC_LINK_TARGETS)
 endforeach()
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/parlance-link.txt" DESTINATION "${CMAKE_INSTALL_LIBDIR}")
 
+# Licence texts travel with the binaries: the archives contain whisper.cpp/ggml,
+# the vendored Parakeet runtime and the Silero VAD model (all MIT). The files
+# live at the repository root (absent when native/ is consumed on its own).
+foreach(_f LICENSE NOTICE THIRD_PARTY_NOTICES.md)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../${_f}")
+        install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../${_f}" DESTINATION "share/licenses/parlance")
+    endif()
+endforeach()
+
 # ----------------------------------------------------------------------------
 # Tools and tests
 # ----------------------------------------------------------------------------
@@ -386,8 +395,12 @@ install(FILES "${CMAKE_CURRENT_BINARY_DIR}/parlance-link.txt" DESTINATION "${CMA
 if(PARLANCE_BUILD_CLI)
     add_executable(parlance-cli tools/parlance-cli/main.cpp tools/parlance-cli/wav.cpp)
     target_link_libraries(parlance-cli PRIVATE parlance)
+    if(WIN32)
+        target_link_libraries(parlance-cli PRIVATE shell32) # CommandLineToArgvW
+    endif()
     target_include_directories(parlance-cli PRIVATE tools/parlance-cli src)
     parlance_executable_defaults(parlance-cli)
+    install(TARGETS parlance-cli RUNTIME DESTINATION bin)
 endif()
 
 if(PARLANCE_BUILD_TESTS)

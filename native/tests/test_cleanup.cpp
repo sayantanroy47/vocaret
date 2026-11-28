@@ -116,6 +116,23 @@ const Case kCases[] = {
     {"en", SC, "Meet at three, I mean four.", "Meet at four."},
     {"en", SC, "No wait, that's fine.", "No wait, that's fine."},
     {"en", SC, "Book the flight, sorry I mean the train.", "Book the train."},
+    // words that are prose most of the time delete nothing ...
+    {"en", SC, "That's not what I meant to say.", "That's not what I meant to say."},
+    {"en", SC, "The thing I meant is simple.", "The thing I meant is simple."},
+    {"en", SC, "We finished. I meant the other one.", "We finished. I meant the other one."},
+    {"en", SC, "The correction was approved.", "The correction was approved."},
+    {"en", SC, "I sent a correction. The team agreed.", "I sent a correction. The team agreed."},
+    {"en", SC, "It broke. Oops, I forgot the attachment.", "It broke. Oops, I forgot the attachment."},
+    // ... and still correct, like the other weak cues, after a pause before a parallel repair
+    {"en", SC, "Meet at three, I meant four.", "Meet at four."},
+    {"en", SC, "Send it to Tom, correction, Jerry.", "Send it to Jerry."},
+    // the replaced words are the ones that parallel the repair, not as many as its head
+    {"en", SC, "Ask Bob, no wait, Alice Smith.", "Ask Alice Smith."},
+    {"en", SC, "Go left, no wait, right.", "Go right."},
+    // a single letter is a word, a drawn-out one a hesitation
+    {"en", D, "The room is 5 m long.", "The room is 5 m long."},
+    {"en", D, "Option M is best.", "Option M is best."},
+    {"en", D, "Mm, the room is long.", "The room is long."},
     // spoken symbols
     {"en", SYM, "Open source slash components slash app dot tsx.", "Open source/components/app.tsx."},
     {"en", SYM, "cd dot dot slash lib", "cd ../lib"},
@@ -130,6 +147,8 @@ const Case kCases[] = {
     {"en", SYM, "Use snake underscore case.", "Use snake_case."},
     {"en", SYM, "Add a dash of salt.", "Add a dash of salt."},
     {"en", SYM, "Five minus two is three.", "Five minus two is three."},
+    {"en", SYM, "Revenue minus costs equals profit.", "Revenue minus costs equals profit."},
+    {"en", SYM, "Run rm minus rf build.", "Run rm -rf build."},
     {"en", SYM, "Use a slash.", "Use a slash."},
     {"en", SYM, "It ends with a dot.", "It ends with a dot."},
     // the repeat rule keeps doubled symbols for it
@@ -218,6 +237,7 @@ const Case kCases[] = {
     {"de", SC, "Nimm Redis, nein warte, doch Postgres.", "Nimm Postgres."},
     {"de", SC, "Wir treffen uns um drei, ich meine vier.", "Wir treffen uns um vier."},
     {"de", SC, "Ich meine, das ist gut.", "Ich meine, das ist gut."},
+    {"de", SC, "Die Korrektur wurde genehmigt.", "Die Korrektur wurde genehmigt."},
     // spoken punctuation (opt-in)
     {"de", SP, "Hallo Komma wie geht's Fragezeichen", "Hallo, wie geht's?"},
     {"de", SP, "Erste Zeile neue Zeile zweite Zeile", "Erste Zeile\nZweite Zeile"},
@@ -473,6 +493,7 @@ void test_commands() {
         {"en", "Intro. New paragraph. Details follow.", "Intro.\n\nDetails follow.", 0, "", ""},
         {"en", "Todo bullet point fix the tests bullet point update the changelog", "Todo\n- Fix the tests\n- Update the changelog", 0, "", ""},
         {"en", "We launched a new line of laptops.", "We launched a new line of laptops.", 0, "", ""},
+        {"en", "Go to the next line, then save.", "Go to the next line, then save.", 0, "", ""},
         // German
         {"de", "Ersetze Redis durch Postgres.", "", PARLANCE_COMMAND_REPLACE, "Redis", "Postgres"},
         {"de", "Neue Zeile.", "", PARLANCE_COMMAND_NEW_LINE, "", ""},
@@ -532,6 +553,9 @@ void test_correction_cue() {
     CHECK(!starts("Sorry, I'm late."));  // weak cue
     CHECK(!starts("No, no, it failed.")); // an answer
     CHECK(!starts("Let's use Postgres."));
+    CHECK(!starts("I meant to tell you earlier.")); // ordinary sentences: the previous FINAL stays
+    CHECK(!starts("Oops, I forgot the attachment."));
+    CHECK(!starts("Correction officers went on strike."));
     CHECK(parlance::starts_with_correction(make_words("Nein, warte, am Mittwoch."), "de"));
 }
 
@@ -553,6 +577,20 @@ void test_vocabulary() {
     expect("Store sessions in readies@low now.", "Store sessions in Redis now.");
     expect("The light was red is what I said.", "The light was red is what I said.");
     expect("We post updates daily.", "We post updates daily.");
+    // punctuation around the heard words survives the replacement
+    expect("Use (post grace) for sessions.", "Use (Postgres) for sessions.");
+    expect("Use \"post grace\" for sessions.", "Use \"Postgres\" for sessions.");
+
+    // A term with '+' or '#' matches only where the text has the symbols.
+    const std::vector<std::string> langs = {"C++", "C#"};
+    auto fix2 = [&](const char *s) {
+        std::vector<parlance::Word> w = make_words(s);
+        parlance::correct_vocabulary(w, langs);
+        return parlance::join_words(w);
+    };
+    CHECK(fix2("Vitamin C is good.") == "Vitamin C is good.");
+    CHECK(fix2("Write it in c++, then port it.") == "Write it in C++, then port it.");
+    CHECK(fix2("It is a C# project.") == "It is a C# project.");
 }
 
 } // namespace

@@ -6,11 +6,13 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <string>
 #include <thread>
@@ -19,6 +21,8 @@
 #ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
+#include <windows.h>
+#include <shellapi.h> // CommandLineToArgvW (left out by WIN32_LEAN_AND_MEAN)
 #endif
 
 namespace {
@@ -64,7 +68,31 @@ const char *kUsage =
     "                             (default: fillers,repeats,hygiene,self,symbols,commands)\n"
     "  --warmup                   run a dummy decode after loading\n"
     "  --json                     one JSON object per event and a summary per file (stdout)\n"
-    "  --log-level off|error|warn|info|debug   library log level, to stderr (default warn)\n";
+    "  --log-level off|error|warn|info|debug   library log level, to stderr (default warn)\n"
+    "\n"
+    "exit status: 0 ok, 1 bad usage, 2 the engine or a session failed, 3 an input file could not\n"
+    "be read, 4 a decode reported an error (the text may be incomplete)\n";
+
+// Whole-string numbers only: "--threads x" is an error, not 0.
+bool parse_u32(const char *s, uint32_t &out) {
+    if (!s || !*s || *s == '-' || *s == '+' || *s == ' ') return false;
+    char *end = nullptr;
+    errno = 0;
+    const unsigned long long v = std::strtoull(s, &end, 10);
+    if (errno || *end || v > 0xFFFFFFFFull) return false;
+    out = static_cast<uint32_t>(v);
+    return true;
+}
+
+bool parse_real(const char *s, double &out) {
+    if (!s || !*s || *s == ' ') return false;
+    char *end = nullptr;
+    errno = 0;
+    const double v = std::strtod(s, &end);
+    if (errno || *end || !std::isfinite(v)) return false;
+    out = v;
+    return true;
+}
 
 double now_ms() {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -163,20 +191,38 @@ bool parse_args(int argc, char **argv, Options &o, std::string &err, bool need_f
             }
             return argv[++i];
         };
+        auto num = [&](const char *name, uint32_t &dst) -> bool {
+            const char *x = val(name);
+            if (!x) return false;
+            if (!parse_u32(x, dst)) {
+                err = std::string(name) + ": '" + x + "' is not a whole number";
+                return false;
+            }
+            return true;
+        };
+        auto real = [&](const char *name, double &dst) -> bool {
+            const char *x = val(name);
+            if (!x) return false;
+            if (!parse_real(x, dst)) {
+                err = std::string(name) + ": '" + x + "' is not a number";
+                return false;
+            }
+            return true;
+        };
         const char *v = nullptr;
         if (a == "--model") { if (!(v = val("--model"))) return false; o.model = v; }
         else if (a == "--partial-model") { if (!(v = val("--partial-model"))) return false; o.partial_model = v; }
-        else if (a == "--commit-pause") { if (!(v = val("--commit-pause"))) return false; o.commit_pause = uint32_t(std::atoi(v)); }
-        else if (a == "--commit-min-speech") { if (!(v = val("--commit-min-speech"))) return false; o.commit_min_speech = uint32_t(std::atoi(v)); }
+        else if (a == "--commit-pause") { if (!num("--commit-pause", o.commit_pause)) return false; }
+        else if (a == "--commit-min-speech") { if (!num("--commit-min-speech", o.commit_min_speech)) return false; }
         else if (a == "--no-commits") { o.commit_pause = PARLANCE_COMMIT_OFF; }
         else if (a == "--vad-model") { if (!(v = val("--vad-model"))) return false; o.vad_model = v; }
         else if (a == "--lang") { if (!(v = val("--lang"))) return false; o.lang = v; }
         else if (a == "--initial-lang") { if (!(v = val("--initial-lang"))) return false; o.initial_lang = v; }
-        else if (a == "--threads") { if (!(v = val("--threads"))) return false; o.threads = unsigned(std::atoi(v)); }
-        else if (a == "--parallel") { if (!(v = val("--parallel"))) return false; o.parallel = unsigned(std::atoi(v)); }
-        else if (a == "--chunk-ms") { if (!(v = val("--chunk-ms"))) return false; o.chunk_ms = unsigned(std::atoi(v)); }
+        else if (a == "--threads") { if (!num("--threads", o.threads)) return false; }
+        else if (a == "--parallel") { if (!num("--parallel", o.parallel)) return false; }
+        else if (a == "--chunk-ms") { if (!num("--chunk-ms", o.chunk_ms)) return false; }
         else if (a == "--realtime") { o.speed = 1.0; }
-        else if (a == "--speed") { if (!(v = val("--speed"))) return false; o.speed = std::atof(v); }
+        else if (a == "--speed") { if (!real("--speed", o.speed)) return false; }
         else if (a == "--quality") {
             if (!(v = val("--quality"))) return false;
             std::string q = v;
@@ -192,10 +238,10 @@ bool parse_args(int argc, char **argv, Options &o, std::string &err, bool need_f
             else if (q == "silero") o.vad = PARLANCE_VAD_SILERO;
             else if (q == "off") o.vad = PARLANCE_VAD_OFF;
             else { err = "bad --vad '" + q + "'"; return false; }
-        } else if (a == "--vad-threshold") { if (!(v = val("--vad-threshold"))) return false; o.vad_threshold = float(std::atof(v)); }
-        else if (a == "--endpoint-ms") { if (!(v = val("--endpoint-ms"))) return false; o.endpoint_ms = unsigned(std::atoi(v)); }
-        else if (a == "--max-utterance-ms") { if (!(v = val("--max-utterance-ms"))) return false; o.max_utt_ms = unsigned(std::atoi(v)); }
-        else if (a == "--partial-interval") { if (!(v = val("--partial-interval"))) return false; o.partial_interval = unsigned(std::atoi(v)); }
+        } else if (a == "--vad-threshold") { double x = 0; if (!real("--vad-threshold", x)) return false; o.vad_threshold = float(x); }
+        else if (a == "--endpoint-ms") { if (!num("--endpoint-ms", o.endpoint_ms)) return false; }
+        else if (a == "--max-utterance-ms") { if (!num("--max-utterance-ms", o.max_utt_ms)) return false; }
+        else if (a == "--partial-interval") { if (!num("--partial-interval", o.partial_interval)) return false; }
         else if (a == "--vocab") {
             if (!(v = val("--vocab"))) return false;
             std::string s = v;
@@ -208,22 +254,27 @@ bool parse_args(int argc, char **argv, Options &o, std::string &err, bool need_f
             }
         } else if (a == "--vocab-file") {
             if (!(v = val("--vocab-file"))) return false;
-            std::ifstream in(v);
+            std::ifstream in(std::filesystem::u8path(v)); // arguments are UTF-8 on every platform (see main)
             if (!in) { err = std::string("cannot read ") + v; return false; }
             std::string line;
             while (std::getline(in, line)) {
                 while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
                 if (!line.empty()) o.vocab.push_back(line);
             }
-        } else if (a == "--boost") { if (!(v = val("--boost"))) return false; o.boost = float(std::atof(v)); }
+        } else if (a == "--boost") { double x = 0; if (!real("--boost", x)) return false; o.boost = float(x); }
         else if (a == "--context") { if (!(v = val("--context"))) return false; o.context = v; }
         else if (a == "--no-partials") { o.partials = false; }
-        else if (a == "--rate") { if (!(v = val("--rate"))) return false; o.rate = unsigned(std::atoi(v)); }
+        else if (a == "--rate") { if (!num("--rate", o.rate)) return false; }
         else if (a == "--words") { o.words = true; }
         else if (a == "--no-guard") { o.guard = false; }
         else if (a == "--endpoint-open-ms") {
             if (!(v = val("--endpoint-open-ms"))) return false;
-            o.endpoint_open = std::string(v) == "off" ? PARLANCE_ENDPOINT_OPEN_OFF : uint32_t(std::atoi(v));
+            if (std::string(v) == "off") {
+                o.endpoint_open = PARLANCE_ENDPOINT_OPEN_OFF;
+            } else if (!parse_u32(v, o.endpoint_open)) {
+                err = std::string("--endpoint-open-ms: '") + v + "' is not a whole number or 'off'";
+                return false;
+            }
         }
         else if (a == "--cleanup") {
             if (!(v = val("--cleanup"))) return false;
@@ -419,16 +470,31 @@ int cmd_langid(int argc, char **argv) {
         auto next = [&]() -> const char * { return i + 1 < argc ? argv[++i] : ""; };
         if (a == "--model") model = next();
         else if (a == "--lang") lang = next();
-        else if (a == "--slice-ms") slice_ms = std::atoi(next());
-        else if (a == "--ctx") ctx = std::atoi(next());
-        else if (a == "--threads") threads = unsigned(std::atoi(next()));
-        else files.push_back(a);
+        else if (a == "--slice-ms" || a == "--ctx" || a == "--threads") {
+            uint32_t x = 0;
+            const char *arg = next();
+            if (!parse_u32(arg, x) || x > 1000000) {
+                std::fprintf(stderr, "%s: '%s' is not a whole number\n", a.c_str(), arg);
+                return 1;
+            }
+            if (a == "--slice-ms") slice_ms = int(x);
+            else if (a == "--ctx") ctx = int(x);
+            else threads = x;
+        } else files.push_back(a);
+    }
+    if (model.empty() || files.empty()) {
+        std::fputs("langid: --model and at least one file are required\n", stderr);
+        return 1;
     }
     parlance_engine_config ec;
     parlance_engine_config_init(&ec);
     ec.num_threads = threads;
     parlance_engine *engine = nullptr;
-    if (parlance_engine_create(&ec, &engine) != PARLANCE_OK) return 2;
+    if (parlance_engine_create(&ec, &engine) != PARLANCE_OK) {
+        std::fprintf(stderr, "engine_create: %s\n", parlance_last_error_message());
+        return 2;
+    }
+    int rc = 0;
     parlance_model_config mc;
     parlance_model_config_init(&mc);
     mc.id = "m";
@@ -443,6 +509,7 @@ int cmd_langid(int argc, char **argv) {
         std::string err;
         if (!read_wav(f, w, err) || w.sample_rate != 16000) {
             std::fprintf(stderr, "%s: %s\n", f.c_str(), err.empty() ? "langid needs 16 kHz input" : err.c_str());
+            rc = 3;
             continue;
         }
         size_t n = std::min(w.mono.size(), size_t(slice_ms) * 16);
@@ -452,6 +519,7 @@ int cmd_langid(int argc, char **argv) {
         parlance_status st = parlance_debug_detect_language(engine, "m", w.mono.data(), n, lang.c_str(), ctx, lg, &p, &ms);
         if (st != PARLANCE_OK) {
             std::printf("{\"file\":\"%s\",\"error\":\"%s\"}\n", json_escape(f.c_str()).c_str(), parlance_status_string(st));
+            if (rc == 0) rc = 4;
             continue;
         }
         std::printf("{\"file\":\"%s\",\"lang\":\"%s\",\"p\":%.4f,\"ms\":%.1f,\"slice_ms\":%zu,\"ctx\":%d}\n",
@@ -459,7 +527,7 @@ int cmd_langid(int argc, char **argv) {
         std::fflush(stdout);
     }
     parlance_engine_destroy(engine);
-    return 0;
+    return rc;
 }
 
 int cmd_info() {
@@ -591,6 +659,7 @@ int cmd_transcribe(const Options &o) {
         const double t0 = now_ms();
         size_t pos = 0;
         parlance_event *ev = nullptr;
+        double full_since = 0; // when the input buffer started refusing this chunk
         while (pos < wav.mono.size()) {
             const size_t n = std::min(chunk, wav.mono.size() - pos);
             if (o.speed > 0) {
@@ -606,10 +675,17 @@ int cmd_transcribe(const Options &o) {
             }
             st = parlance_session_push_audio(s, wav.mono.data() + pos, n);
             if (st == PARLANCE_ERR_OVERRUN) {
-                // Backpressure: drain events and retry; never lose audio.
+                // Backpressure: drain events and retry; never lose audio. A
+                // buffer that stays full for a minute means the engine is
+                // stuck: stop instead of spinning for ever.
                 if (parlance_session_poll(s, 5, &ev) == PARLANCE_OK && ev) handle_event(o, file, ev, t0, t0, fs);
-                continue;
+                if (full_since == 0) full_since = now_ms();
+                if (now_ms() - full_since < 60000) continue;
+                std::fprintf(stderr, "push_audio: the input buffer stayed full for 60 s; giving up on %s\n", file.c_str());
+                rc = 2;
+                break;
             }
+            full_since = 0;
             if (st != PARLANCE_OK) {
                 std::fprintf(stderr, "push_audio: %s: %s\n", parlance_status_string(st), parlance_last_error_message());
                 rc = 2;
@@ -641,6 +717,9 @@ int cmd_transcribe(const Options &o) {
         parlance_engine_get_stats(engine, &after);
         const double decode_total = double(after.decode_ms_total - before.decode_ms_total);
         parlance_session_close(s);
+        // ERROR events (a failed decode) are printed above; the exit status
+        // says so too, so a script does not take an incomplete text as good.
+        if (fs.errors > 0 && rc == 0) rc = 4;
 
         if (o.json) {
             std::string langs = "[";
@@ -707,6 +786,7 @@ int cmd_stream(const Options &opts) {
     o.json = true; // stdout is a protocol here
 #ifdef _WIN32
     _setmode(_fileno(stdin), _O_BINARY);
+    _setmode(_fileno(stdout), _O_BINARY); // JSON lines end in \n, not \r\n
 #endif
     parlance_model_info mi;
     parlance_engine *engine = create_engine(o, mi);
@@ -732,6 +812,7 @@ int cmd_stream(const Options &opts) {
     }
 
     std::atomic<bool> quit{false};
+    std::atomic<bool> eof{false};  // stdin ended without 'Q'
     std::atomic<bool> live{false}; // audio arrived since the last reset
     std::thread reader([&] {
         std::vector<char> payload;
@@ -741,11 +822,20 @@ int cmd_stream(const Options &opts) {
         std::vector<const char *> ctx_ptrs;
         while (!quit) {
             unsigned char hdr[5];
-            if (!read_exact(hdr, 5)) break; // stdin closed: the host went away
+            if (!read_exact(hdr, 5)) { // stdin closed: the input ended, or the host went away
+                eof = true;
+                break;
+            }
             const uint32_t len = uint32_t(hdr[1]) | uint32_t(hdr[2]) << 8 | uint32_t(hdr[3]) << 16 | uint32_t(hdr[4]) << 24;
-            if (len > (64u << 20)) break; // garbage
+            if (len > (64u << 20)) { // garbage
+                std::fprintf(stderr, "stream: frame of %u bytes is not valid input; stopping\n", len);
+                break;
+            }
             payload.resize(len);
-            if (len && !read_exact(payload.data(), len)) break;
+            if (len && !read_exact(payload.data(), len)) {
+                eof = true;
+                break;
+            }
             switch (hdr[0]) {
             case 'A': {
                 const size_t n = len / 2;
@@ -756,11 +846,14 @@ int cmd_stream(const Options &opts) {
                 }
                 live = true;
                 // Backpressure: wait for room rather than lose audio (bounded).
-                for (int tries = 0; tries < 400; ++tries) {
-                    const parlance_status ps = parlance_session_push_audio(s, pcm.data(), pcm.size());
-                    if (ps != PARLANCE_ERR_OVERRUN) break; // OK, or not accepting (finishing): drop
-                    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                parlance_status ps = PARLANCE_ERR_OVERRUN;
+                for (int tries = 0; tries < 400 && ps == PARLANCE_ERR_OVERRUN; ++tries) {
+                    ps = parlance_session_push_audio(s, pcm.data(), pcm.size());
+                    // OK, or not accepting (finishing): drop
+                    if (ps == PARLANCE_ERR_OVERRUN) std::this_thread::sleep_for(std::chrono::milliseconds(5));
                 }
+                if (ps == PARLANCE_ERR_OVERRUN)
+                    std::fprintf(stderr, "stream: the input buffer stayed full for 2 s; dropped %zu samples\n", pcm.size());
                 break;
             }
             case 'X': {
@@ -838,14 +931,77 @@ int cmd_stream(const Options &opts) {
     }
     // Only the reader sets `quit` (on 'Q' or EOF), so it is already ending.
     reader.join();
+    if (eof && live) {
+        // The input ended in the middle of a take (frames piped from a file,
+        // or a host that closed its end without 'F'): finish it, so the last
+        // utterance still gets its FINAL. 'Q' quits without this.
+        const parlance_status fst = parlance_session_finish(s);
+        if (fst == PARLANCE_OK || fst == PARLANCE_ERR_INVALID_STATE) { // INVALID_STATE: already finishing
+            double last_event = now_ms();
+            bool done = false;
+            while (!done && now_ms() - last_event < 15000) {
+                parlance_event *ev = nullptr;
+                if (parlance_session_poll(s, 100, &ev) != PARLANCE_OK) break;
+                if (!ev) continue;
+                last_event = now_ms();
+                print_event(o, "", ev, now_ms() - t0);
+                done = ev->kind == PARLANCE_EVENT_FINISHED || ev->kind == PARLANCE_EVENT_CANCELLED;
+                parlance_event_free(ev);
+            }
+        }
+    }
     parlance_session_close(s);
     parlance_engine_destroy(engine);
     return 0;
 }
 
+#ifdef _WIN32
+// The C runtime hands main() its arguments in the ANSI code page, where a
+// path with other characters (a user name with an umlaut, say) does not survive. Take
+// the UTF-16 command line and convert it: the library, the WAV reader and
+// --vocab-file all expect UTF-8.
+std::vector<std::string> utf8_arguments() {
+    std::vector<std::string> out;
+    int n = 0;
+    wchar_t **w = CommandLineToArgvW(GetCommandLineW(), &n);
+    if (!w) return out;
+    for (int i = 0; i < n; ++i) {
+        const int len = WideCharToMultiByte(CP_UTF8, 0, w[i], -1, nullptr, 0, nullptr, nullptr);
+        std::string s(len > 1 ? static_cast<size_t>(len - 1) : 0, '\0');
+        if (len > 1) WideCharToMultiByte(CP_UTF8, 0, w[i], -1, &s[0], len - 1, nullptr, nullptr);
+        out.push_back(std::move(s));
+    }
+    LocalFree(w);
+    return out;
+}
+
+// Transcripts are UTF-8; a console in a legacy code page would garble every
+// character outside ASCII. Switched for the run and put back on exit (the setting belongs to the
+// console window, not to this process).
+struct ConsoleUtf8 {
+    UINT before = GetConsoleOutputCP();
+    ConsoleUtf8() {
+        if (before && before != CP_UTF8) SetConsoleOutputCP(CP_UTF8);
+    }
+    ~ConsoleUtf8() {
+        if (before && before != CP_UTF8) SetConsoleOutputCP(before);
+    }
+};
+#endif
+
 } // namespace
 
 int main(int argc, char **argv) {
+#ifdef _WIN32
+    ConsoleUtf8 console;
+    std::vector<std::string> args8 = utf8_arguments();
+    std::vector<char *> argv8;
+    if (static_cast<int>(args8.size()) == argc) {
+        for (auto &a : args8) argv8.push_back(&a[0]);
+        argv8.push_back(nullptr);
+        argv = argv8.data();
+    }
+#endif
     if (argc < 2) {
         std::fputs(kUsage, stderr);
         return 1;

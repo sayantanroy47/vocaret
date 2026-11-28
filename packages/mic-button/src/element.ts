@@ -59,6 +59,9 @@ const STATUS: Record<MicState, string> = {
 
 const Base = (typeof HTMLElement !== 'undefined' ? HTMLElement : class {}) as typeof HTMLElement;
 
+/** Accessor properties a page may have set before the element was defined. */
+const UPGRADE_PROPS = ['options', 'state', 'level', 'disabled', 'label', 'preset', 'variant', 'size', 'theme'] as const;
+
 /**
  * `<parlance-mic>`: an audio-reactive dictation toggle.
  *
@@ -81,6 +84,7 @@ export class ParlanceMicElement extends Base {
   private renderer: RibbonRenderer | null = null;
   private lastLevel: MicLevel | null = null;
   private js: MicStyle = {};
+  private upgraded = false;
 
   constructor() {
     super();
@@ -106,7 +110,9 @@ export class ParlanceMicElement extends Base {
       this.renderer?.setHover(false);
       this.renderer?.setPressed(false);
     });
-    this.btn.addEventListener('pointerdown', () => this.renderer?.setPressed(true));
+    this.btn.addEventListener('pointerdown', () => {
+      if (!this.btn.disabled) this.renderer?.setPressed(true);
+    });
     this.btn.addEventListener('pointerup', () => this.renderer?.setPressed(false));
     this.btn.addEventListener('pointercancel', () => this.renderer?.setPressed(false));
     this.btn.addEventListener('keydown', (e) => {
@@ -221,7 +227,26 @@ export class ParlanceMicElement extends Base {
   // -------------------------------------------------------------- lifecycle
 
   connectedCallback() {
+    this.upgradeProperties();
     this.mountRenderer();
+  }
+
+  /**
+   * A value assigned before the element was defined (a framework rendering
+   * `<parlance-mic>` before the import ran) is an own property that hides the
+   * accessor, so it never reached the renderer. Re-assign it through the
+   * setter. Done here, not in the constructor: the setters write attributes.
+   */
+  private upgradeProperties() {
+    if (this.upgraded) return;
+    this.upgraded = true;
+    const self = this as unknown as Record<string, unknown>;
+    for (const k of UPGRADE_PROPS) {
+      if (!Object.prototype.hasOwnProperty.call(this, k)) continue;
+      const v = self[k];
+      delete self[k];
+      self[k] = v;
+    }
   }
 
   disconnectedCallback() {

@@ -177,3 +177,44 @@ describe('host edits during a take', () => {
     expect(d.value).toBe('Next');
   });
 });
+
+describe('regressions', () => {
+  it('"scratch that" brings back a selection the take replaced', () => {
+    const d = new Draft('Hello old text.');
+    d.caret = 6;
+    d.startTake(9); // "old" selected
+    d.handle(final('new'));
+    expect(d.value).toBe('Hello new text.');
+    d.handle(cmd('new', Command.Undo, { command_said: 'Scratch that.' }));
+    expect(d.value).toBe('Hello old text.');
+  });
+
+  it('"new line" in the middle of text leaves no stray space', () => {
+    const d = new Draft('abcdef');
+    d.caret = 3;
+    d.startTake();
+    d.handle(final('hi'));
+    expect(d.value).toBe('abc hi def');
+    d.handle(cmd('hi', Command.NewLine, { command_said: 'New line.' }));
+    expect(d.value).toBe('abc hi\ndef');
+  });
+
+  it('does not replace a short word that only sounds like the target', () => {
+    const d = take('Look at the logs');
+    const fx = d.handle(
+      cmd('', Command.Replace, { command_target: 'it', command_replacement: 'Redis', command_said: 'Replace it with Redis.' }),
+    );
+    expect(fx.command?.applied).toBe(false);
+    expect(d.value).toBe('Look at the logs Replace it with Redis.');
+    expect(findSpoken('Look at the logs', 'it', 99)).toBeNull();
+    expect(findSpoken('Fix it now', 'it', 99)).toEqual({ start: 4, end: 6 });
+  });
+
+  it('keeps going when the engine re-cases text that is already committed', () => {
+    const d = take();
+    d.handle(final('Hello world.'));
+    d.handle(cmd('Hello world.', Command.Send, { command_said: 'Send it.' })); // commits the take so far
+    d.handle(partial('Hello World. More'));
+    expect(d.value).toBe('Hello world. More');
+  });
+});

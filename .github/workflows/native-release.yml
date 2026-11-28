@@ -1,0 +1,187 @@
+# Builds the prebuilt native install trees and attaches them to a DRAFT GitHub
+# release, one archive per platform. These are what a host points
+# PARLANCE_LIB_DIR at (Rust) or links through lib/parlance-link.txt (C/C++).
+#
+# MANUAL ONLY: Actions -> native release -> Run workflow. Nothing runs on push.
+# The release is created as a draft; publishing it is a separate click.
+#
+# NOT YET RUN: like native.yml, this was written without access to a runner.
+# Run it once with `create_release` off and read the logs before relying on it.
+#
+# No speech model is ever part of an archive (models/README.md says where the
+# model comes from). The job refuses an install tree that contains one.
+#
+# x86-64 archives come in two CPU baselines, because the library has no
+# run-time SIMD dispatch (native/README.md, "Which CPUs a build runs on"):
+#   avx2  AVX2 + FMA + F16C: Intel Haswell (2013) / AMD Zen and later
+#   sse4  SSE4.2 only: every x86-64 laptop of the last 15 years, slower
+
+name: native release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, without the "v" (must equal project(VERSION) in native/CMakeLists.txt)
+        type: string
+        required: true
+      create_release:
+        description: Create a draft GitHub release v<version> with the archives (off = build and upload artifacts only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows-x64-avx2, os: windows-2022, cmake_args: '-DPARLANCE_X86_BASELINE=avx2' }
+          - { name: windows-x64-sse4, os: windows-2022, cmake_args: '-DPARLANCE_X86_BASELINE=sse4' }
+          - { name: linux-x64-avx2, os: ubuntu-22.04, cmake_args: '-DPARLANCE_X86_BASELINE=avx2' }
+          - { name: linux-x64-sse4, os: ubuntu-22.04, cmake_args: '-DPARLANCE_X86_BASELINE=sse4' }
+          - { name: macos-arm64, os: macos-15, cmake_args: '-DPARLANCE_GPU=off' }
+          - { name: macos-x64-avx2, os: macos-15-intel, cmake_args: '-DPARLANCE_X86_BASELINE=avx2' }
+    env:
+      VERSION: ${{ inputs.version }}
+      NAME: parlance-${{ inputs.version }}-${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version matches the sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          src=$(sed -n 's/^project(parlance VERSION \([0-9.]*\).*/\1/p' native/CMakeLists.txt)
+          if [ "$src" != "$VERSION" ]; then
+            echo "::error::native/CMakeLists.txt says version '$src', the workflow was started for '$VERSION'"
+            exit 1
+          fi
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+
+      - name: Install Ninja
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            Linux) sudo apt-get update && sudo apt-get install -y ninja-build ;;
+            macOS) brew install ninja ;;
+            Windows) choco install ninja -y ;;
+          esac
+
+      - name: Configure
+        run: cmake -S native -B native/build -G Ninja -DCMAKE_BUILD_TYPE=Release ${{ matrix.cmake_args }}
+
+      - name: Build
+        run: cmake --build native/build
+
+      # Fake-backend tests and, where no model is present, skipped model tests.
+      - name: Test
+        run: ctest --test-dir native/build --output-on-failure
+
+      - name: Install
+        run: cmake --install native/build --prefix "dist/${{ env.NAME }}"
+
+      - name: Refuse model files and oversized archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "dist/$NAME"
+          bad=$(find . -type f \( -name '*.bin' -o -name '*.gguf' -o -name '*.onnx' -o -name '*.safetensors' \) | head -5)
+          if [ -n "$bad" ]; then
+            echo "::error::model files in the install tree: $bad"
+            exit 1
+          fi
+          for f in include/parlance.h lib/parlance-link.txt share/licenses/parlance/LICENSE \
+                   share/licenses/parlance/THIRD_PARTY_NOTICES.md; do
+            [ -f "$f" ] || { echo "::error::missing from the install tree: $f"; exit 1; }
+          done
+          echo "Install tree:"
+          find . -type f | sort
+          echo "Link manifest:"
+          cat lib/parlance-link.txt
+
+      - name: Link check (plain C consumer, manifest only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S native/tools/link-check -B native/build-linkcheck -G Ninja \
+            -DPARLANCE_DIST="$PWD/dist/$NAME" -DCMAKE_BUILD_TYPE=Release
+          cmake --build native/build-linkcheck
+          exe=native/build-linkcheck/link_check
+          [ -f "$exe.exe" ] && exe="$exe.exe"
+          "$exe"
+
+      - name: Archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            7z a -tzip "$NAME.zip" "$NAME" > /dev/null
+            archive="$NAME.zip"
+          else
+            tar -czf "$NAME.tar.gz" "$NAME"
+            archive="$NAME.tar.gz"
+          fi
+          if command -v sha256sum > /dev/null; then sha256sum "$archive" > "$archive.sha256"
+          else shasum -a 256 "$archive" > "$archive.sha256"; fi
+          cat "$archive.sha256"
+          ls -l "$archive"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: |
+            dist/${{ env.NAME }}.zip
+            dist/${{ env.NAME }}.tar.gz
+            dist/${{ env.NAME }}.*.sha256
+          if-no-files-found: error
+
+  release:
+    name: draft release
+    if: ${{ inputs.create_release }}
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # create the draft release and upload its assets
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+
+      - name: Checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd assets
+          cat ./*.sha256 > SHA256SUMS
+          rm ./*.sha256
+          sha256sum -c SHA256SUMS
+          ls -l
+
+      - name: Create the draft release
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create "v$VERSION" assets/* \
+            --draft \
+            --target "$GITHUB_SHA" \
+            --title "Parlance $VERSION" \
+            --notes "Prebuilt native install trees (static libraries, header, link manifest, parlance-cli, licences). Verify a download with SHA256SUMS. x86-64: use the avx2 archive unless the product must run on CPUs without AVX2 (then sse4). No speech model is included; see models/README.md. Changes: CHANGELOG.md."

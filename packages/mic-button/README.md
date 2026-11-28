@@ -82,13 +82,13 @@ All six share the pill, the disc, the spinner and the states. Each reads the lev
 
 ## Options
 
-Every option below is available as a JS option, an attribute and a CSS custom property. The tables are generated from the one source table in `src/options.ts`, so they cannot drift from the code. Colour options default to the theme palette.
+Every option below is available as a JS option, an attribute and a CSS custom property. The tables follow the one source table in `src/options.ts` (`SPECS`), which is also what parses attributes and custom properties. Colour options default to the theme palette.
 
 ### Colour
 
 | JS option | Attribute | CSS custom property | Type | Default | Meaning |
 | --- | --- | --- | --- | --- | --- |
-| `fill` | `fill` | `--parlance-mic-fill` | `gradient` | `flat` | `gradient` | Gradient or flat. Flat removes every gradient (surface, visual, spinner, glow). |
+| `fill` | `fill` | `--parlance-mic-fill` | `gradient` \| `flat` | `gradient` | Gradient or flat. Flat removes every gradient (surface, visual, spinner, glow). |
 | `accent` | `accent` | `--parlance-mic-accent` | CSS colour | theme | Primary accent. Unset: theme palette. |
 | `accent2` | `accent-2` | `--parlance-mic-accent-2` | CSS colour | theme | Secondary accent for two-colour visuals (ignored when flat). Unset: theme palette. |
 | `bg` | `bg` | `--parlance-mic-bg` | CSS colour | theme | Surface colour. Unset: theme palette. |
@@ -117,16 +117,16 @@ Every option below is available as a JS option, an attribute and a CSS custom pr
 | `size` | `size` | `--parlance-mic-size` | integer 16..256 | 40 | Button height in px. |
 | `stretch` | `stretch` | `--parlance-mic-stretch` | number 1..6 | 3.1 | Open width as a multiple of size. |
 | `openWidth` | `open-width` | `--parlance-mic-open-width` | integer 0..1024 | 0 | Explicit open width in px. 0 uses stretch. |
-| `expand` | `expand` | `--parlance-mic-expand` | `start` | `end` | `center` | `start` | Which way the pill grows: start (inline start), end, or center (both ways). |
-| `iconSide` | `icon-side` | `--parlance-mic-icon-side` | `auto` | `start` | `end` | `auto` | Side of the mic icon. auto puts it opposite the growth direction. |
-| `icon` | `icon` | `--parlance-mic-icon` | `mic` | `none` | `mic` | Mic glyph, or none. |
-| `open` | `open` | `--parlance-mic-open` | `active` | `always` | `active` | active: pill only while recording. always: stays a pill when idle. |
+| `expand` | `expand` | `--parlance-mic-expand` | `start` \| `end` \| `center` | `start` | Which way the pill grows: start (inline start), end, or center (both ways). |
+| `iconSide` | `icon-side` | `--parlance-mic-icon-side` | `auto` \| `start` \| `end` | `auto` | Side of the mic icon. auto puts it opposite the growth direction. |
+| `icon` | `icon` | `--parlance-mic-icon` | `mic` \| `none` | `mic` | Mic glyph, or none. |
+| `open` | `open` | `--parlance-mic-open` | `active` \| `always` | `active` | active: pill only while recording. always: stays a pill when idle. |
 
 ### Visual
 
 | JS option | Attribute | CSS custom property | Type | Default | Meaning |
 | --- | --- | --- | --- | --- | --- |
-| `visual` | `visual` | `--parlance-mic-visual` | `strands` | `bars` | `line` | `dots` | `history` | `meter` | `strands` | Visualisation inside the pill. |
+| `visual` | `visual` | `--parlance-mic-visual` | `strands` \| `bars` \| `line` \| `dots` \| `history` \| `meter` | `strands` | Visualisation inside the pill. |
 | `barCount` | `bar-count` | `--parlance-mic-bar-count` | integer 2..48 | 12 | Bars, dots or meter segments. |
 | `barWidth` | `bar-width` | `--parlance-mic-bar-width` | number 1..16 | 3 | Bar, column or dot size in px. |
 | `barGap` | `bar-gap` | `--parlance-mic-bar-gap` | number 0..12 | 2 | Gap between bars, columns or segments in px. |
@@ -141,9 +141,9 @@ Every option below is available as a JS option, an attribute and a CSS custom pr
 
 | JS option | Attribute | CSS custom property | Type | Default | Meaning |
 | --- | --- | --- | --- | --- | --- |
-| `motion` | `motion` | `--parlance-mic-motion` | `auto` | `reduce` | `full` | `auto` | auto follows prefers-reduced-motion. reduce or full forces it. |
+| `motion` | `motion` | `--parlance-mic-motion` | `auto` \| `reduce` \| `full` | `auto` | auto follows prefers-reduced-motion. reduce or full forces it. |
 | `fps` | `fps` | `--parlance-mic-fps` | integer 10..120 | 60 | Frame-rate cap. |
-| `theme` | `theme` | `--parlance-mic-theme` | `light` | `dark` | `auto` | `auto` | Palette: light, dark, or auto (follows the system scheme). |
+| `theme` | `theme` | `--parlance-mic-theme` | `light` \| `dark` \| `auto` | `auto` | Palette: light, dark, or auto (follows the system scheme). |
 
 Notes:
 
@@ -193,7 +193,7 @@ const r = new RibbonRenderer().mount(containerDiv, {
   onExtent: (width, anchor) => { /* hit area: 'left' | 'right' | 'center' */ },
 });
 r.update(level, 'speech');   // or r.setLevel(level) / r.setState(state)
-r.setStyle({ preset: 'neon' });  // re-resolve; attributes and CSS are read again
+r.setStyle({ preset: 'neon', js: { visual: 'bars', barCount: 8 } });  // replaces all three layers: pass again what should stay
 r.refresh();                     // re-read --parlance-mic-* custom properties
 r.destroy();
 ```

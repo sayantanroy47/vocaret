@@ -6,6 +6,7 @@
 #include "level.h"
 #include "resampler.h"
 #include "stabilizer.h"
+#include "sysinfo.h"
 #include "text.h"
 #include "vad.h"
 
@@ -281,7 +282,21 @@ void test_guard() {
 
 } // namespace
 
+// The CPU check that guards engine creation (no run-time SIMD dispatch).
+void test_cpu_baseline() {
+    // Any x86-64 CPU that runs these tests has SSE4.2; elsewhere nothing is needed.
+    CHECK(missing_cpu_features("sse4").empty());
+    // An unknown baseline never blocks the engine.
+    CHECK(missing_cpu_features("nonsense").empty());
+    CHECK(missing_cpu_features(nullptr).empty());
+    // Each level needs everything the one below needs.
+    const std::string avx = missing_cpu_features("avx"), avx2 = missing_cpu_features("avx2");
+    CHECK(avx2.size() >= avx.size());
+    if (!avx.empty()) CHECK(avx2.find("AVX") != std::string::npos);
+}
+
 int main() {
+    test_cpu_baseline();
     test_resampler();
     test_energy_vad();
     test_level();

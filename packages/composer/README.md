@@ -26,7 +26,16 @@ const composer = new Composer(textarea, {
   onEffect: (fx) => fx.command && showStatus(fx.command.label),
 });
 
-mic.addEventListener('toggle', () => composer.startTake());   // when the mic turns on
+// Call startTake() once per take, when the mic turns ON (not on every click):
+// it anchors the take at the caret and replaces a selection.
+mic.addEventListener('toggle', (e) => {
+  if ((e as CustomEvent).detail.state === 'idle') {
+    composer.startTake();
+    engine.start();
+  } else {
+    engine.stop();
+  }
+});
 engine.onEvent = (e) => composer.handle(e);                   // partial / final / finished / cancelled
 ```
 

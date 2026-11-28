@@ -214,8 +214,10 @@ export class Draft {
 
   /** The mic turned on: the take's text goes at the caret (replacing a selection). */
   startTake(selectionEnd = this.caret): void {
+    // Taken before the selection goes, so "scratch that" brings it back.
+    const before = this.snapshot();
     if (selectionEnd > this.caret) this.replace(this.caret, selectionEnd, '');
-    this.take = { origin: this.caret, start: this.caret, len: 0, consumed: '', last: '', afterFinal: this.snapshot() };
+    this.take = { origin: this.caret, start: this.caret, len: 0, consumed: '', last: '', afterFinal: before };
   }
 
   /** Handle one engine event; returns what the host should do. */
@@ -272,10 +274,12 @@ export class Draft {
     if (t.consumed) {
       if (transcript.startsWith(t.consumed)) rest = transcript.slice(t.consumed.length);
       else {
-        // The engine adjusted the committed part's last punctuation: keep what follows it.
+        // The engine adjusted the committed part. Its last punctuation: keep
+        // what follows the change. Anything earlier (a capital, say): the
+        // committed part is as long as before, so keep what follows it.
         let p = 0;
         while (p < transcript.length && p < t.consumed.length && transcript[p] === t.consumed[p]) p++;
-        rest = transcript.slice(Math.max(p, t.consumed.length - 2));
+        rest = transcript.slice(p >= t.consumed.length - 2 ? p : t.consumed.length);
         rest = rest.replace(/^[.,;:!?]+/, '');
       }
     }
@@ -345,9 +349,12 @@ export class Draft {
       case Command.NewLine:
       case Command.NewParagraph: {
         this.pushUndo();
+        // Spaces on both sides go: mid-text, the take leaves one after the caret.
         let s = this.caret;
         while (s > 0 && this.value[s - 1] === ' ') s--;
-        this.replace(s, this.caret, kind === Command.NewLine ? '\n' : '\n\n');
+        let e = this.caret;
+        while (e < this.value.length && this.value[e] === ' ') e++;
+        this.replace(s, e, kind === Command.NewLine ? '\n' : '\n\n');
         return done(true, kind === Command.NewLine ? 'New line' : 'New paragraph');
       }
       case Command.Undo: {

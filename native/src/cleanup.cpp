@@ -60,6 +60,9 @@ bool is_filler(const std::string &norm, const std::string &lang) {
     static const std::set<std::string> any = {"uh", "uhm", "erm", "hm", "mhm", "m", "ähm", "äh", "öh", "öhm", "öm",
                                               "äm", "ehm"};
     const std::string q = squeeze(norm);
+    // "m" stands for the squeezed "mm"/"mmm"; the letter itself is a word
+    // ("5 m long", "option M").
+    if (q == "m" && norm.size() < 2) return false;
     if (any.count(q)) return true;
     if (lang == "en") return q == "um" || q == "er" || q == "umh";
     return false; // German "um" (preposition) and "er" (he) are words
@@ -299,15 +302,18 @@ const std::vector<Cue> &cues(const std::string &lang) {
     static const std::vector<Cue> en = longest_first({
         {{"no", "wait"}, true, true},      {{"wait", "no"}, true, true},     {{"no", "no"}, true, false},
         {{"no", "actually"}, true, true},  {{"actually", "no"}, true, true}, {{"sorry", "i", "mean"}, true, true},
-        {{"no", "i", "mean"}, true, true}, {{"i", "meant"}, true, true},     {{"or", "rather"}, true, false},
-        {{"scratch", "that"}, true, true}, {{"no", "sorry"}, true, true},    {{"correction"}, true, true},
-        {{"oops"}, true, true},            {{"i", "mean"}, false, false},    {{"sorry"}, false, false},
+        {{"no", "i", "mean"}, true, true}, {{"or", "rather"}, true, false},  {{"scratch", "that"}, true, true},
+        {{"no", "sorry"}, true, true},     {{"i", "mean"}, false, false},    {{"sorry"}, false, false},
         {{"actually"}, false, false},      {{"rather"}, false, false},
+        // Ordinary words far more often than corrections ("what I meant to
+        // say", "the correction was approved", "oops, I forgot"): as strong
+        // cues they deleted the words before them, across sentences too.
+        {{"i", "meant"}, false, false},    {{"correction"}, false, false},   {{"oops"}, false, false},
     });
     static const std::vector<Cue> de = longest_first({
         {{"nein", "warte"}, true, true},        {{"ich", "meine"}, true, false},  {{"ich", "mein"}, true, false},
         {{"nein", "ich", "meine"}, true, true}, {{"äh", "nein"}, true, true},     {{"oder", "besser"}, true, false},
-        {{"nein", "sorry"}, true, true},        {{"korrektur"}, true, true},
+        {{"nein", "sorry"}, true, true},        {{"korrektur"}, false, false}, // "die Korrektur wurde genehmigt"
     });
     if (lang == "de") return de;
     return en;
@@ -422,32 +428,34 @@ bool repair_once(std::vector<Tok> &t, const std::string &lang) {
                     break;
                 }
         size_t from;
-        if (opens_sentence && cue->words.size() == 2 && cue->words[0] == "scratch") from = scope; // the whole sentence
+        const bool whole_sentence = opens_sentence && cue->words.size() == 2 && cue->words[0] == "scratch";
+        if (whole_sentence) from = scope;
         else if (anchor >= 0) from = static_cast<size_t>(anchor);
         else from = c >= scope + h ? c - h : scope;
         if (from >= c) continue;
 
-        if (!cue->strong) {
-            if (!pause_before(t, k, c)) continue;
-            // The replaced words must parallel the repair: a number for a number,
-            // a name for a name. The reparandum may be shorter than the repair's
-            // head ("thirty, sorry, sixty seconds"), so try the nearer starts too.
+        if (!cue->strong && !pause_before(t, k, c)) continue;
+        if (anchor < 0 && !whole_sentence) {
+            // The replaced words parallel the repair: a number for a number, a
+            // name for a name. The reparandum may be shorter than the repair's
+            // head ("thirty, sorry, sixty seconds"; "Ask Bob, no wait, Alice
+            // Smith"), so try the nearer starts too.
             const Tok &hd = T(y);
             auto parallel = [&](size_t f) {
                 const Tok &r = T(f);
                 return (numberish(r) && numberish(hd)) ||
-                       (f != sent && is_capitalized(r.core) && is_capitalized(hd.core)) ||
+                       (f != sent && f != scope && is_capitalized(r.core) && is_capitalized(hd.core)) ||
                        ((r.w.flags & kVocabFlag) && (hd.w.flags & kVocabFlag));
             };
-            if (anchor < 0) {
-                bool found = false;
-                for (size_t f = from; f < c && !found; ++f)
-                    if (parallel(f)) {
-                        from = f;
-                        found = true;
-                    }
-                if (!found) continue;
-            }
+            bool found = false;
+            for (size_t f = from; f < c && !found; ++f)
+                if (parallel(f)) {
+                    from = f;
+                    found = true;
+                }
+            // A weak cue repairs only what parallels the repair. A strong one
+            // falls back to as many words as the repair's head has.
+            if (!found && !cue->strong) continue;
         }
 
         const bool cap = sentence_start(t, k[from]) && is_capitalized(T(from).core);
@@ -556,6 +564,12 @@ void rule_spoken_symbols(std::vector<Tok> &t) {
         // Needs a real word on the right: "a dash of salt", "five minus two" stay prose.
         if (right.core.empty() || !right.lead.empty() || is_function_word_en(right.norm) ||
             (left && numberish(*left) && numberish(right))) {
+            a = j;
+            continue;
+        }
+        // "minus" on its own is arithmetic or prose ("revenue minus costs")
+        // unless a flag-like word follows ("ls minus la", "minus 1").
+        if (mode == SymMode::Flag && chars.size() == 1 && right.norm.size() > 3 && !numberish(right)) {
             a = j;
             continue;
         }
@@ -1025,7 +1039,8 @@ void rule_commands(std::vector<Tok> &t, const std::string &lang, CleanupResult &
             // "a new line of laptops" stays prose. Bullets may also open a run.
             const bool at_start = i == 0;
             const bool after_break = i > 0 && T(i - 1).trail.find_first_of(".,;:!?") != std::string::npos;
-            const bool before_break = T(i + m - 1).trail.find_first_of(".,;:!?") != std::string::npos;
+            // A comma after the phrase is not enough: "go to the next line, then save".
+            const bool before_break = T(i + m - 1).trail.find_first_of(".!?") != std::string::npos;
             if (!at_start && !after_break && !before_break && !f->bullet) continue;
             if (i + m >= k.size()) continue; // nothing follows: the whole-sentence command (above) handles it
             for (size_t q = 0; q < m; ++q) T(i + q).removed = true;

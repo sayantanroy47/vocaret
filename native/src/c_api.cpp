@@ -31,7 +31,7 @@ using namespace parlance;
 namespace {
 
 parlance_status report(parlance_status st, const char *msg) {
-    if (st != PARLANCE_OK) set_last_error(msg ? msg : "");
+    if (st != PARLANCE_OK) set_last_error(msg);
     return st;
 }
 
@@ -90,7 +90,7 @@ const char *status_detail(parlance_status st) {
     case PARLANCE_ERR_CANCELLED: return "the session was woken (parlance_session_wake) or closed";
     case PARLANCE_ERR_MODEL_NOT_LOADED: return "no model is loaded under this id";
     case PARLANCE_ERR_MODEL_IN_USE: return "the model is used by an open session";
-    case PARLANCE_ERR_OUT_OF_MEMORY: return "out of memory (or memory_budget_bytes reached)";
+    case PARLANCE_ERR_OUT_OF_MEMORY: return "out of memory";
     case PARLANCE_ERR_INVALID_STATE: return "the session is not in a state that allows this call";
     default: return parlance_status_string(st);
     }

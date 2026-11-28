@@ -220,6 +220,7 @@ struct FileReader {
     const std::atomic<bool> *abort = nullptr;
     uint64_t read_bytes = 0;
     bool aborted = false;
+    bool truncated = false; // the file ended in the middle of a record
 };
 
 size_t file_read(void *ctx, void *out, size_t n) {
@@ -240,7 +241,15 @@ size_t file_read(void *ctx, void *out, size_t n) {
         const size_t got = std::fread(dst + done, 1, want, r->f);
         done += got;
         r->read_bytes += got;
-        if (got < want) break;
+        if (got < want) {
+            // End of file inside a read. The loader's own end-of-file probe is
+            // a few 4-byte reads at a record boundary that get nothing; a read
+            // that got only part of its bytes, or a large one that got none,
+            // means the file stops mid-record (an interrupted download). The
+            // loader ignores the short count and would run on zeroed weights.
+            if (done > 0 || n > 16) r->truncated = true;
+            break;
+        }
     }
     if (done < n) std::memset(dst + done, 0, n - done);
     return r->aborted ? n : done;
@@ -322,6 +331,12 @@ public:
             if (ctx_) whisper_free(ctx_);
             ctx_ = nullptr;
             fail(PARLANCE_ERR_SHUTDOWN, "model load aborted");
+        }
+        if (reader.truncated) {
+            if (ctx_) whisper_free(ctx_);
+            ctx_ = nullptr;
+            fail(PARLANCE_ERR_MODEL_INVALID,
+                 "'" + path + "' is incomplete: the file ends in the middle of the model data (download or copy it again)");
         }
         if (!ctx_) fail(PARLANCE_ERR_MODEL_INVALID, "whisper could not load '" + path + "'");
         weights_bytes_ = std::max<uint64_t>(file_bytes_, static_cast<uint64_t>(cap.model_mb * 1e6));
@@ -468,8 +483,9 @@ public:
                 t.p = d.p;
                 t.plog = d.plog;
                 if (p.token_timestamps) {
-                    t.t0_ms = static_cast<int32_t>(d.t0 * 10);
-                    t.t1_ms = static_cast<int32_t>(d.t1 * 10);
+                    // whisper reports an unknown time as -1 (centiseconds).
+                    t.t0_ms = d.t0 >= 0 ? static_cast<int32_t>(d.t0 * 10) : -1;
+                    t.t1_ms = d.t1 >= 0 ? static_cast<int32_t>(d.t1 * 10) : -1;
                 }
                 seg.tokens.push_back(std::move(t));
             }

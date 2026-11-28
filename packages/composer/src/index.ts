@@ -13,4 +13,14 @@ export {
   type Span,
   type SpanKind,
 } from './draft';
-export { applyStyle, detectStyle, findSpoken, listify, phoneticKey, splitIdentifier, suggestTerms } from './text';
+export {
+  applyStyle,
+  detectStyle,
+  findSpoken,
+  listify,
+  phoneticKey,
+  splitIdentifier,
+  suggestTerms,
+  type CaseStyle,
+  type Piece,
+} from './text';

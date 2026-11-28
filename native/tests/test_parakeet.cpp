@@ -202,6 +202,10 @@ int main() {
         return 1;
     }
 
+    // 0. An interrupted download is refused (100 bytes short: the file ends
+    //    inside the last tensor, which the vendored loader does not notice).
+    t::check_truncated_model_refused(e, model, 100);
+
     // 1. Model info.
     {
         parlance_model_info info;

@@ -5,7 +5,13 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/parlance"
 readme = "README.md"
+keywords = ["speech-to-text", "dictation", "stt", "streaming", "whisper"]
+categories = ["multimedia::audio", "api-bindings"]
+include = ["src/**", "examples/**", "tests/**", "Cargo.toml", "README.md", "LICENSE", "NOTICE"]
 
 [features]
 default = ["serde", "vendored"]

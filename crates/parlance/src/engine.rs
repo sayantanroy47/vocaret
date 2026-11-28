@@ -3,7 +3,7 @@
 use crate::config::{init, EngineConfig, LogHandler, LogLevel, ModelConfig, SessionConfig};
 use crate::error::{check, Error, Result};
 use crate::event::{EngineStats, ModelInfo};
-use crate::ffi::{api_guard, cstr_lossy, cstring, in_callback, lock, CallbackGuard, CallbackKind};
+use crate::ffi::{api_guard, contain_panic, cstr_lossy, cstring, in_callback, lock, CallbackGuard, CallbackKind};
 use crate::session::{NotifyShared, Session};
 use core::ffi::{c_char, c_void};
 use core::fmt;
@@ -13,7 +13,6 @@ use core::pin::Pin;
 use core::ptr::NonNull;
 use core::task::{Context as TaskContext, Poll, Waker};
 use parlance_sys as sys;
-use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{Arc, Mutex, PoisonError, RwLock, Weak};
 
 /// The native engine pointer.
@@ -103,13 +102,12 @@ pub struct Engine {
 
 impl fmt::Debug for Engine {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let alive = self.inner.raw.read().map(|g| g.is_some()).unwrap_or(false);
-        f.debug_struct("Engine").field("alive", &alive).finish()
+        f.debug_struct("Engine").field("alive", &self.is_alive()).finish()
     }
 }
 
 unsafe extern "C" fn log_trampoline(user: *mut c_void, level: sys::parlance_log_level, message: *const c_char) {
-    let _ = catch_unwind(AssertUnwindSafe(|| {
+    contain_panic(|| {
         let _guard = CallbackGuard::enter(CallbackKind::Log, 0);
         if user.is_null() {
             return;
@@ -121,7 +119,7 @@ unsafe extern "C" fn log_trampoline(user: *mut c_void, level: sys::parlance_log_
         // SAFETY: the message is a NUL-terminated string valid for this call.
         let text = unsafe { cstr_lossy(message) };
         state.handler.call(LogLevel::from_c(level as i32), &text);
-    }));
+    });
 }
 
 impl Engine {
@@ -132,6 +130,18 @@ impl Engine {
     /// in-flight async load), bounded by the config.
     pub fn new(config: EngineConfig) -> Result<Engine> {
         api_guard("Engine::new")?;
+        // The header: compare the library's ABI version with the one these
+        // bindings were generated from, and call nothing else if they differ.
+        // SAFETY: no arguments and no preconditions.
+        let abi = unsafe { sys::parlance_abi_version() };
+        if abi != sys::PARLANCE_ABI_VERSION {
+            return Err(Error::Unsupported {
+                message: format!(
+                    "the linked native library has ABI version {abi}; this crate was built for ABI version {}",
+                    sys::PARLANCE_ABI_VERSION
+                ),
+            });
+        }
         let mut raw_config = config.to_raw(init::engine_config())?;
         let log = config.log.clone().map(|handler| Box::new(LogState { handler }));
         if let Some(state) = &log {
@@ -182,8 +192,13 @@ impl Engine {
     }
 
     /// `true` until [`shutdown`](Self::shutdown) ran.
+    ///
+    /// Never blocks: while a shutdown is in progress on another thread (it
+    /// holds the handle while it joins the library's threads) this already
+    /// answers `false`. A log or load callback may therefore call it, or
+    /// format the engine with `{:?}`, without deadlocking that shutdown.
     pub fn is_alive(&self) -> bool {
-        self.inner.raw.read().map(|g| g.is_some()).unwrap_or(false)
+        self.inner.raw.try_read().map(|g| g.is_some()).unwrap_or(false)
     }
 
     /// **Blocking**: reads the model file and builds the weights (seconds for
@@ -304,7 +319,7 @@ unsafe extern "C" fn load_done(
     status: sys::parlance_status,
     message: *const c_char,
 ) {
-    let _ = catch_unwind(AssertUnwindSafe(|| {
+    contain_panic(|| {
         let _guard = CallbackGuard::enter(CallbackKind::Load, 0);
         if user.is_null() {
             return;
@@ -329,7 +344,7 @@ unsafe extern "C" fn load_done(
         if let Some(w) = waker {
             w.wake();
         }
-    }));
+    });
 }
 
 enum LoadModelState {

@@ -1,0 +1,16 @@
+# Text is stored with LF in the repository on every platform.
+* text=auto
+
+# Shell scripts must stay LF in the working tree too (they run under WSL and
+# on the Linux/macOS CI runners); Windows scripts stay CRLF.
+*.sh  text eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# Never diffed or line-ending converted.
+*.bin  binary
+*.gguf binary
+*.wav  binary
+*.exe  binary
+*.png  binary

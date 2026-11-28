@@ -28,6 +28,17 @@ bool try_reserve(std::atomic<uint64_t> &used, uint64_t budget, uint64_t bytes) {
 
 Engine::Engine(const EngineConfig &cfg, parlance_log_fn log_fn, void *log_user, int log_level)
     : cfg_(cfg), log_(log_fn, log_user, log_level) {
+#if PARLANCE_HAVE_WHISPER
+    // whisper.cpp/ggml are compiled for one x86 SIMD level and pick nothing at
+    // run time: on an older CPU the first vector instruction would kill the
+    // process. Refuse here, before anything reaches that code.
+    const std::string missing = missing_cpu_features(PARLANCE_X86_BASELINE_NAME);
+    if (!missing.empty())
+        fail(PARLANCE_ERR_UNSUPPORTED,
+             "this CPU does not support " + missing +
+                 ", which this build of the library requires (x86 baseline '" PARLANCE_X86_BASELINE_NAME
+                 "'); use a build configured with -DPARLANCE_X86_BASELINE=avx or sse4");
+#endif
     live_counters().engines++;
     // whisper/ggml print to stderr until a hook is installed; install ours
     // before anything can reach them.
@@ -513,7 +524,14 @@ void Engine::kick_ingest(const std::shared_ptr<Session> &s) {
     if (s->ingest_queued.exchange(true)) return;
     std::lock_guard<std::mutex> lk(ingest_m_);
     if (shutdown_.load()) return;
-    ingest_q_.push_back(s);
+    try {
+        ingest_q_.push_back(s);
+    } catch (...) {
+        // Out of memory: without this the flag stays set and every later kick
+        // returns early, so the session would never be ingested again.
+        s->ingest_queued.store(false);
+        throw;
+    }
     ingest_cv_.notify_one();
 }
 

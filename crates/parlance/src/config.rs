@@ -689,7 +689,10 @@ const CLEANUP_RULE_BITS: u32 = sys::PARLANCE_CLEANUP_FILLERS
 #[non_exhaustive]
 pub enum Cleanup {
     /// The library default, [`CleanupFlags::DEFAULT`]: fillers, repeats, hygiene,
-    /// self-correction, spoken symbols.
+    /// self-correction, spoken symbols and voice commands. With commands on, a
+    /// sentence such as "Send it." arrives as a command on the final instead
+    /// of as text; a host that does not apply commands should pass the other
+    /// rules explicitly.
     #[default]
     Default,
     /// No cleanup: `text` equals `verbatim_text`.

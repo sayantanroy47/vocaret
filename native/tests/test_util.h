@@ -177,6 +177,68 @@ struct Engine {
     }
 };
 
+// A copy of `path` without its last `cut` bytes, next to the original (an
+// interrupted download). Empty when it cannot be written; remove it after use.
+inline std::string truncated_copy(const std::string &path, size_t cut) {
+    const std::string out = path + ".truncated-test.tmp";
+    std::FILE *in = std::fopen(path.c_str(), "rb");
+    if (!in) return "";
+    std::fseek(in, 0, SEEK_END);
+    const long long size = static_cast<long long>(
+#if defined(_WIN32)
+        _ftelli64(in)
+#else
+        ftello(in)
+#endif
+    );
+    std::fseek(in, 0, SEEK_SET);
+    std::FILE *of = std::fopen(out.c_str(), "wb");
+    if (!of || size <= static_cast<long long>(cut)) {
+        std::fclose(in);
+        if (of) std::fclose(of);
+        return "";
+    }
+    std::vector<char> buf(size_t(1) << 20);
+    long long left = size - static_cast<long long>(cut);
+    bool ok = true;
+    while (left > 0 && ok) {
+        const size_t want = static_cast<size_t>(std::min<long long>(left, static_cast<long long>(buf.size())));
+        const size_t got = std::fread(buf.data(), 1, want, in);
+        ok = got == want && std::fwrite(buf.data(), 1, got, of) == got;
+        left -= static_cast<long long>(got);
+    }
+    std::fclose(in);
+    ok = std::fclose(of) == 0 && ok;
+    if (!ok) {
+        std::remove(out.c_str());
+        return "";
+    }
+    return out;
+}
+
+// Loading a file cut `cut` bytes short must fail with MODEL_INVALID. A cut
+// inside the last tensor is the case the backends' own loaders let through.
+inline void check_truncated_model_refused(parlance_engine *e, const std::string &model, size_t cut) {
+    const std::string path = truncated_copy(model, cut);
+    if (path.empty()) {
+        std::printf("truncated-model check skipped (cannot write next to %s)\n", model.c_str());
+        return;
+    }
+    parlance_model_config m;
+    parlance_model_config_init(&m);
+    m.id = "truncated";
+    m.path = path.c_str();
+    const parlance_status st = parlance_engine_load_model(e, &m);
+    if (st != PARLANCE_ERR_MODEL_INVALID) {
+        std::fprintf(stderr,
+                     "truncated model (%zu bytes short): load returned %s, expected MODEL_INVALID; last error: %s\n", cut,
+                     parlance_status_string(st), parlance_last_error_message());
+        ++failures();
+        if (st == PARLANCE_OK) parlance_engine_unload_model(e, "truncated");
+    }
+    std::remove(path.c_str());
+}
+
 inline parlance_session_config session_config(const char *model_id = "m") {
     parlance_session_config c;
     parlance_session_config_init(&c);

@@ -61,7 +61,10 @@ const CSS = `
 .parlance-pop button:hover, .parlance-pop button:focus-visible { border-color: var(--parlance-corrected, #3b78e7); outline: none; }
 .parlance-pop button.keep { background: none; opacity: .7; }
 @media (prefers-color-scheme: dark) {
-  .parlance-pop { --parlance-pop-bg: #23232a; --parlance-pop-ink: #ececf0; --parlance-pop-line: #3a3a44; --parlance-pop-chip: #31313a; }
+  .parlance-pop { background: var(--parlance-pop-bg, #23232a); color: var(--parlance-pop-ink, #ececf0);
+    border-color: var(--parlance-pop-line, #3a3a44); }
+  .parlance-pop button { background: var(--parlance-pop-chip, #31313a); }
+  .parlance-pop button.keep { background: none; }
 }`;
 
 let cssInjected = false;
@@ -83,7 +86,8 @@ function injectCss() {
  *
  * ```ts
  * const composer = new Composer(textarea, { vocabulary: () => terms, onSend });
- * mic.addEventListener('toggle', () => composer.startTake());
+ * // once per take, when the mic turns on (toggle fires on every click):
+ * mic.addEventListener('toggle', (e) => { if (e.detail.state === 'idle') composer.startTake(); });
  * engine.onEvent = (e) => composer.handle(e);   // partial / final / finished events
  * ```
  */
@@ -96,6 +100,8 @@ export class Composer {
   private popSpan: number | null = null;
   private mirror: HTMLDivElement | null = null;
   private raf = 0;
+  /** True while write() dispatches its own input event. */
+  private writing = false;
   private hideTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly cleanup: (() => void)[] = [];
 
@@ -113,13 +119,22 @@ export class Composer {
       document.body.appendChild(this.layer);
     }
     const onInput = () => {
+      // Not our own event: after `el.value = ...` the selection sits at the
+      // end, and reading it here would move the draft's caret there.
+      if (this.writing) return;
       this.draft.setText(this.el.value, this.el.selectionStart ?? this.el.value.length);
       this.schedule();
     };
     const onSelect = () => {
       if (!this.draft.takeActive) this.draft.caret = this.el.selectionStart ?? this.draft.caret;
     };
-    const onScroll = () => this.schedule();
+    const onScroll = () => {
+      this.hidePop(); // it is positioned for where the word was
+      this.schedule();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && this.pop) this.hidePop();
+    };
     const onMove = (e: MouseEvent) => this.hover(e.clientX, e.clientY);
     const onLeave = () => this.hidePopSoon();
     this.on(this.el, 'input', onInput);
@@ -131,6 +146,7 @@ export class Composer {
     this.on(this.el, 'mouseleave', onLeave);
     this.on(window, 'resize', onScroll);
     this.on(window, 'scroll', onScroll, true);
+    this.on(window, 'keydown', onKey as EventListener, true);
   }
 
   private on(t: EventTarget, type: string, fn: EventListener, capture = false) {
@@ -141,6 +157,10 @@ export class Composer {
   /** The mic turned on: dictation goes at the caret (replacing a selection). */
   startTake(): void {
     this.sync();
+    // The textarea's selection is the truth for where dictation goes, also
+    // when the field lost focus to the mic button.
+    const start = this.el.selectionStart;
+    if (start !== null) this.draft.caret = Math.min(start, this.draft.value.length);
     this.draft.startTake(this.el.selectionEnd ?? this.draft.caret);
     this.write();
   }
@@ -165,7 +185,12 @@ export class Composer {
     if (this.el.value !== value) {
       this.el.value = value;
       // Frameworks that control the field listen for input events.
-      this.el.dispatchEvent(new Event('input', { bubbles: true }));
+      this.writing = true;
+      try {
+        this.el.dispatchEvent(new Event('input', { bubbles: true }));
+      } finally {
+        this.writing = false;
+      }
     }
     if (document.activeElement === this.el || this.draft.takeActive) this.el.setSelectionRange(caret, caret);
     this.schedule();
@@ -318,6 +343,9 @@ export class Composer {
     this.hidePop();
     this.layer?.remove();
     this.mirror?.remove();
+    this.layer = null; // write() and schedule() are inert from here on
+    this.mirror = null;
+    this.raf = 0;
   }
 }
 

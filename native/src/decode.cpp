@@ -445,6 +445,11 @@ std::shared_ptr<Job> Engine::pick_job_locked(double now, double *wait_ms) {
                 const int64_t settled_end = int64_t(w.stab.stable.back().t1_ms) - win_off_ms; // window-relative ms
                 const int64_t cut_ms = settled_end - kTailPartialContextMs;
                 if (cut_ms > 0) from = static_cast<size_t>(cut_ms) * kSamplesPerMs;
+                // A word's end time can lie past the audio it was decoded
+                // from (padded encoder context): never cut beyond the window,
+                // and keep at least the tail context to decode.
+                const size_t keep = static_cast<size_t>(kTailPartialContextMs) * kSamplesPerMs;
+                from = std::min(from, w.audio.size() - std::min(w.audio.size(), keep));
             }
             job->window.assign(w.audio.begin() + static_cast<std::ptrdiff_t>(from), w.audio.end());
             if (from) job->tail_keep_ms = win_off_ms + static_cast<int32_t>(from / kSamplesPerMs) + kTailPartialWarmupMs;
@@ -607,7 +612,10 @@ void Engine::publish_failed(Job &job) noexcept {
         } else if (s.seg_inflight.get() == &job) {
             s.seg_inflight.reset();
         }
-        const bool current = job.epoch == s.epoch && !s.closed.load() && !s.engine_gone && !s.cancelled;
+        // Engine destroy aborts running decodes: their results are not
+        // reported (the host sees PARLANCE_ERR_SHUTDOWN from poll instead).
+        const bool current = job.epoch == s.epoch && !s.closed.load() && !s.engine_gone && !s.cancelled &&
+                             !shutdown_.load();
         if (!current) return;
         if (!job.reserve_released) {
             s.reserved -= std::min(s.reserved, job.reserved);
@@ -1336,6 +1344,11 @@ void Engine::publish(Job &job, JobResult &r) {
         }
         const bool current = job.epoch == s.epoch && !s.closed.load() && !s.engine_gone && !s.cancelled;
         if (!current) return; // stale generation / cancelled: dropped
+        // Engine destroy aborts running decodes. Publishing an aborted one
+        // would queue a spurious ERROR, a FINAL cut down to the committed
+        // words and FINISHED, just before poll reports PARLANCE_ERR_SHUTDOWN.
+        // (A decode that completed is still published: its text is real.)
+        if (r.aborted && shutdown_.load()) return;
         s.reserved -= std::min(s.reserved, job.reserved);
         job.reserve_released = true;
         UttText &tr = *job.tr;
@@ -1375,8 +1388,10 @@ void Engine::publish(Job &job, JobResult &r) {
                         if (x.t0_ms >= from_ms - 40) full.push_back(x);
                     r.hyp = std::move(full);
                 }
+                // Clamped at 0: a negative bound means "no bound" to the
+                // stabilizer, which would let words settle in the first second.
                 stab_update_partial(w.stab, r.hyp, s.agreement_stability && tr.lang_decided,
-                                    window_end_ms - kStableRightContextMs);
+                                    std::max<int32_t>(0, window_end_ms - kStableRightContextMs));
                 notify = emit_partial(s, w, r.mean_p, static_cast<uint32_t>(dur)) || notify;
             }
         } else if (job.kind == JobKind::Commit) {

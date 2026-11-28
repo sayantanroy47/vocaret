@@ -260,6 +260,7 @@ struct IngestState {
     uint64_t last_utt_end = 0;
     bool pause_cut_done = false;      // this pause already produced a commit
     uint64_t pending_skip = 0;        // timeline jump owed after a DROP_OLDEST gap
+    uint64_t gap_unreported = 0;      // dropped input samples whose OVERRUN event is not queued yet
     uint64_t vad_context_start = 0;   // clock when the VAD state was last reset (stream start, utterance end)
     bool report_vad_error = false;
     std::vector<float> scratch;

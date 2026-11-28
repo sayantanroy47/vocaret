@@ -58,9 +58,13 @@ bool read_wav(const std::string &path, WavData &out, std::string &error) {
             if (format == 0xFFFE && len >= 26 && avail >= 26) format = u16(buf.data() + body + 24);
         } else if (std::memcmp(h, "data", 4) == 0) {
             data = buf.data() + body;
-            data_len = len > avail ? avail : len;
+            // A writer that streamed the file (ffmpeg to a pipe) could not go
+            // back to fill in the length and leaves 0 or 0xFFFFFFFF: the data
+            // then runs to the end of the file.
+            data_len = (len == 0 || len > avail) ? avail : len;
+            if (len == 0) break;
         }
-        pos = body + len + (len & 1);
+        pos = body + size_t(len) + (len & 1);
     }
     if (!data || channels <= 0 || rate <= 0) {
         error = "'" + path + "' has no usable fmt/data chunk";
@@ -83,11 +87,13 @@ bool read_wav(const std::string &path, WavData &out, std::string &error) {
             float v;
             if (format == 3) {
                 std::memcpy(&v, p, 4);
+                if (!(v == v) || v > 1e30f || v < -1e30f) v = 0.0f; // NaN / Inf
             } else if (bits == 16) {
                 v = float(int16_t(u16(p))) / 32768.0f;
             } else if (bits == 24) {
-                int32_t s = (p[0] << 8) | (p[1] << 16) | (p[2] << 24);
-                v = float(s >> 8) / 8388608.0f;
+                // Assembled unsigned: shifting a set bit into the sign is undefined.
+                const uint32_t u = (uint32_t(p[0]) << 8) | (uint32_t(p[1]) << 16) | (uint32_t(p[2]) << 24);
+                v = float(int32_t(u) >> 8) / 8388608.0f;
             } else {
                 v = float(int32_t(u32(p))) / 2147483648.0f;
             }

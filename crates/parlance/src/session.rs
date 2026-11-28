@@ -4,7 +4,7 @@
 use crate::config::{init, Context, SessionConfig};
 use crate::error::{check, Error, Result};
 use crate::event::{ErrorEvent, Event, Level, TranscribeRequest, TranscribeResponse, Transcript};
-use crate::ffi::{api_guard, current_callback, lock, timeout_ms, CallbackGuard, CallbackKind};
+use crate::ffi::{api_guard, contain_panic, current_callback, lock, timeout_ms, CallbackGuard, CallbackKind};
 use core::ffi::c_void;
 use core::fmt;
 use core::future::Future;
@@ -16,7 +16,6 @@ use core::task::{Context as TaskContext, Poll, Waker};
 use core::time::Duration;
 use futures_core::Stream;
 use parlance_sys as sys;
-use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Instant;
 
@@ -90,7 +89,7 @@ impl NotifyShared {
 }
 
 unsafe extern "C" fn notify_trampoline(user: *mut c_void) {
-    let _ = catch_unwind(AssertUnwindSafe(|| {
+    contain_panic(|| {
         if user.is_null() {
             return;
         }
@@ -109,7 +108,7 @@ unsafe extern "C" fn notify_trampoline(user: *mut c_void) {
         shared.wake_all();
         drop(guard);
         drop(shared);
-    }));
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -299,17 +298,42 @@ impl SessionInner {
         // out-pointer.
         let status = unsafe { sys::parlance_session_poll(self.raw.as_ptr(), timeout, &mut out) };
         let owned = OwnedEvent(out); // freed on every path below
-        drop(call);
-        if status == sys::PARLANCE_ERR_CANCELLED && owned.0.is_null() {
+        // The status becomes an error before `call` is released: leaving the
+        // last call can run set_notify/close, which reset this thread's
+        // last-error message (the detail of a SHUTDOWN or INTERNAL).
+        let result = if status == sys::PARLANCE_ERR_CANCELLED && owned.0.is_null() {
             // parlance_session_wake took effect (we only call it on close).
-            return Err(Error::Closed);
+            Err(Error::Closed)
+        } else {
+            check(status)
+        };
+        drop(call);
+        result?;
+        if owned.0.is_null() {
+            return Ok(None);
         }
-        check(status)?;
-        // SAFETY: on OK, `out` is NULL or a live event we own until `owned` drops.
-        Ok(unsafe { owned.0.as_ref() }.map(|ev| {
-            // SAFETY: the event is live until `owned` is dropped, after this.
-            unsafe { Event::from_raw(ev) }
-        }))
+        // The library allocates `struct_size` bytes, and a library older than
+        // these bindings makes that less than the struct they describe. A
+        // reference to the whole struct would then reach past the allocation,
+        // so the part that exists is copied into a zeroed struct instead. The
+        // pointers in the copy still point into the event.
+        // SAFETY: `owned.0` is a live event we own until `owned` drops. Its
+        // first field is `struct_size`, and that many bytes are readable; no
+        // more than the size of the destination is copied. All-zero bytes are
+        // a valid `parlance_event` (integers, floats and nullable pointers).
+        let ev = unsafe {
+            let have = core::ptr::addr_of!((*owned.0).struct_size).read() as usize;
+            let mut ev = core::mem::MaybeUninit::<sys::parlance_event>::zeroed();
+            core::ptr::copy_nonoverlapping(
+                owned.0.cast::<u8>().cast_const(),
+                ev.as_mut_ptr().cast::<u8>(),
+                have.min(core::mem::size_of::<sys::parlance_event>()),
+            );
+            ev.assume_init()
+        };
+        // SAFETY: the strings and arrays `ev` points at are live until `owned`
+        // is dropped, which is after the conversion copied them.
+        Ok(Some(unsafe { Event::from_raw(&ev) }))
     }
 
     /// One native poll waiting up to `timeout` (None = forever). A close from
@@ -806,6 +830,7 @@ fn ends_quietly(e: &Error) -> bool {
 /// Implements [`futures_core::Stream`]; [`Events::next`] is a dependency-free
 /// shortcut for `StreamExt::next`. It holds only a weak reference: it does not
 /// keep the session open, and ends once every [`Session`] handle is gone.
+#[must_use = "a stream does nothing unless it is polled"]
 pub struct Events {
     session: Weak<SessionInner>,
     /// Kept so the waker registration can be removed after the session is gone.
@@ -901,6 +926,7 @@ impl Drop for Events {
 ///
 /// Holds only a weak reference: it does not keep the session open.
 #[derive(Debug)]
+#[must_use = "an iterator does nothing unless it is advanced"]
 pub struct BlockingEvents {
     session: Weak<SessionInner>,
     done: bool,

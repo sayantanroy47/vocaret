@@ -2,19 +2,48 @@
   "name": "@parlance/composer",
   "version": "0.1.0",
   "description": "Binds a textarea to the Parlance engine: live dictation at the caret, voice commands (replace, delete, new line, lists, scratch that, send it) and suggestion underlines for words the engine was unsure of or rewrote. Zero runtime dependencies.",
+  "keywords": [
+    "dictation",
+    "speech",
+    "speech-to-text",
+    "textarea",
+    "voice-commands",
+    "composer"
+  ],
   "type": "module",
-  "license": "UNLICENSED",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sayantanroy47/parlance.git",
+    "directory": "packages/composer"
+  },
+  "homepage": "https://github.com/sayantanroy47/parlance/tree/main/packages/composer#readme",
+  "bugs": {
+    "url": "https://github.com/sayantanroy47/parlance/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "sideEffects": false,
-  "files": ["dist"],
+  "files": [
+    "dist",
+    "src",
+    "NOTICE"
+  ],
   "exports": {
     ".": {
       "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    }
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
   },
   "scripts": {
     "build": "tsup",
+    "prepack": "npm run build",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   }

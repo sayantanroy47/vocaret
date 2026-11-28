@@ -172,7 +172,24 @@ are suppressed so the install tree holds exactly what the manifest names.
 dist/include/parlance.h
 dist/lib/parlance.lib parlance_parakeet.lib whisper.lib ggml.lib ggml-cpu.lib ggml-base.lib   (lib*.a on Unix)
 dist/lib/parlance-link.txt
+dist/bin/parlance-cli(.exe)                                    (with PARLANCE_BUILD_CLI)
+dist/share/licenses/parlance/LICENSE NOTICE THIRD_PARTY_NOTICES.md
 ```
+
+Ship `share/licenses/parlance/` with anything that contains the library: the
+archives include whisper.cpp/ggml, the Parakeet runtime and the Silero VAD
+model, whose MIT licences require their notices to be kept.
+
+**Which CPUs a build runs on.** There is no run-time SIMD dispatch: the
+whisper.cpp/ggml objects are compiled for `PARLANCE_X86_BASELINE` and use
+those instructions unconditionally. The default, `avx2`, needs AVX2, FMA and
+F16C (Intel Haswell 2013 or later, AMD Zen or later; many Pentium, Celeron
+and Atom laptop CPUs up to about 2020 lack AVX altogether). On a CPU without
+them `parlance_engine_create` returns `PARLANCE_ERR_UNSUPPORTED` and the last
+error names the missing instruction sets, instead of the process dying on an
+illegal instruction. For binaries that must run on such machines build a
+second set with `-DPARLANCE_X86_BASELINE=sse4` (slower) and pick one at
+start-up, e.g. by trying the `avx2` build first.
 
 `lib/parlance-link.txt`, one directive per line, in link order:
 

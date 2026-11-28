@@ -3,12 +3,64 @@
 Dictation for chat composers that knows what your harness knows.
 
 A C++ speech-to-text library with a C interface (`native/`), a safe Rust
-crate on top (`crates/`), and an audio-reactive mic button
-(`packages/mic-button`). This is what a desktop harness embeds.
+crate on top (`crates/`), a textarea binding (`packages/composer`) and an
+audio-reactive mic button (`packages/mic-button`). This is what a desktop
+harness embeds.
 
 (An earlier, browser-only TypeScript generation, `@parlance/core`, `react`,
 `whisper` and its demo, was removed; it is in the git history before this
 change.)
+
+## Install and use
+
+Two npm packages carry the web side of the engine. Both have zero runtime
+dependencies and ship ESM with TypeScript types.
+
+| Package | What it does |
+|---|---|
+| [@parlance/mic-button](packages/mic-button/README.md) | `<parlance-mic>` web component: the mic button, with audio-reactive visuals and presets. |
+| [@parlance/composer](packages/composer/README.md) | Binds a `<textarea>` to the engine's events: live dictation at the caret, voice commands, suggestion underlines. |
+
+```sh
+npm install @parlance/mic-button @parlance/composer
+```
+
+The npm packages do not contain the speech engine. The engine is the native
+library (`native/`) plus one model file. Your application loads it, pushes
+microphone audio into it, and passes its events, state and level to these
+packages. [INTEGRATION.md](INTEGRATION.md) describes that wiring.
+
+### Quick start
+
+```ts
+import '@parlance/mic-button/define';            // registers <parlance-mic>
+import { Composer } from '@parlance/composer';
+
+const mic = document.querySelector('parlance-mic')!;
+const textarea = document.querySelector('textarea')!;
+
+const composer = new Composer(textarea, {
+  vocabulary: () => harnessTerms,   // terms from your app, for suggestions
+  onSend: () => submit(),           // "Send it."
+});
+
+// `toggle` fires on every click; `detail.state` is the mic's state at that moment.
+mic.addEventListener('toggle', (e) => {
+  if ((e as CustomEvent).detail.state === 'idle') {
+    composer.startTake();   // before audio starts: dictation goes at the caret
+    engine.start();
+  } else {
+    engine.stop();          // the rest of the take still arrives through handle()
+  }
+});
+engine.onEvent = (e) => composer.handle(e);   // `engine` is your binding to the native engine
+engine.onState = (s) => (mic.state = s);
+engine.onLevel = (lvl) => mic.setLevel(lvl);
+```
+
+The package READMEs have the full option lists:
+[mic button](packages/mic-button/README.md) (presets, visuals, theming, React)
+and [composer](packages/composer/README.md) (voice commands, suggestions).
 
 ## Native engine
 
@@ -152,3 +204,106 @@ Override the binaries with `PARLANCE_CLI` and `PARLANCE_MODEL`.
 | Linux x64 (g++) | Built and tested under WSL, including thread and address sanitizers. Rust crates not run there. |
 | macOS | Not built or run yet. [.github/workflows/native.yml](.github/workflows/native.yml) builds all three platforms but has never been executed. |
 | GPU | Not a target. CPU only; build options exist but are untested. |
+
+## Development
+
+Requirements: Node.js 22 and npm 10 (the versions CI uses). For the native
+engine you also need CMake, Ninja, a C++17 compiler (MSVC, GCC or Clang) and,
+for `crates/`, a stable Rust toolchain.
+
+```sh
+npm ci              # install every workspace
+npm run build       # build @parlance/mic-button and @parlance/composer (tsup)
+npm run typecheck   # tsc in each workspace
+npm test            # vitest in each workspace (the DOM tests run in jsdom)
+npm run demo        # test bench at http://localhost:5181 (needs parlance-cli, see below)
+```
+
+Build and test the native engine with the commands under
+[Build and test](#build-and-test). On Windows, run them through
+`.tools\dev.cmd` so the MSVC environment is set up.
+
+## Releasing to npm
+
+Releases are manual. The workflow
+[.github/workflows/npm-release.yml](.github/workflows/npm-release.yml) runs
+only when started from the Actions tab; nothing is published on push. The
+native engine is not published to npm.
+
+1. Bump `version` in `packages/mic-button/package.json` or
+   `packages/composer/package.json` (or both) and merge to `main`. npm never
+   accepts a version twice, and the workflow refuses one that already exists.
+2. Open **Actions → npm release → Run workflow**. Pick `package` (`both`,
+   `mic-button` or `composer`) and leave **dry_run** on. The run typechecks,
+   tests and builds, lists each tarball's contents and runs
+   `npm publish --dry-run`. Nothing is uploaded.
+3. Read the log. To publish, run the workflow again with **dry_run** off. The
+   packages are published with npm provenance.
+
+One-time setup: a repository secret `NPM_TOKEN` (an npm automation token with
+publish rights for the `@parlance` scope). Optionally, a GitHub environment
+named `npm` with required reviewers, so a person approves each publish.
+
+If `both` publishes one package and then fails on the other, run the workflow
+again for the package that is missing. The one already on npm is refused.
+
+## Releasing the native library
+
+The engine is distributed as a prebuilt **install tree** per platform: the
+static libraries, `include/parlance.h`, `lib/parlance-link.txt` (what to
+link), `bin/parlance-cli` and the licence texts. A Rust host points
+`PARLANCE_LIB_DIR` at it; a C or C++ host links what the manifest names.
+
+The workflow [.github/workflows/native-release.yml](.github/workflows/native-release.yml)
+builds the trees for Windows, Linux and macOS and attaches the archives, with
+`SHA256SUMS`, to a draft GitHub release. It is manual (Actions → native
+release → Run workflow, with the version from `native/CMakeLists.txt`) and
+has not been run yet; start it once with `create_release` off and read the
+logs. Locally, `cmake --install native/build --prefix <dir>` produces the same
+tree.
+
+x86-64 archives come in two CPU baselines (`avx2` and `sse4`), because the
+library does not choose instructions at run time. On a CPU that lacks what a
+build needs, `parlance_engine_create` returns `PARLANCE_ERR_UNSUPPORTED` and
+names the missing instruction sets. See
+[native/README.md](native/README.md#install-tree-and-link-manifest).
+
+### What is never in a release
+
+No speech model is in this repository, in an npm package, in a crate or in a
+native archive. `.gitignore` keeps model files out,
+[.github/workflows/repo-guard.yml](.github/workflows/repo-guard.yml) fails a
+push that contains one, and the native release job refuses an install tree
+with one. The engine loads a model file that you host and ship yourself;
+[models/README.md](models/README.md) names the recommended one, how to
+produce it, its checksum and the attribution its licence requires. A file
+that was cut short in transit is refused at load (`PARLANCE_ERR_MODEL_INVALID`)
+instead of running on partial weights; verify the SHA-256 after a download
+anyway.
+
+### Rust crates
+
+`parlance` and `parlance-sys` build against an install tree
+(`PARLANCE_LIB_DIR`) or build `native/` themselves (feature `vendored`). To
+package them for a registry, the native sources have to be inside the crate:
+
+```sh
+sh crates/parlance-sys/scripts/package-native.sh           # copy native/ into the crate
+cargo package -p parlance-sys --allow-dirty                # then parlance; publish parlance-sys first
+sh crates/parlance-sys/scripts/package-native.sh --clean   # remove the copy again
+```
+
+A crate built this way still fetches whisper.cpp at its pinned commit when it
+compiles (git and network), unless `PARLANCE_WHISPER_DIR` or
+`PARLANCE_LIB_DIR` is set. Neither crate has been published.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+The native library is statically linked with whisper.cpp/ggml, a Parakeet
+runtime vendored from whisper.cpp, and the Silero VAD model, all MIT:
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists them, and it is
+installed with the library (`share/licenses/parlance/`). Ship it with any
+binary that contains the library. Speech model weights are licensed
+separately by their authors.

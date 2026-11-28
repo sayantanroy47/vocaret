@@ -457,7 +457,11 @@ typedef struct parlance_session_config {
     /* ---- Appended in pass 5. ---- */
     /* Cleanup ("polish") stage, PARLANCE_CLEANUP_* bits: rule-based edits of
      * the text, language-aware for English and German. 0 = default
-     * (FILLERS | REPEATS | HYGIENE); PARLANCE_CLEANUP_OFF = none. FINAL
+     * (PARLANCE_CLEANUP_DEFAULT: FILLERS | REPEATS | HYGIENE |
+     * SELF_CORRECTION | SPOKEN_SYMBOLS | COMMANDS; COMMANDS reports a
+     * sentence such as "Send it." as a command instead of text, so a host
+     * that does not apply commands should pass the other bits only);
+     * PARLANCE_CLEANUP_OFF = none. FINAL
      * events get every enabled rule, PARTIALs only FILLERS, HYGIENE and
      * SPOKEN_PUNCTUATION (rules that never change settled text). The event's
      * `text` is the cleaned text, `verbatim_text` the decoder's; removed words
@@ -720,8 +724,10 @@ PARLANCE_API void parlance_event_free(parlance_event *event);
  * timeout 0. fn == NULL removes the hook. When this returns, the previous
  * hook is not running and will never run again. If events are already queued
  * when a hook is installed, it is called once immediately.
- * That immediate call may run on the caller's thread inside set_notify. Hooks
- * are never invoked while holding a lock that poll/push need.
+ * That immediate call may run on the caller's thread inside set_notify, and
+ * so do the calls made by parlance_session_cancel and parlance_session_wake:
+ * do not call those while holding a lock the hook takes. Hooks are never
+ * invoked while holding a lock that poll/push need.
  * On engine destroy each live session's hook is called once, so async hosts
  * wake and see PARLANCE_ERR_SHUTDOWN from poll. The "never runs again"
  * guarantee also holds when set_notify or close returns/runs after shutdown.

@@ -14,7 +14,95 @@
 #include <sys/types.h>
 #endif
 
+#if defined(_M_X64) || defined(__x86_64__) || defined(_M_IX86) || defined(__i386__)
+#define PARLANCE_X86 1
+#if defined(_MSC_VER)
+#include <immintrin.h>
+#include <intrin.h>
+#else
+#include <cpuid.h>
+#endif
+#else
+#define PARLANCE_X86 0
+#endif
+
 namespace parlance {
+
+#if PARLANCE_X86
+namespace {
+
+void cpuid(unsigned leaf, unsigned sub, unsigned r[4]) {
+#if defined(_MSC_VER)
+    int v[4] = {0, 0, 0, 0};
+    __cpuidex(v, static_cast<int>(leaf), static_cast<int>(sub));
+    for (int i = 0; i < 4; ++i) r[i] = static_cast<unsigned>(v[i]);
+#else
+    unsigned a = 0, b = 0, c = 0, d = 0;
+    __cpuid_count(leaf, sub, a, b, c, d);
+    r[0] = a;
+    r[1] = b;
+    r[2] = c;
+    r[3] = d;
+#endif
+}
+
+// XCR0: which register states the OS saves. Only valid when CPUID reports
+// OSXSAVE (the instruction faults otherwise).
+uint64_t xcr0() {
+#if defined(_MSC_VER)
+    return _xgetbv(0);
+#else
+    unsigned eax = 0, edx = 0;
+    __asm__ volatile(".byte 0x0f, 0x01, 0xd0" : "=a"(eax), "=d"(edx) : "c"(0)); // xgetbv, without -mxsave
+    return (static_cast<uint64_t>(edx) << 32) | eax;
+#endif
+}
+
+} // namespace
+#endif
+
+std::string missing_cpu_features(const char *baseline) {
+#if PARLANCE_X86
+    const std::string b = baseline ? baseline : "";
+    const int level = b == "avx2" ? 2 : b == "avx" ? 1 : b == "sse4" ? 0 : -1;
+    if (level < 0) return "";
+    unsigned r[4] = {0, 0, 0, 0};
+    cpuid(0, 0, r);
+    const unsigned max_leaf = r[0];
+    if (max_leaf < 1) return "SSE4.2";
+    cpuid(1, 0, r);
+    const unsigned ecx = r[2];
+    const bool sse42 = (ecx & (1u << 20)) != 0;
+    const bool fma = (ecx & (1u << 12)) != 0;
+    const bool osxsave = (ecx & (1u << 27)) != 0;
+    const bool avx = (ecx & (1u << 28)) != 0;
+    const bool f16c = (ecx & (1u << 29)) != 0;
+    // AVX needs the OS to save the XMM and YMM state (XCR0 bits 1 and 2).
+    const bool ymm = osxsave && (xcr0() & 0x6) == 0x6;
+    bool avx2 = false;
+    if (max_leaf >= 7) {
+        cpuid(7, 0, r);
+        avx2 = (r[1] & (1u << 5)) != 0;
+    }
+    std::string missing;
+    auto need = [&missing](bool have, const char *name) {
+        if (have) return;
+        if (!missing.empty()) missing += ", ";
+        missing += name;
+    };
+    need(sse42, "SSE4.2");
+    if (level >= 1) need(avx && ymm, "AVX");
+    if (level >= 2) {
+        need(avx2 && ymm, "AVX2");
+        need(fma && ymm, "FMA");
+        need(f16c && ymm, "F16C");
+    }
+    return missing;
+#else
+    (void)baseline;
+    return "";
+#endif
+}
 
 int physical_cores() {
     int logical = static_cast<int>(std::thread::hardware_concurrency());

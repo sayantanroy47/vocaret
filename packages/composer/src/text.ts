@@ -165,6 +165,9 @@ export function findSpoken(doc: string, spoken: string, caret: number): { start:
       while (k < pieces.length && pieces[k].droppable && pieces[k].text !== target[t]) k++;
       if (k >= pieces.length) break;
       const p = pieces[k].text;
+      // Short words match exactly or not at all: "it" and "at" share a sound
+      // key, and "Replace it with ..." must not rewrite an "at".
+      if (target[t].length < 4 && p !== target[t]) break;
       const s = p === target[t] ? 1 : Math.max(similarity(p, target[t]), tPhon[t] && tPhon[t] === phoneticKey(p) ? 0.85 : 0);
       if (s < 0.75) break;
       score += s;

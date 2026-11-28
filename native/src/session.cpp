@@ -258,12 +258,15 @@ parlance_status Session::finish() {
         if (cancelled || finishing || state == PARLANCE_STATE_FINISHED) return PARLANCE_ERR_INVALID_STATE;
         finishing = true;
         finish_wall_ms = now_ms();
-        level.clear(); // no more audio: the meter shows silence
         speech_prob.store(0);
         {
             InLock lk2(*this);
             accepting = false;
             in_finishing = true;
+            // No more audio: the meter shows silence. Cleared under in_m, after
+            // `accepting` is off, so a push slice cannot publish concurrently
+            // (the level seqlock has one writer at a time).
+            level.clear();
         }
         update_state_locked();
     }
@@ -331,9 +334,9 @@ parlance_status Session::cancel() {
             accepting = false;
             in_finishing = false;
             in_epoch = epoch;
+            level.clear(); // under in_m, like reset() and finish()
         }
         speech_prob.store(0);
-        level.clear();
         EventSpec ev;
         ev.kind = PARLANCE_EVENT_CANCELLED;
         ev.utterance_id = last_utt_id;

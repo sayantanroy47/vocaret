@@ -37,7 +37,9 @@ private:
 [[noreturn]] void fail(parlance_status status, const std::string &message);
 
 // Thread-local "last error" used by parlance_last_error_message.
-void set_last_error(const std::string &message);
+// Neither overload throws: an error path must never raise across the C API.
+void set_last_error(const std::string &message) noexcept;
+void set_last_error(const char *message) noexcept; // NULL = empty
 const char *last_error();
 
 // ---------------------------------------------------------------- UTF-8 ----

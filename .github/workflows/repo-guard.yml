@@ -1,0 +1,25 @@
+# Fails when speech model weights or other large binaries are committed.
+#
+# Model files are never part of this repository (models/README.md says where
+# they come from). .gitignore already keeps them out; this catches a forced
+# add. The single allowed model file is the 885 KB voice-activity model that
+# is compiled into the library.
+name: repo guard
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  no-model-files:
+    name: no model weights, no large files
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check tracked files
+        shell: bash
+        run: bash .github/scripts/check-tracked-files.sh

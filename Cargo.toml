@@ -6,7 +6,9 @@ members = ["crates/*"]
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.77"
-license = "MIT OR Apache-2.0"
+license = "Apache-2.0"
+repository = "https://github.com/sayantanroy47/parlance"
+homepage = "https://github.com/sayantanroy47/parlance"
 
 [workspace.dependencies]
 parlance-sys = { path = "crates/parlance-sys", version = "0.1.0", default-features = false }

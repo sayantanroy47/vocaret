@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "description": "Parlance web tooling: the <parlance-mic> mic button and a test page for the native engine (apps/demo). The engine is native/ and crates/.",
-  "license": "UNLICENSED",
+  "license": "Apache-2.0",
   "workspaces": [
     "packages/mic-button",
     "packages/composer",

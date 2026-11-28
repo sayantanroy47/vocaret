@@ -140,21 +140,42 @@ double threshold_for(float conf) {
 
 struct Term {
     std::string text;            // as given
+    std::string surface;         // lower-case ASCII, no spaces: set for terms whose key lost a '+' or '#'
     std::string key;             // normalised, no spaces
     std::string phon;            // phonetic_key(key)
     std::vector<std::string> parts;
     std::string first, last;     // normalised first/last part
 };
 
-// Trailing punctuation of a recognised word ("Dockerfiler," -> ",").
+// Trailing punctuation of a recognised word ("Dockerfiler," -> ","), closing
+// brackets and quotes included ("(postgres)." -> ").").
 std::string trailing_punct(const std::string &w) {
     size_t e = w.size();
     while (e > 0) {
         const char c = w[e - 1];
-        if (c == '.' || c == ',' || c == '!' || c == '?' || c == ';' || c == ':') --e;
+        if (c == '.' || c == ',' || c == '!' || c == '?' || c == ';' || c == ':' || c == ')' || c == ']' ||
+            c == '}' || c == '"' || c == '\'')
+            --e;
         else break;
     }
     return w.substr(e);
+}
+
+// Opening brackets and quotes before a recognised word ("(postgres" -> "(").
+std::string leading_punct(const std::string &w) {
+    size_t b = 0;
+    while (b < w.size() && (w[b] == '(' || w[b] == '[' || w[b] == '{' || w[b] == '"' || w[b] == '\'')) ++b;
+    return b < w.size() ? w.substr(0, b) : std::string();
+}
+
+// Lower-case ASCII without spaces: "C++" -> "c++".
+std::string ascii_surface(const std::string &s) {
+    std::string out;
+    for (const char c : s) {
+        if (c == ' ') continue;
+        out += (c >= 'A' && c <= 'Z') ? static_cast<char>(c + 32) : c;
+    }
+    return out;
 }
 
 } // namespace
@@ -172,6 +193,9 @@ int correct_vocabulary(std::vector<Word> &words, const std::vector<std::string> 
             t.last = w.norm;
         }
         t.phon = phonetic_key(t.key);
+        // "C++" and "C#" normalise to "c": such a term matches only where the
+        // text has the symbols too, or every "C" would become "C++".
+        if (v.find_first_of("+#") != std::string::npos) t.surface = ascii_surface(v);
         if (!t.key.empty()) terms.push_back(std::move(t));
     }
     int replaced = 0;
@@ -199,6 +223,15 @@ int correct_vocabulary(std::vector<Word> &words, const std::vector<std::string> 
                 if (n >= 2 && ((is_function_word_en(first) && first != t.first) ||
                                (is_function_word_en(w.norm) && w.norm != t.last)))
                     continue;
+                if (!t.surface.empty()) {
+                    std::string said;
+                    for (size_t q = 0; q < n; ++q) said += words[i + q].text;
+                    said = ascii_surface(said);
+                    const std::string lp = leading_punct(said), tp = trailing_punct(said);
+                    if (said.size() < lp.size() + tp.size() ||
+                        said.substr(lp.size(), said.size() - lp.size() - tp.size()) != t.surface)
+                        continue;
+                }
                 if (cand == t.key) {
                     if (!best || 1.0 > best_sim || (1.0 == best_sim && n < best_n)) {
                         best = &t;
@@ -232,7 +265,14 @@ int correct_vocabulary(std::vector<Word> &words, const std::vector<std::string> 
         // Already the term, spelled as the user wrote it: just flag it.
         std::string current;
         for (size_t k = 0; k < best_n; ++k) current += (k ? " " : "") + words[i + k].text;
-        const std::string punct = trailing_punct(words[i + best_n - 1].text);
+        // Punctuation around the heard words stays: "(postgres)." -> "(Postgres).".
+        // A term that itself ends in such a character ("C++") keeps only what
+        // follows the term in the text.
+        std::string punct = trailing_punct(words[i + best_n - 1].text);
+        const std::string own = trailing_punct(best->text);
+        if (!own.empty() && punct.size() >= own.size() && punct.compare(0, own.size(), own) == 0)
+            punct.erase(0, own.size());
+        const std::string lead = leading_punct(words[i].text);
         std::vector<Word> repl;
         const int32_t t0 = words[i].t0_ms, t1 = words[i + best_n - 1].t1_ms;
         float conf = 0;
@@ -241,7 +281,7 @@ int correct_vocabulary(std::vector<Word> &words, const std::vector<std::string> 
         const size_t np = best->parts.size();
         for (size_t k = 0; k < np; ++k) {
             Word w;
-            w.text = best->parts[k] + (k + 1 == np ? punct : std::string());
+            w.text = (k == 0 ? lead : std::string()) + best->parts[k] + (k + 1 == np ? punct : std::string());
             w.sep = k == 0 ? words[i].sep : " ";
             w.t0_ms = t0 >= 0 && t1 >= t0 ? t0 + int32_t((t1 - t0) * int64_t(k) / int64_t(np)) : -1;
             w.t1_ms = t0 >= 0 && t1 >= t0 ? t0 + int32_t((t1 - t0) * int64_t(k + 1) / int64_t(np)) : -1;
@@ -251,9 +291,10 @@ int correct_vocabulary(std::vector<Word> &words, const std::vector<std::string> 
             repl.push_back(std::move(w));
         }
         fill_norms(repl);
-        const bool changed = current != best->text + punct;
+        const bool changed = current != lead + best->text + punct;
         if (changed) {
-            std::string heard = current.substr(0, current.size() - punct.size());
+            std::string heard = current.substr(0, current.size() - std::min(current.size(), punct.size()));
+            if (heard.size() >= lead.size()) heard.erase(0, lead.size());
             repl.front().original = heard;
         }
         words.erase(words.begin() + static_cast<std::ptrdiff_t>(i),
