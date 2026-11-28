@@ -159,6 +159,40 @@ export interface StyleLayers {
   preset?: MicPresetName;
 }
 
+/** `detail` of the `toggle` event fired by `<parlance-mic>`. */
+export interface MicToggleDetail {
+  /**
+   * True when the click asks to start (the state was `idle` or `error`),
+   * false when it asks to stop (`listening`, `speech` or `finalizing`).
+   */
+  on: boolean;
+  /** The state at click time. */
+  state: MicState;
+}
+
+/** The `toggle` event: does not bubble; listen on the element itself. */
+export type MicToggleEvent = CustomEvent<MicToggleDetail>;
+
+/**
+ * Localisable strings. Every key is optional when set through `labels`;
+ * unset keys keep the English default (`MIC_DEFAULT_LABELS`).
+ */
+export interface MicLabels {
+  /** Accessible name of the button. The `label` attribute wins over this. Default "Dictate". */
+  label: string;
+  /** Status text (described-by) per state. `idle` defaults to empty. */
+  idle: string;
+  listening: string;
+  speech: string;
+  finalizing: string;
+  error: string;
+  disabled: string;
+  /** Announced (polite live region) when a take starts. Default "Listening". */
+  started: string;
+  /** Announced when the button returns to idle after a take or an error. Default "Stopped". */
+  stopped: string;
+}
+
 export interface RendererOptions extends StyleLayers {
   /** Pause the loop while the canvas is off-screen or the tab is hidden (default true). */
   autoPause?: boolean;
@@ -171,6 +205,12 @@ export interface RendererOptions extends StyleLayers {
   onExtent?: (width: number, anchor: 'left' | 'right' | 'center') => void;
   /** Called after the style has been re-resolved (CSS, attributes, theme or scheme changed). */
   onChange?: () => void;
+  /**
+   * Called when the canvas is resized or re-anchored (see `box`). The backing
+   * store is sized to what is drawn, so it grows when the pill opens and
+   * shrinks when it has closed. Hosts that mount their own `<canvas>` re-position it here.
+   */
+  onLayout?: (box: CanvasBox) => void;
 }
 
 /** Where the renderer's canvas sits relative to the button's top-left corner. */

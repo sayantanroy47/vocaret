@@ -1,6 +1,15 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { MIC_PRESETS, RibbonRenderer, defineParlanceMic, type MicLevel, type ParlanceMicElement } from '../src';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  MIC_DEFAULT_LABELS,
+  MIC_PRESETS,
+  ParlanceMicElement,
+  RibbonRenderer,
+  defineParlanceMic,
+  type MicLevel,
+  type MicState,
+  type MicToggleEvent,
+} from '../src';
 
 beforeAll(() => {
   // jsdom has no canvas; the renderer already copes with a null context.
@@ -77,6 +86,113 @@ describe('RibbonRenderer', () => {
     r.destroy();
     expect(box.style.position).toBe('');
     expect(box.querySelector('canvas')).toBeNull();
+  });
+});
+
+const mount = (attrs: Record<string, string> = {}) => {
+  defineParlanceMic();
+  const el = document.createElement('parlance-mic');
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  document.body.append(el);
+  return el;
+};
+const liveRegion = (el: Element) => el.shadowRoot!.querySelector('[aria-live="polite"]')!;
+
+describe('toggle event', () => {
+  it('does not bubble, and says whether the click starts or stops', () => {
+    const wrapper = document.createElement('details');
+    document.body.append(wrapper);
+    const el = mount();
+    wrapper.append(el);
+    let ancestor = 0;
+    wrapper.addEventListener('toggle', () => ancestor++);
+    document.addEventListener('toggle', () => ancestor++);
+    const seen: { on: boolean; state: MicState; bubbles: boolean }[] = [];
+    el.addEventListener('toggle', (e: MicToggleEvent) => seen.push({ ...e.detail, bubbles: e.bubbles }));
+    for (const s of ['idle', 'listening', 'speech', 'finalizing', 'error'] as const) {
+      el.state = s;
+      button(el).click();
+    }
+    expect(ancestor).toBe(0);
+    expect(seen).toEqual([
+      { on: true, state: 'idle', bubbles: false },
+      { on: false, state: 'listening', bubbles: false },
+      { on: false, state: 'speech', bubbles: false },
+      { on: false, state: 'finalizing', bubbles: false },
+      { on: true, state: 'error', bubbles: false },
+    ]);
+  });
+});
+
+describe('labels and announcements', () => {
+  it('localises the accessible name and the status texts; the label attribute wins', () => {
+    const el = mount();
+    el.labels = { label: 'Diktieren', listening: 'Hört zu', speech: 'Sprache erkannt' };
+    expect(button(el).getAttribute('aria-label')).toBe('Diktieren');
+    el.state = 'speech';
+    expect(el.shadowRoot!.getElementById('status')!.textContent).toBe('Sprache erkannt');
+    el.setAttribute('label', 'Dictée');
+    expect(button(el).getAttribute('aria-label')).toBe('Dictée');
+    el.removeAttribute('label');
+    expect(el.label).toBe('Diktieren');
+    el.labels = null;
+    expect(el.labels).toEqual(MIC_DEFAULT_LABELS);
+    expect(button(el).getAttribute('aria-label')).toBe('Dictate');
+  });
+
+  it('announces coarse transitions only, politely', () => {
+    const el = mount();
+    const live = liveRegion(el);
+    expect(live.getAttribute('role')).toBe('status');
+    expect(live.textContent).toBe(''); // the initial state is not announced
+    const said: string[] = [];
+    const log = () => said.push(live.textContent ?? '');
+    for (const s of ['listening', 'speech', 'listening', 'speech', 'finalizing', 'idle', 'error', 'idle', 'disabled', 'idle'] as const) {
+      const before = live.textContent;
+      el.state = s;
+      if (live.textContent !== before) log();
+    }
+    expect(said).toEqual(['Listening', 'Transcribing', 'Stopped', 'Microphone error', 'Stopped']);
+  });
+
+  it('announces with the localised strings', () => {
+    const el = mount();
+    el.labels = { started: 'Aufnahme läuft', stopped: 'Beendet' };
+    el.state = 'listening';
+    expect(liveRegion(el).textContent).toBe('Aufnahme läuft');
+    el.state = 'idle';
+    expect(liveRegion(el).textContent).toBe('Beendet');
+  });
+});
+
+describe('diagnostics', () => {
+  it('warns once for an unknown preset and an unknown state', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const el = mount({ preset: 'shiny' });
+    el.setAttribute('preset', 'flat');
+    el.setAttribute('preset', 'shiny');
+    el.setAttribute('state', 'recording');
+    el.setAttribute('state', 'idle');
+    el.setAttribute('state', 'recording');
+    const msgs = warn.mock.calls.map((c) => String(c[0]));
+    expect(msgs.filter((m) => m.includes('preset="shiny"'))).toHaveLength(1);
+    expect(msgs.filter((m) => m.includes('state="recording"'))).toHaveLength(1);
+    expect(el.preset).toBe('default');
+    expect(el.state).toBe('idle');
+    warn.mockRestore();
+  });
+
+  it('warns when the tag is already defined by another class', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    customElements.define('other-mic', class extends HTMLElement {});
+    defineParlanceMic('other-mic');
+    defineParlanceMic(); // same package: silent
+    defineParlanceMic('own-mic');
+    defineParlanceMic('own-mic');
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain('<other-mic> is already defined by another class');
+    expect(customElements.get('own-mic')!.prototype).toBeInstanceOf(ParlanceMicElement);
+    warn.mockRestore();
   });
 });
 

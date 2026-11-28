@@ -15,6 +15,11 @@ export class History implements Visual {
   /** Pixels travelled since the newest column was pushed. */
   private acc = 0;
 
+  reset(): void {
+    this.cols.fill(0);
+    this.acc = 0;
+  }
+
   advance(dt: number, v: VizCtx): void {
     const step = v.barW + v.barGap;
     this.acc += dt * SCROLL * v.speed;
@@ -42,11 +47,11 @@ export class History implements Visual {
       let y: number;
       let hgt: number;
       if (v.mirror) {
-        const hh = Math.max(1, val * hmax);
+        const hh = Math.max(w / 2, val * hmax);
         y = -hh;
         hgt = hh * 2;
       } else {
-        hgt = Math.max(1.5, val * 2 * hmax);
+        hgt = Math.max(w, val * 2 * hmax);
         y = hmax - hgt;
       }
       const x = side > 0 ? d0 : -(d0 + w);

@@ -5,6 +5,7 @@ export type {
   MicFill,
   MicIcon,
   MicIconSide,
+  MicLabels,
   MicLevel,
   MicMotion,
   MicOpen,
@@ -12,6 +13,8 @@ export type {
   MicState,
   MicStyle,
   MicTheme,
+  MicToggleDetail,
+  MicToggleEvent,
   MicVariant,
   MicVisual,
   RendererOptions,
@@ -48,6 +51,6 @@ export {
 } from './options';
 export { MicRenderer } from './renderer';
 export { RibbonRenderer, createRenderer } from './variants/index';
-export { ParlanceMicElement, defineParlanceMic } from './element';
+export { MIC_DEFAULT_LABELS, ParlanceMicElement, defineParlanceMic, type ParlanceMicEventMap } from './element';
 export { MIC_GLYPH, MIC_GLYPH_SVG } from './glyph';
 export { LIGHT as DEFAULT_LIGHT_PALETTE, DARK as DEFAULT_DARK_PALETTE } from './color';

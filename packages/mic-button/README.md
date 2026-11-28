@@ -15,7 +15,7 @@ Demo: `npm run demo -w @parlance/mic-button`, then open http://localhost:5179. I
 <script type="module">
   import '@parlance/mic-button/define'; // registers <parlance-mic>
   const mic = document.querySelector('parlance-mic');
-  mic.addEventListener('toggle', () => engine.toggle());
+  mic.addEventListener('toggle', (e) => (e.detail.on ? engine.start() : engine.stop())); // on the element: it does not bubble
   engine.onState = (s) => (mic.state = s);       // 'idle' | 'listening' | 'speech' | 'finalizing' | 'error' | 'disabled'
   engine.onLevel = (lvl) => mic.setLevel(lvl);   // every frame; cheap, values are copied
 </script>
@@ -49,7 +49,9 @@ el.options = { visual: 'line', accent: '#e2552b', lineWidth: 2 };
 
 Changing any route updates the live element without re-creating it. CSS custom properties are read when the element connects, after any option change, and on `refreshTheme()`. Call `refreshTheme()` if an ancestor's custom properties change without touching the element (for example a theme class).
 
-**Validation.** Numbers are clamped to their range (the table shows it). Unknown enum values and malformed numbers are ignored. Each distinct problem is reported once with `console.warn`. Attribute and option changes never throw.
+**Validation.** Numbers are clamped to their range (the table shows it). Unknown enum values, malformed numbers, an unknown `preset` (renders `default`) and an unknown `state` (treated as `idle`) are ignored. Each distinct problem is reported once with `console.warn`. Attribute and option changes never throw. `defineParlanceMic()` also warns when the tag is already registered by another class, which usually means two copies of this package are on the page.
+
+**Colours** accept anything CSS does, resolved in the element's context: `#hex`, `rgb()`, `oklch()`, named colours, `var(--brand)`, `currentColor` (the element's `color`) and system colours. A `var()` that resolves to nothing falls back to the theme colour with a warning.
 
 ## Presets
 
@@ -72,13 +74,13 @@ All six share the pill, the disc, the spinner and the states. Each reads the lev
 | `visual` | what it draws | level data it reads | options it uses |
 | --- | --- | --- | --- |
 | `strands` | Three flowing ribbons, one per band group. The original look. | bands (low, mid, high) and rms for speed | `speed`, `gain` |
-| `bars` | Rounded bars on the midline. | the 8 bands, interpolated to `bar-count` | `bar-count`, `bar-width`, `bar-gap`, `bar-radius`, `gain`, `smoothing`, `mirror` |
+| `bars` | Rounded bars on the midline. When `bar-count` bars do not fit, fewer are drawn at full width (never hairlines). | the 8 bands, interpolated to the bars drawn | `bar-count`, `bar-width`, `bar-gap`, `bar-radius`, `gain`, `smoothing`, `mirror` |
 | `line` | One continuous oscilloscope-like trace that scrolls away from the mic. | rms envelope with a band-weighted waveform | `line-width`, `smoothing`, `gain`, `speed`, `mirror` |
 | `dots` | Dots emitted at the mic and carried away. | rms sets each dot's size and opacity when emitted | `bar-width`, `bar-count` (spacing), `speed`, `mirror` |
 | `history` | Voice-memo scroll: columns enter at the mic and fade as they leave. | rms, one column per step | `bar-width`, `bar-gap`, `bar-radius`, `gain`, `speed`, `mirror` |
-| `meter` | Segmented level meter with a peak-hold marker. | rms (lit segments), peak (hold marker) | `bar-count` (segments), `bar-gap`, `bar-radius`, `gain`, `speed` |
+| `meter` | Segmented level meter with a peak-hold segment. | rms (lit segments), peak (held segment) | `bar-count` (segments), `bar-gap`, `bar-radius`, `gain`, `speed` |
 
-`mirror: true` (default) is symmetric around the midline; `false` grows from the bottom. `expand: 'center'` draws each visual on both sides of the mic.
+`mirror: true` (default) is symmetric around the midline; `false` grows from the bottom. `expand: 'center'` draws each visual on both sides of the mic. Every visual starts empty at the beginning of a take (when the state enters `listening` or `speech`): nothing from the previous take is shown.
 
 ## Options
 
@@ -157,13 +159,16 @@ Notes:
 
 ## React
 
+`@parlance/mic-button/react` is a types-only entry: import it once and `<parlance-mic>` type-checks in TSX with React 18 and 19 (attributes from the option table, `state`, `preset`, `label`, and the `options`, `labels` and `level` properties). No `IntrinsicElements` declaration of your own is needed.
+
 ```tsx
 import { useEffect, useRef } from 'react';
-import { defineParlanceMic, MIC_PRESETS, type ParlanceMicElement, type MicState, type MicLevel } from '@parlance/mic-button';
+import type {} from '@parlance/mic-button/react';
+import { defineParlanceMic, MIC_PRESETS, type ParlanceMicElement, type MicState, type MicLevel, type MicToggleEvent } from '@parlance/mic-button';
 defineParlanceMic();
 
 export function Mic({ state, onToggle, subscribeLevel }: {
-  state: MicState; onToggle: () => void; subscribeLevel: (cb: (l: MicLevel) => void) => () => void;
+  state: MicState; onToggle: (e: MicToggleEvent) => void; subscribeLevel: (cb: (l: MicLevel) => void) => () => void;
 }) {
   const ref = useRef<ParlanceMicElement>(null);
   useEffect(() => {
@@ -181,7 +186,7 @@ export function Mic({ state, onToggle, subscribeLevel }: {
 }
 ```
 
-With React 18, declare `parlance-mic` in `JSX.IntrinsicElements`; React 19 passes attributes through natively.
+React 19 sets `options`, `labels` and `level` as properties when passed as props; with React 18 set them through the ref, as above. Attach `toggle` with `addEventListener` on the element (it does not bubble, so delegated handlers do not see it).
 
 ## Without the custom element
 
@@ -191,6 +196,7 @@ const r = new RibbonRenderer().mount(containerDiv, {
   preset: 'glass',
   js: { visual: 'bars', barCount: 8 },   // JS layer (highest precedence)
   onExtent: (width, anchor) => { /* hit area: 'left' | 'right' | 'center' */ },
+  onLayout: (box) => { /* the canvas was resized: re-position your own <canvas> with box */ },
 });
 r.update(level, 'speech');   // or r.setLevel(level) / r.setState(state)
 r.setStyle({ preset: 'neon', js: { visual: 'bars', barCount: 8 } });  // replaces all three layers: pass again what should stay
@@ -198,15 +204,35 @@ r.refresh();                     // re-read --parlance-mic-* custom properties
 r.destroy();
 ```
 
-`mount()` accepts a container (a canvas is created and positioned over it) or your own `<canvas>` (then position it with `r.box`). Each renderer runs one `requestAnimationFrame` loop that stops once idle, error or disabled has settled, when the tab is hidden, and when the canvas is off-screen (IntersectionObserver). Levels are interpolated internally, so a host feeding 20-30 Hz still renders fluidly at display rate.
+`mount()` accepts a container (a canvas is created and positioned over it) or your own `<canvas>` (then position it with `r.box`, and again in `onLayout`: the canvas grows when the pill opens and shrinks after it closes). Each renderer runs one `requestAnimationFrame` loop that stops once idle, error or disabled has settled, when the tab is hidden, and when the canvas is off-screen (IntersectionObserver). Under reduced motion it also stops while recording or transcribing once the picture is static; a changed level wakes it. Levels are interpolated internally, so a host feeding 20-30 Hz still renders fluidly at display rate.
 
 ## Events and properties
 
-Events: `toggle` (bubbles, composed; `detail.state` is the state at click time) on click, Space or Enter.
+Events: `toggle` (`MicToggleEvent`, a `CustomEvent<MicToggleDetail>`) on click, Space or Enter. It does **not** bubble: listen on the element. `detail.on` is `true` when the click asks to start (the state was `idle` or `error`) and `false` when it asks to stop (`listening`, `speech` or `finalizing`); `detail.state` is the state at click time. A disabled button fires nothing. `addEventListener('toggle', ...)` is typed on `ParlanceMicElement`.
 
-Properties: `state`, `label` (aria-label, default "Dictate"), `disabled`, `level` (same as `setLevel()`), `options` (JS layer), `preset`, `size` and `theme` (the resolved values), `resolvedStyle` (the full resolved style), `variant` (always `'ribbon'`). Methods: `setLevel()`, `setOptions()`, `refreshTheme()`.
+Properties: `state`, `label` (aria-label, default "Dictate"), `labels` (localised strings, below), `disabled`, `level` (same as `setLevel()`), `options` (JS layer), `preset`, `size` and `theme` (the resolved values), `resolvedStyle` (the full resolved style), `variant` (always `'ribbon'`). Methods: `setLevel()`, `setOptions()`, `refreshTheme()`.
 
-The inner button carries `aria-pressed` (listening/speech), `aria-busy` (finalizing) and a described-by status text ("Listening", "Transcribing", "Microphone error", ...).
+The inner button carries `aria-pressed` (listening/speech), `aria-busy` (finalizing) and a described-by status text for the current state. A separate polite live region announces the coarse transitions only: a take started, transcribing, back to idle, error. The `listening` <-> `speech` flips (every pause while dictating) and becoming `disabled` are not announced, and nothing is announced when the element first connects.
+
+**Localising.** `labels` takes a partial object; unset keys keep the English defaults (`MIC_DEFAULT_LABELS`). The `label` attribute wins over `labels.label`.
+
+```js
+mic.labels = {
+  label: 'Diktieren',                                               // accessible name
+  listening: 'Hört zu', speech: 'Sprache erkannt', finalizing: 'Wird transkribiert',
+  error: 'Mikrofonfehler', disabled: 'Nicht verfügbar', idle: '',   // status text per state
+  started: 'Aufnahme läuft', stopped: 'Beendet',                    // announcements
+};
+```
+
+| key | default | used for |
+| --- | --- | --- |
+| `label` | Dictate | accessible name |
+| `idle`, `listening`, `speech`, `finalizing`, `error`, `disabled` | (empty), Listening, Hearing speech, Transcribing, Microphone error, Unavailable | status text per state; `finalizing` and `error` are also announced |
+| `started` | Listening | announced when a take starts |
+| `stopped` | Stopped | announced when the button returns to idle after a take or an error |
+
+**Custom elements manifest.** The package ships `custom-elements.json` (declared as `customElements` in `package.json`) for editors, Storybook and linters. It is generated from the option table on build.
 
 ## Feeding from the native engine
 
@@ -248,17 +274,22 @@ All colours come from CSS custom properties (or the matching option). They are r
 
 ## Accessibility
 
-- The control is a native `<button>` with an `aria-label`, `aria-pressed` (recording), `aria-busy` (transcribing) and status text. It is keyboard operable with Space and Enter, has a visible focus ring (`--parlance-mic-focus`), and honours Windows forced colours.
-- Under `prefers-reduced-motion` (or `motion="reduce"`) nothing moves continuously. The level is a ring that fills with loudness, finalizing is a static dashed ring with three dots, and error is a slashed mic. States still cross-fade. `open: 'always'` keeps a static pill.
+- The control is a native `<button>` with an `aria-label`, `aria-pressed` (recording), `aria-busy` (transcribing), status text and a polite live region for the coarse transitions (see [Events and properties](#events-and-properties)). Every string is localisable. It is keyboard operable with Space and Enter and has a visible focus ring (`--parlance-mic-focus`).
+- **Forced colours** (Windows high contrast, `forced-colors: active`): the canvas is drawn with the user's system colours (`ButtonFace` surface, `ButtonText` edge and icon, `Highlight` disc and visual, `HighlightText` icon on the disc, `GrayText` when disabled), flat, with no shadow or glow. The focus ring uses `Highlight`. Switching the mode at runtime repaints.
+- **Reduced motion** (`prefers-reduced-motion`, or `motion="reduce"`): the same picture without movement. The pill opens and closes at once (no spring), the level inside it is a row of segments that only change opacity (whatever the `visual`), finalizing is a static dashed ring with three still dots, and error is a slashed mic without the shake. States still cross-fade. The animation loop sleeps whenever the picture is static.
 - Colour is never the only signal: states differ in shape and motion (a pill, a spinner, a slash), not only in hue.
 
 ## Performance
 
-Canvas 2D, zero runtime dependencies. One animation loop per button; it sleeps when idle, hidden or off-screen, and `fps` caps the frame rate. Data buffers (bars, line samples, history columns, dots, meter hold) are typed arrays allocated once and reused. Colour strings are formatted per frame where the canvas API needs them.
+Canvas 2D, zero runtime dependencies. One animation loop per button; it sleeps when idle, hidden or off-screen (and under reduced motion whenever the picture is static), and `fps` caps the frame rate. Data buffers (bars, line samples, history columns, dots, meter hold) are typed arrays allocated once and reused. Colour strings are formatted per frame where the canvas API needs them.
 
-Library bundle: 14,673 bytes minified and gzipped (`src/index.ts`, esbuild). It was 11,130 bytes before the visuals and options were added.
+The canvas backing store covers what is drawn: the disc while closed, the pill from the moment it starts to open until it has closed (at size 40 and DPR 2: about 98 KB closed, 200 KB open). It is capped at 4 Mi device pixels (16 MB); a very large button at a high DPR renders at a slightly lower scale instead.
+
+Library bundle: 16,430 bytes minified and gzipped (`src/index.ts`, esbuild, gzip -9). It was 14,742 bytes, measured the same way, before the accessibility, forced-colours and colour-resolution work.
 
 ## Migrating from 0.1
+
+- **`toggle` no longer bubbles.** It shares its name with the native `<details>`/popover event, so ancestors' `toggle` listeners fired on every mic click. Listen on the element itself. `detail.on` tells start from stop; `detail.state` is unchanged.
 
 - `variant="aura"` and `variant="halo"` are retired. They fall back to the ribbon with one warning. The aura and halo sources are kept, unbuilt, in `attic/`.
 - `variant="ribbon"` still works and is the only value.

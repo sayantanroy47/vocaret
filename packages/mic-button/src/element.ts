@@ -1,6 +1,18 @@
 import { OPTION_KEYS, attributeName, readAttributes, readOptions, resolveStyle, warnOnce } from './options';
 import { MIC_PRESETS, isPresetName } from './presets';
-import { MIC_STATES, type MicLevel, type MicPresetName, type MicState, type MicStyle, type MicTheme, type MicVariant, type ResolvedStyle } from './types';
+import {
+  MIC_STATES,
+  type MicLabels,
+  type MicLevel,
+  type MicPresetName,
+  type MicState,
+  type MicStyle,
+  type MicTheme,
+  type MicToggleDetail,
+  type MicToggleEvent,
+  type MicVariant,
+  type ResolvedStyle,
+} from './types';
 import { RibbonRenderer } from './variants/ribbon';
 
 const STYLE = `
@@ -43,24 +55,36 @@ button.dark:focus-visible {
   overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
 }
 @media (forced-colors: active) {
-  button { border: 1px solid ButtonText; }
-  button[aria-pressed="true"] { background: Highlight; }
+  /* The canvas draws in system colours; the button stays transparent over it. */
+  button:focus-visible { outline-color: Highlight; }
 }
 `;
 
-const STATUS: Record<MicState, string> = {
+/** English defaults for every string (`labels` overrides them per key). */
+export const MIC_DEFAULT_LABELS: Readonly<MicLabels> = Object.freeze({
+  label: 'Dictate',
   idle: '',
   listening: 'Listening',
   speech: 'Hearing speech',
   finalizing: 'Transcribing',
   error: 'Microphone error',
   disabled: 'Unavailable',
-};
+  started: 'Listening',
+  stopped: 'Stopped',
+});
+
+/** Coarse phases that are announced; listening and speech are one phase. */
+type Phase = 'idle' | 'recording' | 'finalizing' | 'error' | 'disabled';
+const phaseOf = (s: MicState): Phase =>
+  s === 'listening' || s === 'speech' ? 'recording' : (s as Exclude<MicState, 'listening' | 'speech'>);
 
 const Base = (typeof HTMLElement !== 'undefined' ? HTMLElement : class {}) as typeof HTMLElement;
 
 /** Accessor properties a page may have set before the element was defined. */
-const UPGRADE_PROPS = ['options', 'state', 'level', 'disabled', 'label', 'preset', 'variant', 'size', 'theme'] as const;
+const UPGRADE_PROPS = ['options', 'labels', 'state', 'level', 'disabled', 'label', 'preset', 'variant', 'size', 'theme'] as const;
+
+/** Events of `<parlance-mic>`: the element's own `toggle` replaces the native ToggleEvent. */
+export type ParlanceMicEventMap = Omit<HTMLElementEventMap, 'toggle'> & { toggle: MicToggleEvent };
 
 /**
  * `<parlance-mic>`: an audio-reactive dictation toggle.
@@ -70,8 +94,8 @@ const UPGRADE_PROPS = ['options', 'state', 'level', 'disabled', 'label', 'preset
  * `bar-count`, ...), then CSS custom properties (`--parlance-mic-accent`, ...)
  * inherited from ancestors. `preset` sits below all three. See `OPTION_KEYS`.
  *
- * Also: `state`, `label`, `disabled`, `level`. Fires `toggle` (bubbles,
- * composed) on click / Space / Enter.
+ * Also: `state`, `label`, `labels`, `disabled`, `level`. Fires `toggle`
+ * (`MicToggleEvent`, does not bubble) on click / Space / Enter.
  */
 export class ParlanceMicElement extends Base {
   static observedAttributes = ['variant', 'preset', 'state', 'disabled', 'label', 'dir', ...OPTION_KEYS.map(attributeName)];
@@ -79,11 +103,17 @@ export class ParlanceMicElement extends Base {
   private root: ShadowRoot;
   private wrap: HTMLDivElement;
   private btn: HTMLButtonElement;
+  /** Described-by text: the current state, including listening vs speech. */
   private status: HTMLSpanElement;
+  /** Polite live region: coarse transitions only. */
+  private live: HTMLSpanElement;
   private sizeStyle: HTMLStyleElement;
   private renderer: RibbonRenderer | null = null;
   private lastLevel: MicLevel | null = null;
   private js: MicStyle = {};
+  private strings: Partial<MicLabels> = {};
+  /** Last announced phase; null until connected (the initial state is not announced). */
+  private phase: Phase | null = null;
   private upgraded = false;
 
   constructor() {
@@ -101,7 +131,12 @@ export class ParlanceMicElement extends Base {
     this.status.className = 'sr';
     this.status.id = 'status';
     this.btn.setAttribute('aria-describedby', 'status');
-    this.wrap.append(this.btn, this.status);
+    this.live = document.createElement('span');
+    this.live.className = 'sr';
+    this.live.setAttribute('role', 'status');
+    this.live.setAttribute('aria-live', 'polite');
+    this.live.setAttribute('aria-atomic', 'true');
+    this.wrap.append(this.btn, this.status, this.live);
     this.root.append(style, this.sizeStyle, this.wrap);
 
     this.btn.addEventListener('click', this.onClick);
@@ -134,7 +169,7 @@ export class ParlanceMicElement extends Base {
     this.setAttribute('variant', v);
   }
 
-  /** Preset bundle name (see `MIC_PRESETS`). */
+  /** Preset bundle name (see `MIC_PRESETS`). Unknown names warn once and render `default`. */
   get preset(): MicPresetName {
     const p = this.getAttribute('preset');
     return isPresetName(p) ? p : 'default';
@@ -161,6 +196,25 @@ export class ParlanceMicElement extends Base {
     }
     this.js = next as MicStyle;
     this.restyle();
+  }
+
+  /**
+   * Localised strings (accessible name, status texts, announcements). Set a
+   * partial object; unset keys use `MIC_DEFAULT_LABELS`. Reading returns
+   * the complete set in effect. The `label` attribute wins over `labels.label`.
+   */
+  get labels(): MicLabels {
+    return { ...MIC_DEFAULT_LABELS, ...this.strings };
+  }
+  set labels(l: Partial<MicLabels> | null | undefined) {
+    const next: Partial<MicLabels> = {};
+    if (l) {
+      for (const k of Object.keys(MIC_DEFAULT_LABELS) as (keyof MicLabels)[]) {
+        if (typeof l[k] === 'string') next[k] = l[k];
+      }
+    }
+    this.strings = next;
+    this.applyAria();
   }
 
   /** The effective (resolved) style. Named so it does not shadow HTMLElement.style. */
@@ -191,8 +245,9 @@ export class ParlanceMicElement extends Base {
     this.toggleAttribute('disabled', !!v);
   }
 
+  /** Accessible name: the `label` attribute, else `labels.label`, else "Dictate". */
   get label(): string {
-    return this.getAttribute('label') || 'Dictate';
+    return this.getAttribute('label') || this.strings.label || MIC_DEFAULT_LABELS.label;
   }
   set label(v: string) {
     this.setAttribute('label', v);
@@ -229,6 +284,7 @@ export class ParlanceMicElement extends Base {
   connectedCallback() {
     this.upgradeProperties();
     this.mountRenderer();
+    this.phase = phaseOf(this.effectiveState());
   }
 
   /**
@@ -252,6 +308,8 @@ export class ParlanceMicElement extends Base {
   disconnectedCallback() {
     this.renderer?.destroy();
     this.renderer = null;
+    this.phase = null;
+    this.live.textContent = '';
   }
 
   attributeChangedCallback(name: string, oldV: string | null, newV: string | null) {
@@ -264,9 +322,13 @@ export class ParlanceMicElement extends Base {
           }
           break;
         case 'state':
+          if (newV !== null && !MIC_STATES.includes(newV as MicState)) {
+            warnOnce(`state:${newV}`, `state="${newV}" ignored: expected ${MIC_STATES.join(' | ')}. Treated as idle.`);
+          }
+          this.onStateChange();
+          break;
         case 'disabled':
-          this.renderer?.setState(this.effectiveState());
-          this.applyAria();
+          this.onStateChange();
           break;
         case 'label':
           this.applyAria();
@@ -274,8 +336,14 @@ export class ParlanceMicElement extends Base {
         case 'dir':
           this.renderer?.setDirection(this.direction());
           break;
+        case 'preset':
+          if (newV !== null && !isPresetName(newV)) {
+            warnOnce(`preset:${newV}`, `preset="${newV}" ignored: expected ${Object.keys(MIC_PRESETS).join(' | ')}. Using default.`);
+          }
+          this.restyle();
+          break;
         default:
-          // `preset` and every option attribute.
+          // Every option attribute.
           this.restyle();
       }
     } catch (err) {
@@ -287,6 +355,33 @@ export class ParlanceMicElement extends Base {
 
   private effectiveState(): MicState {
     return this.disabled ? 'disabled' : this.state;
+  }
+
+  private onStateChange() {
+    const s = this.effectiveState();
+    this.renderer?.setState(s);
+    this.applyAria();
+    this.announce(s);
+  }
+
+  /**
+   * Announce coarse transitions through the polite live region: a take
+   * started, transcribing, back to idle, error. The listening <-> speech
+   * flips (every pause while dictating) and becoming disabled are not announced.
+   */
+  private announce(s: MicState) {
+    if (this.phase === null) return;
+    const prev = this.phase;
+    const next = phaseOf(s);
+    this.phase = next;
+    if (next === prev) return;
+    const L = this.labels;
+    let msg = '';
+    if (next === 'recording') msg = L.started;
+    else if (next === 'finalizing') msg = L.finalizing;
+    else if (next === 'error') msg = L.error;
+    else if (next === 'idle' && prev !== 'disabled') msg = L.stopped;
+    if (msg) this.live.textContent = msg;
   }
 
   private current(): ResolvedStyle {
@@ -348,13 +443,33 @@ export class ParlanceMicElement extends Base {
     b.setAttribute('aria-pressed', s === 'listening' || s === 'speech' ? 'true' : 'false');
     if (s === 'finalizing') b.setAttribute('aria-busy', 'true');
     else b.removeAttribute('aria-busy');
-    this.status.textContent = STATUS[s];
+    this.status.textContent = this.labels[s];
   }
 
   private onClick = () => {
-    if (this.effectiveState() === 'disabled') return;
-    this.dispatchEvent(new CustomEvent('toggle', { bubbles: true, composed: true, detail: { state: this.state } }));
+    const state = this.effectiveState();
+    if (state === 'disabled') return;
+    const detail: MicToggleDetail = { on: state === 'idle' || state === 'error', state };
+    // Not bubbling: `toggle` is also the native <details>/popover event, and
+    // ancestors listening for that one must not see every mic click.
+    this.dispatchEvent(new CustomEvent<MicToggleDetail>('toggle', { bubbles: false, composed: false, detail }));
   };
+}
+
+// Typed listeners: `el.addEventListener('toggle', (e) => e.detail.on)`.
+export interface ParlanceMicElement {
+  addEventListener<K extends keyof ParlanceMicEventMap>(
+    type: K,
+    listener: (this: ParlanceMicElement, ev: ParlanceMicEventMap[K]) => unknown,
+    options?: boolean | AddEventListenerOptions,
+  ): void;
+  addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+  removeEventListener<K extends keyof ParlanceMicEventMap>(
+    type: K,
+    listener: (this: ParlanceMicElement, ev: ParlanceMicEventMap[K]) => unknown,
+    options?: boolean | EventListenerOptions,
+  ): void;
+  removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
 }
 
 declare global {
@@ -363,8 +478,22 @@ declare global {
   }
 }
 
-/** Register the element (idempotent). */
+/**
+ * Register the element (idempotent). Warns when the tag is already taken by
+ * another class, typically a second copy of this package on the page.
+ */
 export function defineParlanceMic(tag = 'parlance-mic'): void {
   if (typeof customElements === 'undefined') return;
-  if (!customElements.get(tag)) customElements.define(tag, class extends ParlanceMicElement {});
+  const existing = customElements.get(tag);
+  if (!existing) {
+    customElements.define(tag, class extends ParlanceMicElement {});
+    return;
+  }
+  if (existing !== ParlanceMicElement && !(existing.prototype instanceof ParlanceMicElement)) {
+    warnOnce(
+      `define:${tag}`,
+      `<${tag}> is already defined by another class (two copies of @parlance/mic-button?). ` +
+        'Elements use the first definition; dedupe the package so one copy registers the tag.',
+    );
+  }
 }

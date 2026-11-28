@@ -3,7 +3,7 @@ import { drawGlyph } from '../glyph';
 import { clamp, Spring, TAU } from '../motion';
 import { bodyTones, glow, roundRect, slashOf } from '../paint';
 import { MicRenderer, type Frame } from '../renderer';
-import type { MicVisual } from '../types';
+import type { MicState, MicVisual } from '../types';
 import { createVisuals, Ramp, type VizCtx, type Visual } from '../visuals/index';
 
 const SIDE_POS = [1];
@@ -15,6 +15,13 @@ const SIDE_BOTH = [1, -1];
  * inside the pill. Six visuals (strands, bars, line, dots, history, meter) share
  * the pill mechanics. On finalizing the pill springs back to a circle and an arc
  * spinner runs around the disc.
+ *
+ * Reduced motion keeps the same picture without movement: the pill opens and
+ * closes without a spring, the level is a row of segments that only change
+ * opacity, and finalizing is a static dashed ring with three still dots.
+ *
+ * The canvas is sized to what is drawn: a disc while closed, the open pill
+ * from the moment it starts to open until it has closed again.
  */
 export class RibbonRenderer extends MicRenderer {
   readonly variant = 'ribbon' as const;
@@ -22,6 +29,8 @@ export class RibbonRenderer extends MicRenderer {
   private extTarget = 0;
   private lastExtent = -1;
   private pad = 8;
+  /** The backing store currently covers the open pill. */
+  private wide = false;
   private readonly visuals: Record<MicVisual, Visual> = createVisuals();
   private readonly ramp = new Ramp();
   private readonly vz = {} as VizCtx;
@@ -29,7 +38,8 @@ export class RibbonRenderer extends MicRenderer {
   protected layout(S: number) {
     const R = S / 2;
     this.pad = Math.ceil(R * 0.95);
-    const w = Math.ceil(this.openWidth(S) + this.pad * 2);
+    this.wide = this.targetOpen() > 0 || this.ext.x > 0.002;
+    const w = Math.ceil((this.wide ? this.openWidth(S) : S) + this.pad * 2);
     const h = Math.ceil(S + this.pad * 2);
     const cx = this.res.expand === 'center' ? w / 2 : this.growsLeft ? w - this.pad - R : this.pad + R;
     this.lastExtent = -1;
@@ -43,6 +53,21 @@ export class RibbonRenderer extends MicRenderer {
   protected onSnap() {
     this.extTarget = this.targetOpen();
     this.ext.snap(this.extTarget);
+  }
+
+  setState(s: MicState): void {
+    super.setState(s);
+    // Grow the backing store before the pill starts to open.
+    if (this.res && !this.wide && this.targetOpen() > 0) this.resize();
+  }
+
+  protected onTake() {
+    for (const v of Object.values(this.visuals)) v.reset();
+  }
+
+  protected onSettle() {
+    // Shrink back to the disc once the pill has closed.
+    if (this.wide && this.targetOpen() === 0 && Math.abs(this.ext.x) < 0.002) this.resize();
   }
 
   /** Open width in px for diameter S. */
@@ -61,8 +86,8 @@ export class RibbonRenderer extends MicRenderer {
   }
 
   private targetOpen(): number {
+    if (!this.res) return 0;
     if (this.res.open === 'always') return 1;
-    if (this.reduced) return 0;
     return this.state === 'listening' || this.state === 'speech' ? 1 : 0;
   }
 
@@ -86,7 +111,9 @@ export class RibbonRenderer extends MicRenderer {
     const st = this.res;
     const { R, S, pal, dt } = f;
     this.extTarget = this.targetOpen();
-    this.ext.step(this.extTarget, dt, 200, 21);
+    // Reduced motion: the pill is open or closed, never in between.
+    if (f.reduced) this.ext.snap(this.extTarget);
+    else this.ext.step(this.extTarget, dt, 210, 24);
     this.report(f);
     const a = f.active;
     const think = f.finalizing;
@@ -97,9 +124,9 @@ export class RibbonRenderer extends MicRenderer {
     const centred = st.expand === 'center';
     ctx.translate(f.shake, 0);
 
-    const pressK = 1 - 0.05 * f.press;
+    const pressK = 1 - 0.04 * f.press;
     const W = this.width(f);
-    const H = S * pressK * (1 + 0.02 * f.hover * f.idle);
+    const H = S * pressK;
     const open = this.openness(W, S);
     const x0 = centred ? -W / 2 : dir < 0 ? R - W : -R;
     const acc = this.accentNow(f);
@@ -111,10 +138,11 @@ export class RibbonRenderer extends MicRenderer {
 
     // Visual inside the pill. The active visual always advances so it is
     // current when the pill opens again; it only paints while visible.
+    // Reduced motion shows every visual as the static segment row.
     const vis = Math.max(live, think * 0.6);
     const vz = this.vz;
     this.fillViz(vz, ctx, f, W, H, centred, dir, live, think, vis);
-    const visual = this.visuals[st.visual];
+    const visual = f.reduced ? this.visuals.meter : this.visuals[st.visual];
     visual.advance(dt, vz);
     if (vis > 0.003 && vz.len > 0) {
       ctx.save();
@@ -148,30 +176,46 @@ export class RibbonRenderer extends MicRenderer {
       ctx.globalAlpha = 1;
     }
 
-    // Finalizing spinner, revealed as the pill closes (always shown when open='always').
+    // Finalizing indicator, revealed as the pill closes (always shown when open='always').
     const spin = think * (st.open === 'always' ? 1 : 1 - open);
     if (spin > 0.003) {
-      const rr = R * 0.9;
-      const lw = Math.max(1.5, R * 0.09);
+      // Track and arc sit midway between the disc and the surface edge.
+      const lw = Math.max(1.5, R * 0.08);
+      const rr = (discR + R) / 2;
       ctx.lineWidth = lw;
       ctx.lineCap = 'round';
-      ctx.strokeStyle = css(pal.fg, (pal.dark ? 0.16 : 0.1) * spin);
+      ctx.strokeStyle = css(pal.fg, (pal.dark ? 0.18 : 0.12) * spin);
       ctx.beginPath();
       ctx.arc(0, 0, rr, 0, TAU);
       ctx.stroke();
-      const p = f.t / 1.3;
-      const sweep = TAU * (0.08 + 0.5 * (0.5 - 0.5 * Math.cos(TAU * p)));
-      const start = (f.t * TAU) / 1.05 + TAU * 0.25 * Math.sin(TAU * p);
       ctx.strokeStyle = css(acc, spin);
       ctx.beginPath();
-      ctx.arc(0, 0, rr, start, start + sweep);
-      ctx.stroke();
+      if (f.reduced) {
+        // Static: a dashed ring, no rotation.
+        const seg = (TAU * rr) / 12;
+        ctx.setLineDash([seg * 0.45, seg * 0.55]);
+        ctx.arc(0, 0, rr, -Math.PI / 2, Math.PI * 1.5);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else {
+        const p = f.t / 1.3;
+        const sweep = TAU * (0.08 + 0.5 * (0.5 - 0.5 * Math.cos(TAU * p)));
+        const start = (f.t * TAU) / 1.05 + TAU * 0.25 * Math.sin(TAU * p);
+        ctx.arc(0, 0, rr, start, start + sweep);
+        ctx.stroke();
+      }
     }
 
     if (st.icon === 'mic') {
       const glyphCol = mix(pal.fg, pal.onAccent, fillA);
+      // Reduced motion: the mic gives way to three still dots while transcribing.
+      const dots = f.reduced ? think : 0;
       drawGlyph(ctx, 0, 0, R * 0.94 * pressK * (1 - 0.1 * think), css(glyphCol), {
-        slash: slashOf(f),
+        mic: 1 - dots,
+        dots,
+        still: true,
+        // Reduced motion: the slash is there at once instead of being drawn in.
+        slash: f.reduced ? f.error : slashOf(f),
         knock: css(tones.mid),
       });
     }
@@ -217,7 +261,10 @@ export class RibbonRenderer extends MicRenderer {
     const R = f.R;
     const rad = this.radiusPx(H);
     const surfA = clamp(st.surfaceOpacity);
-    const surf = pal.dark ? mix(pal.bg, acc, 0.16 * f.active) : mix(pal.bg, acc, 0.08 * f.active);
+    let surf = pal.dark ? mix(pal.bg, acc, 0.16 * f.active) : mix(pal.bg, acc, 0.08 * f.active);
+    // Hover lifts the surface toward the foreground a little; press deepens it.
+    const touch = f.forced ? 0 : (pal.dark ? 0.07 : 0.045) * f.hover + (pal.dark ? 0.06 : 0.05) * f.press;
+    if (touch > 0.001) surf = mix(surf, pal.fg, touch);
     if (surfA > 0.003) {
       ctx.save();
       if (st.shadow > 0) {
@@ -239,7 +286,8 @@ export class RibbonRenderer extends MicRenderer {
     }
     const bw = st.borderWidth;
     if (bw > 0) {
-      ctx.strokeStyle = pal.border ? css(pal.border) : css(pal.fg, pal.dark ? 0.14 : 0.09);
+      // Default edge: a tint of fg that still holds on a page of the surface's own colour.
+      ctx.strokeStyle = pal.border ? css(pal.border) : css(pal.fg, (pal.dark ? 0.2 : 0.15) + 0.08 * f.hover);
       ctx.lineWidth = bw;
       roundRect(ctx, x0 + bw / 2, -H / 2 + bw / 2, W - bw, H - bw, Math.max(0, rad - bw / 2));
       ctx.stroke();
@@ -265,8 +313,10 @@ export class RibbonRenderer extends MicRenderer {
     vz.H = H;
     vz.R = R;
     vz.near = R * 1.02;
-    vz.far = centred ? W / 2 - H * 0.42 : W - R - H * 0.42;
+    const end = (w: number) => (centred ? w / 2 - H * 0.42 : w - R - H * 0.42);
+    vz.far = end(W);
     vz.len = Math.max(0, vz.far - vz.near);
+    vz.fullLen = Math.max(0, end(this.openWidth(f.S)) - vz.near);
     vz.sides = centred ? SIDE_BOTH : dir < 0 ? SIDE_NEG : SIDE_POS;
     vz.live = live;
     vz.think = think;
@@ -287,17 +337,8 @@ export class RibbonRenderer extends MicRenderer {
   }
 
   protected drawReduced(ctx: CanvasRenderingContext2D, f: Frame): void {
-    // Reduced motion: no spring. An 'always' pill stays open, statically.
-    this.extTarget = this.targetOpen();
-    this.ext.snap(this.extTarget);
-    this.report(f);
-    const W = this.width(f);
-    if (W > f.S + 0.5) {
-      const dir = this.growsLeft ? -1 : 1;
-      const x0 = this.res.expand === 'center' ? -W / 2 : dir < 0 ? f.R - W : -f.R;
-      this.drawSurface(ctx, f, x0, W, f.S, 1, this.accentNow(f));
-    }
-    super.drawReduced(ctx, f);
+    // The same picture without movement: draw() branches on f.reduced.
+    this.draw(ctx, f);
   }
 
   private report(f: Frame) {

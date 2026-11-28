@@ -20,6 +20,8 @@ export interface VizCtx {
   far: number;
   /** near -> far */
   len: number;
+  /** `len` when the pill is fully open. Layouts are fitted to this, so they do not reflow while the pill opens. */
+  fullLen: number;
   /** Sides to paint: [1], [-1] or [1, -1]. */
   sides: readonly number[];
   live: number;
@@ -47,6 +49,28 @@ export interface Visual {
   advance(dt: number, v: VizCtx): void;
   /** Paint one side of the pill (the caller has clipped to the pill). */
   paint(v: VizCtx, side: number): void;
+  /** Forget everything from the previous take (called when a take starts). */
+  reset(): void;
+}
+
+/**
+ * Fit `count` cells of width `w` with gap `gap` into `len`. When they do not
+ * fit, fewer cells are drawn (never hairlines): at least `minW` wide, and at
+ * least two cells. Returns the count, the cell width and the leading offset
+ * that centres the group in `len`.
+ */
+export function fitCells(len: number, count: number, w: number, gap: number, minW = 1.5): { n: number; w: number; offset: number } {
+  let n = Math.max(1, count);
+  let cw = w;
+  if (n * cw + (n - 1) * gap > len) {
+    n = Math.max(1, Math.min(n, Math.floor((len + gap) / (cw + gap))));
+    if (n < 2 && count >= 2) {
+      n = 2;
+      cw = Math.max(minW, (len - gap) / 2);
+    }
+  }
+  const total = n * cw + (n - 1) * gap;
+  return { n, w: cw, offset: Math.max(0, (len - total) / 2) };
 }
 
 const RAMP_N = 16;

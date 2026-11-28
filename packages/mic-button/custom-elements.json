@@ -1,0 +1,743 @@
+{
+  "schemaVersion": "2.1.0",
+  "readme": "README.md",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "dist/index.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "ParlanceMicElement",
+          "tagName": "parlance-mic",
+          "customElement": true,
+          "description": "Audio-reactive dictation toggle. Feed it `state` and `setLevel()` from the speech engine; it fires `toggle` when the user asks to start or stop.",
+          "superclass": {
+            "name": "HTMLElement",
+            "package": "global:"
+          },
+          "attributes": [
+            {
+              "name": "state",
+              "type": {
+                "text": "'idle' | 'listening' | 'speech' | 'finalizing' | 'error' | 'disabled'"
+              },
+              "default": "\"idle\"",
+              "fieldName": "state",
+              "description": "Dictation state as reported by the engine."
+            },
+            {
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "fieldName": "disabled",
+              "description": "Same as state=\"disabled\"."
+            },
+            {
+              "name": "label",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"Dictate\"",
+              "fieldName": "label",
+              "description": "Accessible name. Wins over labels.label."
+            },
+            {
+              "name": "preset",
+              "type": {
+                "text": "'default' | 'flat' | 'mono' | 'outline' | 'glass' | 'neon' | 'compact'"
+              },
+              "default": "\"default\"",
+              "fieldName": "preset",
+              "description": "Bundle of options under every other layer."
+            },
+            {
+              "name": "variant",
+              "type": {
+                "text": "'ribbon'"
+              },
+              "default": "\"ribbon\"",
+              "fieldName": "variant",
+              "description": "Always ribbon; aura and halo are retired."
+            },
+            {
+              "name": "fill",
+              "type": {
+                "text": "'gradient' | 'flat'"
+              },
+              "description": "Gradient or flat. Flat removes every gradient (surface, visual, spinner, glow). Also the `fill` option and `--parlance-mic-fill`.",
+              "default": "\"gradient\""
+            },
+            {
+              "name": "accent",
+              "type": {
+                "text": "string"
+              },
+              "description": "Primary accent. Unset: theme palette. Also the `accent` option and `--parlance-mic-accent`."
+            },
+            {
+              "name": "accent-2",
+              "type": {
+                "text": "string"
+              },
+              "description": "Secondary accent for two-colour visuals (ignored when flat). Unset: theme palette. Also the `accent2` option and `--parlance-mic-accent-2`."
+            },
+            {
+              "name": "bg",
+              "type": {
+                "text": "string"
+              },
+              "description": "Surface colour. Unset: theme palette. Also the `bg` option and `--parlance-mic-bg`."
+            },
+            {
+              "name": "fg",
+              "type": {
+                "text": "string"
+              },
+              "description": "Icon and idle hairline colour. Unset: theme palette. Also the `fg` option and `--parlance-mic-fg`."
+            },
+            {
+              "name": "on-accent",
+              "type": {
+                "text": "string"
+              },
+              "description": "Icon colour on the active disc. Unset: theme palette. Also the `onAccent` option and `--parlance-mic-on-accent`."
+            },
+            {
+              "name": "error",
+              "type": {
+                "text": "string"
+              },
+              "description": "Error colour. Unset: theme palette. Also the `error` option and `--parlance-mic-error`."
+            },
+            {
+              "name": "border",
+              "type": {
+                "text": "string"
+              },
+              "description": "Border colour. Unset: faint tint of fg. Also the `border` option and `--parlance-mic-border`."
+            },
+            {
+              "name": "listening-accent",
+              "type": {
+                "text": "string"
+              },
+              "description": "Accent while listening. Unset: accent. Also the `listeningAccent` option and `--parlance-mic-listening-accent`."
+            },
+            {
+              "name": "speech-accent",
+              "type": {
+                "text": "string"
+              },
+              "description": "Accent while speech is detected. Unset: accent. Also the `speechAccent` option and `--parlance-mic-speech-accent`."
+            },
+            {
+              "name": "finalizing-accent",
+              "type": {
+                "text": "string"
+              },
+              "description": "Accent while finalizing. Unset: accent. Also the `finalizingAccent` option and `--parlance-mic-finalizing-accent`."
+            },
+            {
+              "name": "surface-opacity",
+              "type": {
+                "text": "number"
+              },
+              "description": "Surface opacity. 0 is a ghost pill (border and icon only). Number 0..1. Also the `surfaceOpacity` option and `--parlance-mic-surface-opacity`.",
+              "default": "1"
+            },
+            {
+              "name": "shadow",
+              "type": {
+                "text": "number"
+              },
+              "description": "Drop shadow strength. 0 is none. Number 0..1. Also the `shadow` option and `--parlance-mic-shadow`.",
+              "default": "1"
+            },
+            {
+              "name": "glow",
+              "type": {
+                "text": "number"
+              },
+              "description": "Glow strength. 0 is none. Radial glow, or an outer ring when flat. Number 0..1. Also the `glow` option and `--parlance-mic-glow`.",
+              "default": "0.5"
+            },
+            {
+              "name": "border-width",
+              "type": {
+                "text": "number"
+              },
+              "description": "Border width in px. 0 is none. Number 0..4. Also the `borderWidth` option and `--parlance-mic-border-width`.",
+              "default": "1"
+            },
+            {
+              "name": "radius",
+              "type": {
+                "text": "number"
+              },
+              "description": "Corner radius. 0 is square, 1 is a full pill. Number 0..1. Also the `radius` option and `--parlance-mic-radius`.",
+              "default": "1"
+            },
+            {
+              "name": "size",
+              "type": {
+                "text": "number"
+              },
+              "description": "Button height in px. Integer 16..256. Also the `size` option and `--parlance-mic-size`.",
+              "default": "40"
+            },
+            {
+              "name": "stretch",
+              "type": {
+                "text": "number"
+              },
+              "description": "Open width as a multiple of size. Number 1..6. Also the `stretch` option and `--parlance-mic-stretch`.",
+              "default": "3.1"
+            },
+            {
+              "name": "open-width",
+              "type": {
+                "text": "number"
+              },
+              "description": "Explicit open width in px. 0 uses stretch. Integer 0..1024. Also the `openWidth` option and `--parlance-mic-open-width`.",
+              "default": "0"
+            },
+            {
+              "name": "expand",
+              "type": {
+                "text": "'start' | 'end' | 'center'"
+              },
+              "description": "Which way the pill grows: start (inline start), end, or center (both ways). Also the `expand` option and `--parlance-mic-expand`.",
+              "default": "\"start\""
+            },
+            {
+              "name": "icon-side",
+              "type": {
+                "text": "'auto' | 'start' | 'end'"
+              },
+              "description": "Side of the mic icon. auto puts it opposite the growth direction. Also the `iconSide` option and `--parlance-mic-icon-side`.",
+              "default": "\"auto\""
+            },
+            {
+              "name": "icon",
+              "type": {
+                "text": "'mic' | 'none'"
+              },
+              "description": "Mic glyph, or none. Also the `icon` option and `--parlance-mic-icon`.",
+              "default": "\"mic\""
+            },
+            {
+              "name": "open",
+              "type": {
+                "text": "'active' | 'always'"
+              },
+              "description": "active: pill only while recording. always: stays a pill when idle. Also the `open` option and `--parlance-mic-open`.",
+              "default": "\"active\""
+            },
+            {
+              "name": "visual",
+              "type": {
+                "text": "'strands' | 'bars' | 'line' | 'dots' | 'history' | 'meter'"
+              },
+              "description": "Visualisation inside the pill. Also the `visual` option and `--parlance-mic-visual`.",
+              "default": "\"strands\""
+            },
+            {
+              "name": "bar-count",
+              "type": {
+                "text": "number"
+              },
+              "description": "Bars, dots or meter segments. Integer 2..48. Also the `barCount` option and `--parlance-mic-bar-count`.",
+              "default": "12"
+            },
+            {
+              "name": "bar-width",
+              "type": {
+                "text": "number"
+              },
+              "description": "Bar, column or dot size in px. Number 1..16. Also the `barWidth` option and `--parlance-mic-bar-width`.",
+              "default": "3"
+            },
+            {
+              "name": "bar-gap",
+              "type": {
+                "text": "number"
+              },
+              "description": "Gap between bars, columns or segments in px. Number 0..12. Also the `barGap` option and `--parlance-mic-bar-gap`.",
+              "default": "2"
+            },
+            {
+              "name": "bar-radius",
+              "type": {
+                "text": "number"
+              },
+              "description": "Rounding of bars, columns and segments. Number 0..1. Also the `barRadius` option and `--parlance-mic-bar-radius`.",
+              "default": "1"
+            },
+            {
+              "name": "line-width",
+              "type": {
+                "text": "number"
+              },
+              "description": "Line thickness in px (line visual). Number 0.5..6. Also the `lineWidth` option and `--parlance-mic-line-width`.",
+              "default": "1.5"
+            },
+            {
+              "name": "gain",
+              "type": {
+                "text": "number"
+              },
+              "description": "Amplitude multiplier. Number 0..4. Also the `gain` option and `--parlance-mic-gain`.",
+              "default": "1"
+            },
+            {
+              "name": "smoothing",
+              "type": {
+                "text": "number"
+              },
+              "description": "Smoothing: temporal for bars and meter, plus curve smoothing for line. Number 0..1. Also the `smoothing` option and `--parlance-mic-smoothing`.",
+              "default": "0.5"
+            },
+            {
+              "name": "speed",
+              "type": {
+                "text": "number"
+              },
+              "description": "Animation speed multiplier. Number 0.1..4. Also the `speed` option and `--parlance-mic-speed`.",
+              "default": "1"
+            },
+            {
+              "name": "mirror",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "true: symmetric around the midline. false: grow from the bottom. Also the `mirror` option and `--parlance-mic-mirror`.",
+              "default": "true"
+            },
+            {
+              "name": "motion",
+              "type": {
+                "text": "'auto' | 'reduce' | 'full'"
+              },
+              "description": "auto follows prefers-reduced-motion. reduce or full forces it. Also the `motion` option and `--parlance-mic-motion`.",
+              "default": "\"auto\""
+            },
+            {
+              "name": "fps",
+              "type": {
+                "text": "number"
+              },
+              "description": "Frame-rate cap. Integer 10..120. Also the `fps` option and `--parlance-mic-fps`.",
+              "default": "60"
+            },
+            {
+              "name": "theme",
+              "type": {
+                "text": "'light' | 'dark' | 'auto'"
+              },
+              "description": "Palette: light, dark, or auto (follows the system scheme). Also the `theme` option and `--parlance-mic-theme`.",
+              "default": "\"auto\""
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "state",
+              "type": {
+                "text": "'idle' | 'listening' | 'speech' | 'finalizing' | 'error' | 'disabled'"
+              },
+              "description": "Dictation state (reflects the attribute).",
+              "default": "\"idle\"",
+              "attribute": "state"
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Reflects the attribute.",
+              "attribute": "disabled"
+            },
+            {
+              "kind": "field",
+              "name": "label",
+              "type": {
+                "text": "string"
+              },
+              "description": "Accessible name: the label attribute, else labels.label, else \"Dictate\".",
+              "attribute": "label"
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "MicLabels"
+              },
+              "description": "Localised strings; set a partial object (label, idle, listening, speech, finalizing, error, disabled, started, stopped)."
+            },
+            {
+              "kind": "field",
+              "name": "preset",
+              "type": {
+                "text": "'default' | 'flat' | 'mono' | 'outline' | 'glass' | 'neon' | 'compact'"
+              },
+              "description": "Preset name (reflects the attribute).",
+              "attribute": "preset"
+            },
+            {
+              "kind": "field",
+              "name": "options",
+              "type": {
+                "text": "MicStyle"
+              },
+              "description": "JS options layer (highest precedence). Assigning replaces it."
+            },
+            {
+              "kind": "field",
+              "name": "level",
+              "type": {
+                "text": "MicLevel | null"
+              },
+              "description": "Last level passed in; setting it is the same as setLevel()."
+            },
+            {
+              "kind": "field",
+              "name": "size",
+              "type": {
+                "text": "number"
+              },
+              "description": "Resolved button height in px."
+            },
+            {
+              "kind": "field",
+              "name": "theme",
+              "type": {
+                "text": "'light' | 'dark' | 'auto'"
+              },
+              "description": "Resolved theme."
+            },
+            {
+              "kind": "field",
+              "name": "resolvedStyle",
+              "type": {
+                "text": "ResolvedStyle"
+              },
+              "description": "The full resolved style.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "variant",
+              "type": {
+                "text": "'ribbon'"
+              },
+              "description": "Always 'ribbon'."
+            },
+            {
+              "kind": "method",
+              "name": "setLevel",
+              "parameters": [
+                {
+                  "name": "level",
+                  "type": {
+                    "text": "MicLevel"
+                  }
+                }
+              ],
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "description": "Per-frame level update; values are copied."
+            },
+            {
+              "kind": "method",
+              "name": "setOptions",
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": {
+                    "text": "MicStyle"
+                  }
+                }
+              ],
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "description": "Merge into the JS options layer; undefined removes a key."
+            },
+            {
+              "kind": "method",
+              "name": "refreshTheme",
+              "parameters": [],
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "description": "Re-read --parlance-mic-* custom properties."
+            }
+          ],
+          "events": [
+            {
+              "name": "toggle",
+              "type": {
+                "text": "MicToggleEvent"
+              },
+              "description": "Click, Space or Enter. Does not bubble. detail.on is true when the click asks to start (state idle or error), false to stop; detail.state is the state at click time."
+            }
+          ],
+          "cssProperties": [
+            {
+              "name": "--parlance-mic-fill",
+              "description": "Gradient or flat. Flat removes every gradient (surface, visual, spinner, glow).",
+              "syntax": "*",
+              "default": "gradient"
+            },
+            {
+              "name": "--parlance-mic-accent",
+              "description": "Primary accent. Unset: theme palette.",
+              "syntax": "<color>"
+            },
+            {
+              "name": "--parlance-mic-accent-2",
+              "description": "Secondary accent for two-colour visuals (ignored when flat). Unset: theme palette.",
+              "syntax": "<color>"
+            },
+            {
+              "name": "--parlance-mic-bg",
+              "description": "Surface colour. Unset: theme palette.",
+              "syntax": "<color>"
+            },
+            {
+              "name": "--parlance-mic-fg",
+              "description": "Icon and idle hairline colour. Unset: theme palette.",
+              "syntax": "<color>"
+            },
+            {
+              "name": "--parlance-mic-on-accent",
+              "description": "Icon colour on the active disc. Unset: theme palette.",
+              "syntax": "<color>"
+            },
+            {
+              "name": "--parlance-mic-error",
+              "description": "Error colour. Unset: theme palette.",
+              "syntax": "<color>"
+            },
+            {
+              "name": "--parlance-mic-border",
+              "description": "Border colour. Unset: faint tint of fg.",
+              "syntax": "<color>"
+            },
+            {
+              "name": "--parlance-mic-listening-accent",
+              "description": "Accent while listening. Unset: accent.",
+              "syntax": "<color>"
+            },
+            {
+              "name": "--parlance-mic-speech-accent",
+              "description": "Accent while speech is detected. Unset: accent.",
+              "syntax": "<color>"
+            },
+            {
+              "name": "--parlance-mic-finalizing-accent",
+              "description": "Accent while finalizing. Unset: accent.",
+              "syntax": "<color>"
+            },
+            {
+              "name": "--parlance-mic-surface-opacity",
+              "description": "Surface opacity. 0 is a ghost pill (border and icon only). Number 0..1.",
+              "syntax": "*",
+              "default": "1"
+            },
+            {
+              "name": "--parlance-mic-shadow",
+              "description": "Drop shadow strength. 0 is none. Number 0..1.",
+              "syntax": "*",
+              "default": "1"
+            },
+            {
+              "name": "--parlance-mic-glow",
+              "description": "Glow strength. 0 is none. Radial glow, or an outer ring when flat. Number 0..1.",
+              "syntax": "*",
+              "default": "0.5"
+            },
+            {
+              "name": "--parlance-mic-border-width",
+              "description": "Border width in px. 0 is none. Number 0..4.",
+              "syntax": "*",
+              "default": "1"
+            },
+            {
+              "name": "--parlance-mic-radius",
+              "description": "Corner radius. 0 is square, 1 is a full pill. Number 0..1.",
+              "syntax": "*",
+              "default": "1"
+            },
+            {
+              "name": "--parlance-mic-size",
+              "description": "Button height in px. Integer 16..256.",
+              "syntax": "*",
+              "default": "40"
+            },
+            {
+              "name": "--parlance-mic-stretch",
+              "description": "Open width as a multiple of size. Number 1..6.",
+              "syntax": "*",
+              "default": "3.1"
+            },
+            {
+              "name": "--parlance-mic-open-width",
+              "description": "Explicit open width in px. 0 uses stretch. Integer 0..1024.",
+              "syntax": "*",
+              "default": "0"
+            },
+            {
+              "name": "--parlance-mic-expand",
+              "description": "Which way the pill grows: start (inline start), end, or center (both ways).",
+              "syntax": "*",
+              "default": "start"
+            },
+            {
+              "name": "--parlance-mic-icon-side",
+              "description": "Side of the mic icon. auto puts it opposite the growth direction.",
+              "syntax": "*",
+              "default": "auto"
+            },
+            {
+              "name": "--parlance-mic-icon",
+              "description": "Mic glyph, or none.",
+              "syntax": "*",
+              "default": "mic"
+            },
+            {
+              "name": "--parlance-mic-open",
+              "description": "active: pill only while recording. always: stays a pill when idle.",
+              "syntax": "*",
+              "default": "active"
+            },
+            {
+              "name": "--parlance-mic-visual",
+              "description": "Visualisation inside the pill.",
+              "syntax": "*",
+              "default": "strands"
+            },
+            {
+              "name": "--parlance-mic-bar-count",
+              "description": "Bars, dots or meter segments. Integer 2..48.",
+              "syntax": "*",
+              "default": "12"
+            },
+            {
+              "name": "--parlance-mic-bar-width",
+              "description": "Bar, column or dot size in px. Number 1..16.",
+              "syntax": "*",
+              "default": "3"
+            },
+            {
+              "name": "--parlance-mic-bar-gap",
+              "description": "Gap between bars, columns or segments in px. Number 0..12.",
+              "syntax": "*",
+              "default": "2"
+            },
+            {
+              "name": "--parlance-mic-bar-radius",
+              "description": "Rounding of bars, columns and segments. Number 0..1.",
+              "syntax": "*",
+              "default": "1"
+            },
+            {
+              "name": "--parlance-mic-line-width",
+              "description": "Line thickness in px (line visual). Number 0.5..6.",
+              "syntax": "*",
+              "default": "1.5"
+            },
+            {
+              "name": "--parlance-mic-gain",
+              "description": "Amplitude multiplier. Number 0..4.",
+              "syntax": "*",
+              "default": "1"
+            },
+            {
+              "name": "--parlance-mic-smoothing",
+              "description": "Smoothing: temporal for bars and meter, plus curve smoothing for line. Number 0..1.",
+              "syntax": "*",
+              "default": "0.5"
+            },
+            {
+              "name": "--parlance-mic-speed",
+              "description": "Animation speed multiplier. Number 0.1..4.",
+              "syntax": "*",
+              "default": "1"
+            },
+            {
+              "name": "--parlance-mic-mirror",
+              "description": "true: symmetric around the midline. false: grow from the bottom.",
+              "syntax": "*",
+              "default": "true"
+            },
+            {
+              "name": "--parlance-mic-motion",
+              "description": "auto follows prefers-reduced-motion. reduce or full forces it.",
+              "syntax": "*",
+              "default": "auto"
+            },
+            {
+              "name": "--parlance-mic-fps",
+              "description": "Frame-rate cap. Integer 10..120.",
+              "syntax": "*",
+              "default": "60"
+            },
+            {
+              "name": "--parlance-mic-theme",
+              "description": "Palette: light, dark, or auto (follows the system scheme).",
+              "syntax": "*",
+              "default": "auto"
+            },
+            {
+              "name": "--parlance-mic-focus",
+              "description": "Focus ring colour. Default: the accent.",
+              "syntax": "<color>"
+            }
+          ],
+          "cssParts": [
+            {
+              "name": "button",
+              "description": "The inner native button (hit area and focus ring)."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "ParlanceMicElement",
+          "declaration": {
+            "name": "ParlanceMicElement",
+            "module": "dist/index.js"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "dist/define.js",
+      "declarations": [],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "parlance-mic",
+          "declaration": {
+            "name": "ParlanceMicElement",
+            "module": "dist/index.js"
+          }
+        }
+      ]
+    }
+  ]
+}

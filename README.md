@@ -44,9 +44,9 @@ const composer = new Composer(textarea, {
   onSend: () => submit(),           // "Send it."
 });
 
-// `toggle` fires on every click; `detail.state` is the mic's state at that moment.
+// `toggle` fires on every click; `detail.on` says whether the click asks to start.
 mic.addEventListener('toggle', (e) => {
-  if ((e as CustomEvent).detail.state === 'idle') {
+  if (e.detail.on) {
     composer.startTake();   // before audio starts: dictation goes at the caret
     engine.start();
   } else {

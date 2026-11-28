@@ -16,6 +16,10 @@ export class Strands implements Visual {
   private readonly amp = new Float64Array(3);
   private readonly ys = new Float32Array(65);
 
+  reset(): void {
+    this.amp.fill(0);
+  }
+
   advance(dt: number, v: VizCtx): void {
     const f = v.f;
     for (let l = 0; l < 3; l++) {

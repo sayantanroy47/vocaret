@@ -1,12 +1,15 @@
-import { buildPalette, prefersDark, type Palette } from './color';
-import { readCustomProperties, resolveStyle } from './options';
+import { buildPalette, domColourResolver, forcedPalette, prefersDark, type Palette } from './color';
+import { readCustomProperties, resolveStyle, warnOnce } from './options';
 import { approach, clamp, Spring } from './motion';
-import { MIC_PRESETS } from './presets';
+import { MIC_PRESETS, isPresetName } from './presets';
 import { drawReduced } from './reduced';
 import type { CanvasBox, MicLevel, MicState, MicVariant, RendererOptions, ResolvedStyle, StyleLayers } from './types';
 
 const STATES: readonly MicState[] = ['idle', 'listening', 'speech', 'finalizing', 'error', 'disabled'];
 const isActive = (s: MicState) => s === 'listening' || s === 'speech' || s === 'finalizing';
+const isRecording = (s: MicState) => s === 'listening' || s === 'speech';
+/** Backing-store budget: 4 Mi device pixels (16 MB). Larger canvases render at a lower scale. */
+const MAX_DEVICE_PIXELS = 4 * 1024 * 1024;
 
 /** Smoothed per-frame values handed to a variant's draw(). Reused, never reallocated. */
 export interface Frame {
@@ -19,6 +22,10 @@ export interface Frame {
   pal: Palette;
   /** `fill: 'flat'` is in effect: no gradients anywhere. */
   flat: boolean;
+  /** `forced-colors: active`: system colours only, no shadow, glow or gradients. */
+  forced: boolean;
+  /** Reduced motion is in effect. */
+  reduced: boolean;
   /** Eased state weights, each 0..1, summing to ~1. */
   idle: number;
   listening: number;
@@ -69,15 +76,19 @@ export abstract class MicRenderer {
   /** Resolved style (valid once mounted). */
   protected res!: ResolvedStyle;
   protected S = 40;
+  /** Device pixels per CSS px of the backing store (devicePixelRatio, capped for very large canvases). */
   protected dpr = 1;
   protected pal!: Palette;
+  /** Forced-colours palettes (null when forced colours are off). */
+  private forcedPal: { normal: Palette; disabled: Palette } | null = null;
+  private readonly resolveColour = domColourResolver(() => this.canvas);
   protected reduced = false;
   protected dir: 'ltr' | 'rtl' = 'ltr';
   protected state: MicState = 'idle';
   protected stateAge = 0;
   protected errAge = 99;
 
-  private readonly target = { rms: 0, peak: 0, prob: 0, bands: new Float32Array(8) };
+  private readonly target = { rms: 0, peak: 0, prob: 0, bands: new Float64Array(8) };
   protected readonly f: Frame;
   private readonly hoverS = new Spring(0);
   private readonly pressS = new Spring(0);
@@ -99,10 +110,11 @@ export abstract class MicRenderer {
   private mqMotion: MediaQueryList | null = null;
   private mqDpr: MediaQueryList | null = null;
   private mqDark: MediaQueryList | null = null;
+  private mqForced: MediaQueryList | null = null;
 
   constructor() {
     this.f = {
-      t: 0, dt: 0, S: 40, R: 20, pal: null as unknown as Palette, flat: false,
+      t: 0, dt: 0, S: 40, R: 20, pal: null as unknown as Palette, flat: false, forced: false, reduced: false,
       idle: 1, listening: 0, speech: 0, finalizing: 0, error: 0, disabled: 0,
       active: 0, live: 0, voice: 0, hover: 0, press: 0, errAge: 99, shake: 0,
       rms: 0, peak: 0, prob: 0, bands: new Float32Array(8),
@@ -120,8 +132,12 @@ export abstract class MicRenderer {
   protected drawReduced(ctx: CanvasRenderingContext2D, f: Frame): void {
     drawReduced(ctx, f);
   }
-  /** Called when the resolved style changes (after the canvas is resized). */
+  /** Called when the resolved style changes (before the canvas is resized). */
   protected onStyle(): void {}
+  /** Called when a take starts (the state enters listening/speech from anything else). */
+  protected onTake(): void {}
+  /** Called when the loop goes to sleep because nothing moves any more. */
+  protected onSettle(): void {}
 
   /**
    * Attach to a canvas (you position it using `box`) or to a container
@@ -156,6 +172,8 @@ export abstract class MicRenderer {
       this.mqMotion.addEventListener('change', this.onMotionPref);
       this.mqDark = matchMedia('(prefers-color-scheme: dark)');
       this.mqDark.addEventListener('change', this.onScheme);
+      this.mqForced = matchMedia('(forced-colors: active)');
+      this.mqForced.addEventListener('change', this.onMotionPref);
     }
     if (this.opts.autoPause && typeof IntersectionObserver !== 'undefined') {
       this.io = new IntersectionObserver((entries) => {
@@ -217,19 +235,31 @@ export abstract class MicRenderer {
 
   setLevel(l: MicLevel): void {
     const t = this.target;
-    t.rms = num(l.rms);
-    t.peak = num(l.peak);
-    t.prob = num(l.speechProb);
+    let changed = false;
+    const put = (cur: number, v: number) => {
+      if (cur !== v) changed = true;
+      return v;
+    };
+    t.rms = put(t.rms, num(l.rms));
+    t.peak = put(t.peak, num(l.peak));
+    t.prob = put(t.prob, num(l.speechProb));
     const b = l.bands;
-    for (let i = 0; i < 8; i++) t.bands[i] = b ? num(b[i]) : 0;
-    if (isActive(this.state)) this.wake();
+    for (let i = 0; i < 8; i++) t.bands[i] = put(t.bands[i], b ? num(b[i]) : 0);
+    // An unchanged level does not wake a sleeping loop (a static picture under reduced motion).
+    if (changed && isActive(this.state)) this.wake();
   }
 
   setState(s: MicState): void {
-    if (!STATES.includes(s) || s === this.state) return;
+    if (!STATES.includes(s)) {
+      warnOnce(`state:${String(s)}`, `state "${String(s)}" ignored: expected ${STATES.join(' | ')}.`);
+      return;
+    }
+    if (s === this.state) return;
+    const prev = this.state;
     this.state = s;
     this.stateAge = 0;
     if (s === 'error') this.errAge = 0;
+    if (isRecording(s) && !isRecording(prev)) this.onTake();
     this.wake();
   }
 
@@ -255,9 +285,10 @@ export abstract class MicRenderer {
     this.io?.disconnect();
     this.io = null;
     this.mqMotion?.removeEventListener('change', this.onMotionPref);
+    this.mqForced?.removeEventListener('change', this.onMotionPref);
     this.mqDpr?.removeEventListener('change', this.onDpr);
     this.mqDark?.removeEventListener('change', this.onScheme);
-    this.mqMotion = this.mqDpr = this.mqDark = null;
+    this.mqMotion = this.mqDpr = this.mqDark = this.mqForced = null;
     if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.onPageVis);
     if (this.ownsCanvas) this.canvas?.remove();
     else if (this.canvas && this.ctx) this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
@@ -287,31 +318,52 @@ export abstract class MicRenderer {
 
   private applyStyle() {
     if (!this.host || !this.canvas) return;
-    this.res = resolveStyle({
+    const preset = this.layers.preset;
+    if (preset !== undefined && !isPresetName(preset)) {
+      warnOnce(`preset:${String(preset)}`, `preset "${String(preset)}" ignored: expected ${Object.keys(MIC_PRESETS).join(' | ')}.`);
+    }
+    let res = resolveStyle({
       js: this.layers.js,
       attrs: this.layers.attrs,
       css: readCustomProperties(this.host),
-      preset: MIC_PRESETS[this.layers.preset ?? 'default'],
+      preset: isPresetName(preset) ? MIC_PRESETS[preset] : undefined,
     });
-    this.S = this.res.size;
-    this.frameMs = 1000 / this.res.fps;
-    this.pal = buildPalette(this.res, prefersDark());
-    this.f.flat = this.res.fill === 'flat';
-    const m = this.res.motion;
+    const forced = !!this.mqForced?.matches;
+    if (forced) {
+      // High contrast: system colours, one solid fill, a visible edge, no effects.
+      res = { ...res, fill: 'flat', shadow: 0, glow: 0, surfaceOpacity: 1, borderWidth: Math.max(1, res.borderWidth) };
+      this.forcedPal = { normal: forcedPalette(this.resolveColour, false), disabled: forcedPalette(this.resolveColour, true) };
+    } else {
+      this.forcedPal = null;
+    }
+    this.res = res;
+    this.S = res.size;
+    this.frameMs = 1000 / res.fps;
+    this.pal = this.forcedPal ? this.forcedPal.normal : buildPalette(res, prefersDark(), this.resolveColour);
+    this.f.flat = res.fill === 'flat';
+    this.f.forced = forced;
+    const m = res.motion;
     this.reduced = m === 'reduce' ? true : m === 'full' ? false : !!this.mqMotion?.matches;
+    this.f.reduced = this.reduced;
     this.onStyle();
     this.resize();
     this.opts.onChange?.();
   }
 
-  private resize() {
+  /** Re-measure the canvas (size, DPR, anchor) and repaint. */
+  protected resize() {
     const c = this.canvas;
     if (!c || !this.res) return;
-    this.dpr = Math.min(3, Math.max(1, typeof devicePixelRatio === 'number' ? devicePixelRatio : 1));
+    const dpr = Math.min(3, Math.max(1, typeof devicePixelRatio === 'number' ? devicePixelRatio : 1));
     const L = this.layout(this.S);
     this.layoutBox = L;
-    c.width = Math.round(L.w * this.dpr);
-    c.height = Math.round(L.h * this.dpr);
+    // Very large buttons (size 256, stretch 6, DPR 3 is ~32 MB) render at a lower scale.
+    const area = Math.max(1, L.w * L.h);
+    this.dpr = area * dpr * dpr > MAX_DEVICE_PIXELS ? Math.max(1, Math.sqrt(MAX_DEVICE_PIXELS / area)) : dpr;
+    const w = Math.round(L.w * this.dpr);
+    const h = Math.round(L.h * this.dpr);
+    if (c.width !== w) c.width = w;
+    if (c.height !== h) c.height = h;
     c.style.width = `${L.w}px`;
     c.style.height = `${L.h}px`;
     if (this.ownsCanvas) {
@@ -320,9 +372,10 @@ export abstract class MicRenderer {
     }
     this.mqDpr?.removeEventListener('change', this.onDpr);
     if (typeof matchMedia !== 'undefined') {
-      this.mqDpr = matchMedia(`(resolution: ${this.dpr}dppx)`);
+      this.mqDpr = matchMedia(`(resolution: ${dpr}dppx)`);
       this.mqDpr.addEventListener('change', this.onDpr);
     }
+    this.opts.onLayout?.(this.box);
     this.paint();
   }
 
@@ -376,7 +429,10 @@ export abstract class MicRenderer {
     this.advance(dt);
     this.render();
     if (this.moving()) this.raf = requestAnimationFrame(this.tick);
-    else this.last = 0;
+    else {
+      this.last = 0;
+      this.onSettle();
+    }
   };
 
   private advance(dt: number) {
@@ -390,7 +446,7 @@ export abstract class MicRenderer {
     // Level interpolation: asymmetric (fast attack, softer release), so a
     // host feeding 20-30 Hz still produces continuous motion.
     const t = this.target;
-    const gate = s === 'listening' || s === 'speech' ? 1 : s === 'finalizing' ? 0.35 : 0;
+    const gate = this.gate();
     const env = (cur: number, tgt: number, ta: number, tr: number) => approach(cur, tgt, dt, tgt > cur ? ta : tr);
     f.rms = env(f.rms, t.rms * gate, 0.045, 0.16);
     f.peak = env(f.peak, t.peak * gate, 0.03, 0.3);
@@ -427,7 +483,7 @@ export abstract class MicRenderer {
     const f = this.f;
     f.S = this.S;
     f.R = this.S / 2;
-    f.pal = this.pal;
+    f.pal = this.forcedPal && this.state === 'disabled' ? this.forcedPal.disabled : this.pal;
     f.active = f.listening + f.speech + f.finalizing;
     f.live = f.listening + f.speech;
     f.voice = clamp(f.speech * (0.3 + 0.7 * f.prob) + f.listening * 0.15 * f.prob);
@@ -449,24 +505,41 @@ export abstract class MicRenderer {
     ctx.globalCompositeOperation = 'source-over';
     if (this.reduced) this.drawReduced(ctx, this.f);
     else this.draw(ctx, this.f);
-    const op = 1 - 0.58 * this.f.disabled;
+    // Disabled fades the whole button; forced colours draw it in GrayText instead.
+    const op = this.f.forced ? 1 : 1 - 0.55 * this.f.disabled;
     if (Math.abs(op - this.opacity) > 0.004) {
       this.opacity = op;
       c.style.opacity = op > 0.995 ? '' : op.toFixed(3);
     }
   }
 
+  /**
+   * Whether the next frame can differ from this one. With full motion an
+   * active state always animates. Otherwise the picture is static once the
+   * state weights, the level and the springs have settled, and the loop
+   * sleeps (a changed level or state wakes it).
+   */
   private moving(): boolean {
-    if (isActive(this.state)) return true;
-    const f = this.f;
     const s = this.state;
+    if (isActive(s) && !this.reduced) return true;
+    const f = this.f;
     const near = (v: number, tgt: number) => Math.abs(v - tgt) < 0.002;
-    if (!near(f.idle, s === 'idle' ? 1 : 0) || !near(f.error, s === 'error' ? 1 : 0) || !near(f.disabled, s === 'disabled' ? 1 : 0)) return true;
-    if (!near(f.listening, 0) || !near(f.speech, 0) || !near(f.finalizing, 0)) return true;
-    if (f.rms > 0.002 || f.peak > 0.002) return true;
+    const is = (k: MicState) => (s === k ? 1 : 0);
+    if (!near(f.idle, is('idle')) || !near(f.error, is('error')) || !near(f.disabled, is('disabled'))) return true;
+    if (!near(f.listening, is('listening')) || !near(f.speech, is('speech')) || !near(f.finalizing, is('finalizing'))) return true;
+    const t = this.target;
+    const gate = this.gate();
+    if (!near(f.rms, t.rms * gate) || !near(f.peak, t.peak * gate) || !near(f.prob, t.prob * (gate > 0.5 ? 1 : 0))) return true;
+    for (let i = 0; i < 8; i++) if (!near(f.bands[i], t.bands[i] * gate)) return true;
     if (!this.hoverS.settled(this.hoverT) || !this.pressS.settled(this.pressT)) return true;
-    if (s === 'error' && this.stateAge < 0.9) return true;
+    if (s === 'error' && this.stateAge < 0.9 && !this.reduced) return true;
     return this.busy();
+  }
+
+  /** How much of the level reaches the picture in the current state. */
+  private gate(): number {
+    const s = this.state;
+    return s === 'listening' || s === 'speech' ? 1 : s === 'finalizing' ? 0.35 : 0;
   }
 }
 

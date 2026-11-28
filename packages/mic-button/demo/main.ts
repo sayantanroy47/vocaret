@@ -14,6 +14,7 @@ import {
   type MicLevel,
   type MicPresetName,
   type MicState,
+  type MicToggleEvent,
   type MicStyle,
   type MicVisual,
   type OptionKey,
@@ -311,20 +312,21 @@ function sessionState(now: number): MicState {
   return lvl.speechProb > 0.5 ? 'speech' : 'listening';
 }
 
-function toggleSession() {
+/** `detail.on`: the click asks to start (idle or error) or to stop (listening, speech, finalizing). */
+function onToggle(e: MicToggleEvent) {
   if (forced !== 'auto') setForced('auto');
   const now = performance.now();
-  if (sessionOn) {
-    sessionOn = false;
-    finalizingUntil = now + 700 + Math.random() * 900;
+  if (!e.detail.on) {
+    if (sessionOn) {
+      sessionOn = false;
+      finalizingUntil = now + 700 + Math.random() * 900;
+    }
   } else if (finalizingUntil <= now) {
     sessionOn = true;
   }
 }
-document.addEventListener('toggle', (e) => {
-  const t = e.target as Element;
-  if (t.tagName === 'PARLANCE-MIC' && !fixed.includes(t as ParlanceMicElement)) toggleSession();
-});
+// `toggle` does not bubble: listen on each mic that drives the session.
+for (const m of driven) m.addEventListener('toggle', onToggle);
 
 // ------------------------------------------------------------ feed loop
 const meterBars = $('#meter-bars');

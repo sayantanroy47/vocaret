@@ -53,12 +53,18 @@ const hex = (s: string): RGBA | null => {
 
 let probe: CanvasRenderingContext2D | null | undefined;
 
-/** Parse any CSS colour. Hex is parsed directly; anything else via a 1x1 canvas. Null when invalid. */
-export function parseColor(input: string): RGBA | null {
-  const s = input.trim();
-  if (!s) return null;
-  const h = hex(s);
-  if (h) return h;
+const RGB = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+)(%?))?\s*\)$/i;
+
+/** `rgb(1, 2, 3)` / `rgba(1, 2, 3, 0.5)` / `rgb(1 2 3 / 50%)`, as computed styles serialise them. */
+const rgbFn = (s: string): RGBA | null => {
+  const m = RGB.exec(s);
+  if (!m) return null;
+  const a = m[4] === undefined ? 1 : Number(m[4]) / (m[5] ? 100 : 1);
+  return [Number(m[1]), Number(m[2]), Number(m[3]), a < 0 ? 0 : a > 1 ? 1 : a];
+};
+
+/** Parse a concrete CSS colour with a 1x1 canvas (named colours, hsl(), oklch(), ...). */
+function viaCanvas(s: string): RGBA | null {
   if (probe === undefined) {
     probe = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d', { willReadFrequently: true }) : null;
     if (probe) probe.canvas.width = probe.canvas.height = 1;
@@ -72,6 +78,55 @@ export function parseColor(input: string): RGBA | null {
   probe.fillRect(0, 0, 1, 1);
   const d = probe.getImageData(0, 0, 1, 1).data;
   return [d[0], d[1], d[2], d[3] / 255];
+}
+
+/**
+ * Resolves a CSS colour in the context of an element (so `var(--x)`,
+ * `currentColor` and system colours work) to its computed string, or null
+ * when it is not a valid colour there.
+ */
+export type ColourResolver = (value: string) => string | null;
+
+/**
+ * Parse any CSS colour. Hex is parsed directly. With a resolver, anything
+ * else is resolved through the DOM first (`var()`, `currentColor`, system
+ * colours); without one, through a 1x1 canvas. Null when invalid.
+ */
+export function parseColor(input: string, resolve?: ColourResolver): RGBA | null {
+  const s = input.trim();
+  if (!s) return null;
+  const h = hex(s);
+  if (h) return h;
+  if (resolve) {
+    const computed = resolve(s);
+    if (computed === null) return null;
+    return rgbFn(computed) ?? hex(computed) ?? viaCanvas(computed);
+  }
+  return rgbFn(s) ?? viaCanvas(s);
+}
+
+/**
+ * A resolver that computes colours on a hidden probe inside `parent` (it
+ * inherits custom properties and `color` from there). Plain invalid values
+ * are rejected by the style parser; a `var()` that resolves to nothing falls
+ * back to `transparent` (the initial background colour) and is rejected too.
+ */
+export function domColourResolver(parent: () => Element | null): ColourResolver {
+  let el: HTMLElement | null = null;
+  return (value) => {
+    const p = parent();
+    if (!p || typeof getComputedStyle === 'undefined') return null;
+    el ??= document.createElement('span');
+    el.style.cssText = 'display:none;forced-color-adjust:none';
+    el.style.backgroundColor = value;
+    if (!el.style.backgroundColor) return null;
+    p.appendChild(el);
+    const out = getComputedStyle(el).backgroundColor;
+    el.remove();
+    if (!out) return null;
+    if (/var\(/i.test(value) && !/transparent/i.test(value) && /^(transparent|rgba\(0, 0, 0, 0\))$/i.test(out)) return null;
+    return out;
+  };
 }
 
 export const mix = (a: RGBA, b: RGBA, t: number): RGBA => {
@@ -99,9 +154,9 @@ export function prefersDark(): boolean {
   return typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches;
 }
 
-const parseOrFallback = (key: string, value: string | undefined, fallback: RGBA): RGBA => {
+const parseOrFallback = (key: string, value: string | undefined, fallback: RGBA, resolve?: ColourResolver): RGBA => {
   if (value === undefined) return fallback;
-  const c = parseColor(value);
+  const c = parseColor(value, resolve);
   if (c) return c;
   warnOnce(`colour:${key}:${value}`, `colour ${key}="${value}" is not a valid CSS colour; using the theme colour.`);
   return fallback;
@@ -111,21 +166,21 @@ const parseOrFallback = (key: string, value: string | undefined, fallback: RGBA)
  * Build the palette from a resolved style. Unset colours come from the theme
  * (`light`, `dark`, or `auto` which follows `prefersDark`). Never call per frame.
  */
-export function buildPalette(st: ResolvedStyle, prefersDarkScheme: boolean): Palette {
+export function buildPalette(st: ResolvedStyle, prefersDarkScheme: boolean, resolve?: ColourResolver): Palette {
   const parseBorder = (v: string): RGBA | null => {
-    const c = parseColor(v);
+    const c = parseColor(v, resolve);
     if (!c) warnOnce(`colour:border:${v}`, `colour border="${v}" is not a valid CSS colour; ignored.`);
     return c;
   };
   const dark = st.theme === 'dark' || (st.theme === 'auto' && prefersDarkScheme);
   const base = dark ? DARK : LIGHT;
   const fb = (k: keyof typeof LIGHT) => hex(base[k])!;
-  const pick = (k: keyof typeof LIGHT) => parseOrFallback(k, st[k], fb(k));
+  const pick = (k: keyof typeof LIGHT) => parseOrFallback(k, st[k], fb(k), resolve);
   const accent = pick('accent');
   const bgC = pick('bg');
-  const listening = parseOrFallback('listeningAccent', st.listeningAccent, accent);
-  const speech = parseOrFallback('speechAccent', st.speechAccent, accent);
-  const finalizing = parseOrFallback('finalizingAccent', st.finalizingAccent, accent);
+  const listening = parseOrFallback('listeningAccent', st.listeningAccent, accent, resolve);
+  const speech = parseOrFallback('speechAccent', st.speechAccent, accent, resolve);
+  const finalizing = parseOrFallback('finalizingAccent', st.finalizingAccent, accent, resolve);
   const sameAsAccent = (c: RGBA) => c[0] === accent[0] && c[1] === accent[1] && c[2] === accent[2] && c[3] === accent[3];
   return {
     accent,
@@ -140,5 +195,31 @@ export function buildPalette(st: ResolvedStyle, prefersDarkScheme: boolean): Pal
     finalizing,
     stateTint: !sameAsAccent(listening) || !sameAsAccent(speech) || !sameAsAccent(finalizing),
     dark: luminance(bgC) < 0.2,
+  };
+}
+
+/**
+ * Palette for `forced-colors: active` (Windows high contrast): system colours
+ * only, resolved through the DOM so the canvas matches the user's scheme.
+ * `disabled` draws the glyph and border in GrayText.
+ */
+export function forcedPalette(resolve: ColourResolver, disabled: boolean): Palette {
+  const sys = (name: string, fb: RGBA): RGBA => parseColor(name, resolve) ?? fb;
+  const face = sys('ButtonFace', WHITE);
+  const text = sys(disabled ? 'GrayText' : 'ButtonText', BLACK);
+  const hi = sys('Highlight', [0, 120, 215, 1]);
+  return {
+    accent: hi,
+    accent2: hi,
+    bg: face,
+    fg: text,
+    onAccent: sys('HighlightText', WHITE),
+    error: hi,
+    border: text,
+    listening: hi,
+    speech: hi,
+    finalizing: hi,
+    stateTint: false,
+    dark: luminance(face) < 0.2,
   };
 }
