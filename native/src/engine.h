@@ -18,14 +18,14 @@
 #include <thread>
 #include <vector>
 
-namespace parlance {
+namespace vocaret {
 
 struct EngineConfig {
     uint32_t num_threads = 4;
     uint32_t max_parallel_decodes = 1;
     uint32_t max_sessions = 16;
     uint64_t memory_budget_bytes = 0;
-    int gpu = PARLANCE_GPU_AUTO;
+    int gpu = VOCARET_GPU_AUTO;
     int gpu_device = 0;
     std::string vad_model_path;
 };
@@ -48,7 +48,7 @@ bool try_reserve(std::atomic<uint64_t> &used, uint64_t budget, uint64_t bytes);
 
 class Engine : public std::enable_shared_from_this<Engine> {
 public:
-    Engine(const EngineConfig &cfg, parlance_log_fn log_fn, void *log_user, int log_level);
+    Engine(const EngineConfig &cfg, vocaret_log_fn log_fn, void *log_user, int log_level);
     ~Engine();
 
     void start();
@@ -56,18 +56,18 @@ public:
     bool is_shutdown() const { return shutdown_.load(std::memory_order_acquire); }
 
     // Models.
-    parlance_status load_model(const std::string &id, const std::string &path, uint32_t flags);
-    parlance_status load_model_async(const std::string &id, const std::string &path, uint32_t flags,
-                                     parlance_load_fn done, void *user);
-    parlance_status unload_model(const std::string &id);
-    parlance_status model_info(const std::string &id, parlance_model_info &info);
+    vocaret_status load_model(const std::string &id, const std::string &path, uint32_t flags);
+    vocaret_status load_model_async(const std::string &id, const std::string &path, uint32_t flags,
+                                     vocaret_load_fn done, void *user);
+    vocaret_status unload_model(const std::string &id);
+    vocaret_status model_info(const std::string &id, vocaret_model_info &info);
 
     // Sessions.
-    parlance_status open_session(SessionConfig cfg, std::shared_ptr<const ContextSnapshot> ctx,
+    vocaret_status open_session(SessionConfig cfg, std::shared_ptr<const ContextSnapshot> ctx,
                                  std::shared_ptr<Session> &out);
     void session_closed(Session &s);
 
-    parlance_status stats(parlance_engine_stats &out);
+    vocaret_status stats(vocaret_engine_stats &out);
     std::shared_ptr<BackendModel> find_backend(const std::string &id);
 
     // Called by sessions.
@@ -106,7 +106,7 @@ private:
     void publish_failed(Job &job) noexcept;
 
     std::shared_ptr<ModelEntry> reserve_model_id(const std::string &id, const std::string &path, uint64_t estimate,
-                                                 parlance_status *st, std::string *msg);
+                                                 vocaret_status *st, std::string *msg);
     void finish_load(const std::shared_ptr<ModelEntry> &e, uint32_t flags, double t0);
     void reap_loaders(bool all);
 
@@ -156,4 +156,4 @@ private:
     std::atomic<uint64_t> decode_ms_total_{0};
 };
 
-} // namespace parlance
+} // namespace vocaret

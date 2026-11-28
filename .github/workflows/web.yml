@@ -57,5 +57,5 @@ jobs:
 
       - name: Tarball contents
         run: |
-          npm pack -w @parlance/mic-button --dry-run
-          npm pack -w @parlance/composer --dry-run
+          npm pack -w @vocaret/mic-button --dry-run
+          npm pack -w @vocaret/composer --dry-run

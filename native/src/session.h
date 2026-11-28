@@ -41,7 +41,7 @@
 #include <thread>
 #include <vector>
 
-namespace parlance {
+namespace vocaret {
 
 class Engine;
 struct ModelEntry;
@@ -49,14 +49,14 @@ struct ModelEntry;
 constexpr size_t kMaxQueuedSegments = 4; // queued (not started) commit/final segments per session
 constexpr int kMaxPendingFlushes = 16;   // flush() calls not yet answered by FLUSHED, per session
 constexpr uint32_t kSeamContextMs = 1000; // audio on each side of a cut that a segment decode also sees
-// kSeamContextMs, or PARLANCE_SEAM_CONTEXT_MS (diagnostic override, read once).
+// kSeamContextMs, or VOCARET_SEAM_CONTEXT_MS (diagnostic override, read once).
 uint32_t seam_context_ms();
-uint32_t seam_left_ms(); // left context: 0 unless PARLANCE_SEAM_LEFT_MS (diagnostic)
+uint32_t seam_left_ms(); // left context: 0 unless VOCARET_SEAM_LEFT_MS (diagnostic)
 // Audio of the previous utterance given as left context to the next one's
 // commit/final decodes, for backends with BackendCaps::audio_context
-// (PARLANCE_CONTEXT_MS overrides it for measurements; 0 = off).
+// (VOCARET_CONTEXT_MS overrides it for measurements; 0 = off).
 uint32_t utterance_context_ms();
-// Speculative finals (PARLANCE_SPEC_FINAL=0 turns them off for measurements).
+// Speculative finals (VOCARET_SPEC_FINAL=0 turns them off for measurements).
 bool spec_final_enabled();
 
 struct SessionConfig {
@@ -71,13 +71,13 @@ struct SessionConfig {
     uint32_t min_speech_ms = 160;
     uint32_t pre_roll_ms = 240;
     uint32_t max_utterance_ms = 24000;
-    int vad_mode = PARLANCE_VAD_AUTO; // resolved: ENERGY, SILERO or OFF
+    int vad_mode = VOCARET_VAD_AUTO; // resolved: ENERGY, SILERO or OFF
     float vad_threshold = 0.5f;
-    int quality = PARLANCE_QUALITY_BALANCED;
+    int quality = VOCARET_QUALITY_BALANCED;
     bool word_details = false;
     bool suppress_hallucinations = true;
     uint32_t max_buffered_audio_ms = 30000;
-    int overrun_policy = PARLANCE_OVERRUN_REJECT;
+    int overrun_policy = VOCARET_OVERRUN_REJECT;
     uint32_t max_queued_events = 64;
     bool commits = true;               // pause commits enabled
     uint32_t commit_pause_ms = 300;
@@ -277,15 +277,15 @@ public:
     ~Session();
 
     // ---- public operations (called from c_api) ----
-    parlance_status push(const float *samples, size_t n, const int16_t *samples_i16);
-    parlance_status finish();
-    parlance_status flush();
-    parlance_status reset();
-    parlance_status cancel();
-    parlance_status set_context(std::shared_ptr<const ContextSnapshot> ctx);
-    parlance_status poll(uint32_t timeout_ms, parlance_event **out);
-    parlance_status set_notify(parlance_notify_fn fn, void *user);
-    parlance_status get_level(parlance_level *out);
+    vocaret_status push(const float *samples, size_t n, const int16_t *samples_i16);
+    vocaret_status finish();
+    vocaret_status flush();
+    vocaret_status reset();
+    vocaret_status cancel();
+    vocaret_status set_context(std::shared_ptr<const ContextSnapshot> ctx);
+    vocaret_status poll(uint32_t timeout_ms, vocaret_event **out);
+    vocaret_status set_notify(vocaret_notify_fn fn, void *user);
+    vocaret_status get_level(vocaret_level *out);
     void close();
     void wake();
 
@@ -319,7 +319,7 @@ public:
     LevelMeter meter;
     std::vector<float> conv;          // conversion buffer, one slice (bounded)
     LevelSnapshot level;
-    std::atomic<int> state_pub{PARLANCE_STATE_LISTENING};
+    std::atomic<int> state_pub{VOCARET_STATE_LISTENING};
     std::atomic<float> speech_prob{0};
     std::atomic<int64_t> last_push_ms{0}; // steady-clock ms of the last push (level decay)
     std::atomic<uint64_t> audio_ms_pub{0};
@@ -330,7 +330,7 @@ public:
     uint64_t epoch = 0;
     uint32_t generation = 0;
     uint64_t next_seq = 1;
-    int state = PARLANCE_STATE_LISTENING;
+    int state = VOCARET_STATE_LISTENING;
     bool finishing = false;
     bool cancelled = false;
     bool ingest_drained = false;
@@ -352,14 +352,14 @@ public:
     uint32_t last_utt_id = 0;
     std::string last_lang;
     // Running transcript of the generation (FINAL texts joined; see
-    // parlance_event.transcript). final_close_pos: offset of the last FINAL's
+    // vocaret_event.transcript). final_close_pos: offset of the last FINAL's
     // closing punctuation in it (npos if none), the only part that may change.
     std::string transcript;
     size_t final_close_pos = std::string::npos;
     // Start of the last FINAL in `transcript` (before its separator; npos if
     // none), its kept words on the session clock and where its audio ended:
     // a FINAL that opens with a correction cue ("No wait, Postgres.") may
-    // rewrite it (PARLANCE_JOIN_REPLACE).
+    // rewrite it (VOCARET_JOIN_REPLACE).
     size_t final_start_pos = std::string::npos;
     std::vector<Word> final_words;
     uint64_t final_end_sample = 0;
@@ -405,15 +405,15 @@ public:
     // ---- notify (notify_m alone) ----
     void fire_notify();
     std::mutex notify_m;
-    parlance_notify_fn notify_fn = nullptr;
+    vocaret_notify_fn notify_fn = nullptr;
     void *notify_user = nullptr;
     std::atomic<std::thread::id> hook_thread{std::thread::id()};
 
     std::atomic<bool> closed{false};
-    std::atomic<bool> woken{false}; // parlance_session_wake: every poll returns CANCELLED from now on
+    std::atomic<bool> woken{false}; // vocaret_session_wake: every poll returns CANCELLED from now on
 
 private:
-    void set_hook_locked_or_inline(parlance_notify_fn fn, void *user);
+    void set_hook_locked_or_inline(vocaret_notify_fn fn, void *user);
 };
 
 // Takes Session::in_m with priority over push_audio's slice loop: std::mutex
@@ -437,4 +437,4 @@ private:
 
 uint64_t estimate_session_bytes(const SessionConfig &cfg, bool silero);
 
-} // namespace parlance
+} // namespace vocaret

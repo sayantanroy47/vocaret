@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace parlance {
+namespace vocaret {
 
 std::vector<Word> align_after_stable(const std::vector<Word> &stable, const std::vector<Word> &hyp, bool *reliable,
                                      bool *exact_prefix) {
@@ -105,4 +105,4 @@ void stab_commit(StabState &st, size_t n) {
     st.stable.erase(st.stable.begin(), st.stable.begin() + static_cast<std::ptrdiff_t>(n));
 }
 
-} // namespace parlance
+} // namespace vocaret

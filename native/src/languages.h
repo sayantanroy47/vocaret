@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-namespace parlance {
+namespace vocaret {
 
 // Whisper's language codes, in whisper's id order (independent of whether
 // the whisper backend is compiled in).
@@ -14,4 +14,4 @@ bool is_known_language(const std::string &code);
 // Throws INVALID_CONFIG on unknown codes. NULL/"" -> {"en"}.
 std::vector<std::string> parse_language_list(const char *list);
 
-} // namespace parlance
+} // namespace vocaret

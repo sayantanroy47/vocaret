@@ -1,6 +1,6 @@
-// PARLANCE: vendored from whisper.cpp v1.9.6 (commit 96ec4d9823e9d0211944172da35f9f29134af990,
+// VOCARET: vendored from whisper.cpp v1.9.6 (commit 96ec4d9823e9d0211944172da35f9f29134af990,
 // src/parakeet.cpp), MIT licence (see LICENSE next to this file). Local
-// changes are marked "PARLANCE:".
+// changes are marked "VOCARET:".
 #include "parakeet.h"
 #include "parakeet-arch.h"
 
@@ -189,7 +189,7 @@ static bool ggml_graph_compute_helper(
         struct ggml_cgraph * graph,
                        int   n_threads,
                       bool   sched_reset = true,
-         ggml_abort_callback abort_callback = nullptr,      // PARLANCE: abortable graphs
+         ggml_abort_callback abort_callback = nullptr,      // VOCARET: abortable graphs
                       void * abort_callback_data = nullptr) {
     for (int i = 0; i < ggml_backend_sched_get_n_backends(sched); ++i) {
         ggml_backend_t backend = ggml_backend_sched_get_backend(sched, i);
@@ -200,7 +200,7 @@ static bool ggml_graph_compute_helper(
         if (fn_set_n_threads) {
             fn_set_n_threads(backend, n_threads);
         }
-        // PARLANCE: the encoder of a long window runs for seconds; let a
+        // VOCARET: the encoder of a long window runs for seconds; let a
         // cancel stop it between graph nodes (always set, so a stale pointer
         // from an earlier call is never kept).
         auto * fn_set_abort = (ggml_backend_set_abort_callback_t) ggml_backend_reg_get_proc_address(reg, "ggml_backend_set_abort_callback");
@@ -439,7 +439,7 @@ struct parakeet_state {
 
     std::vector<ggml_backend_t> backends;
 
-    // PARLANCE: a thread pool that lives as long as the state. Without one,
+    // VOCARET: a thread pool that lives as long as the state. Without one,
     // ggml creates and destroys its worker threads for every graph it
     // computes, and the decoder computes two small graphs per token.
     ggml_threadpool_t threadpool = nullptr;
@@ -2112,7 +2112,7 @@ static bool parakeet_encode_internal(
         ggml_backend_tensor_set(rel_pos_t, pos.data(), 0, pos.size() * sizeof(float));
     }
 
-    if (!ggml_graph_compute_helper(sched, gf, n_threads, true, abort_callback, abort_callback_data)) { // PARLANCE: abortable
+    if (!ggml_graph_compute_helper(sched, gf, n_threads, true, abort_callback, abort_callback_data)) { // VOCARET: abortable
         return false;
     }
 
@@ -2130,7 +2130,7 @@ static bool parakeet_ensure_encode_sched(
         return true;
     }
 
-    // PARLANCE: the scheduler is kept when the length changes (upstream freed
+    // VOCARET: the scheduler is kept when the length changes (upstream freed
     // and rebuilt it here: a new scheduler, the encoder graph built once just
     // to size it, and a fresh work buffer). In streaming every decode has a
     // new length, so that was paid on every partial and every final. The
@@ -2533,7 +2533,7 @@ static parakeet_token_data create_token_data(
     return token_data;
 }
 
-// PARLANCE: small TDT beam for vocabulary sessions -------------------------
+// VOCARET: small TDT beam for vocabulary sessions -------------------------
 //
 // Hypotheses carry their own predictor state (LSTM h/c per layer + the
 // projected prediction), token history and next encoder frame; the encoder
@@ -2810,11 +2810,11 @@ static bool parakeet_decode(
     const int  n_vocab_logits           = blank_id + 1;
     const int  max_tokens_per_timestep = hparams.n_max_tokens;
 
-    // PARLANCE: the per-token graphs may run with their own thread count.
+    // VOCARET: the per-token graphs may run with their own thread count.
     const int  n_threads_dec = (params && params->n_threads_decode > 0) ? params->n_threads_decode : n_threads;
     const size_t tokens_at_start = pstate.decoded_tokens.size();
 
-    // PARLANCE: the beam only with a vocabulary filter; otherwise greedy as is.
+    // VOCARET: the beam only with a vocabulary filter; otherwise greedy as is.
     if (params && params->beam_size > 1 && params->logits_filter_callback) {
         return parakeet_decode_beam(pctx, pstate, batch, n_threads_dec, *params);
     }
@@ -2837,7 +2837,7 @@ static bool parakeet_decode(
     // run the prediction network for the initial blank token. This will
     // initialize the LSTM state and produce an initial hidden state that can
     // be used in the joint network below.
-    if (!parakeet_predict(pctx, pstate, batch, n_threads_dec, // PARLANCE: n_threads_dec
+    if (!parakeet_predict(pctx, pstate, batch, n_threads_dec, // VOCARET: n_threads_dec
             params ? params->abort_callback           : nullptr,
             params ? params->abort_callback_user_data : nullptr)) {
         return false;
@@ -2855,7 +2855,7 @@ static bool parakeet_decode(
         // The joint network outputs logits for all the tokens in the vocabulary
         // plus the blank token, and also n_duration logits for the duration
         // tokens which contain information about how many frames to skip/advance forward.
-        if (!parakeet_joint(pctx, pstate, batch, n_threads_dec, // PARLANCE: n_threads_dec
+        if (!parakeet_joint(pctx, pstate, batch, n_threads_dec, // VOCARET: n_threads_dec
                 params ? params->abort_callback           : nullptr,
                 params ? params->abort_callback_user_data : nullptr)) {
             return false;
@@ -2863,7 +2863,7 @@ static bool parakeet_decode(
 
         const int64_t t_start_sample_us = ggml_time_us();
 
-        // PARLANCE: let the caller bias the token logits (vocabulary terms).
+        // VOCARET: let the caller bias the token logits (vocabulary terms).
         if (params && params->logits_filter_callback) {
             const size_t n_hist = pstate.decoded_tokens.size() - tokens_at_start;
             params->logits_filter_callback(&pctx, &pstate,
@@ -2928,7 +2928,7 @@ static bool parakeet_decode(
 
         // advance predictor for the non-blank token.
         batch.token[0] = last_token;
-        if (!parakeet_predict(pctx, pstate, batch, n_threads_dec, // PARLANCE: n_threads_dec
+        if (!parakeet_predict(pctx, pstate, batch, n_threads_dec, // VOCARET: n_threads_dec
                 params ? params->abort_callback           : nullptr,
                 params ? params->abort_callback_user_data : nullptr)) {
             return false;
@@ -3543,7 +3543,7 @@ void parakeet_free_state(struct parakeet_state * state) {
             ggml_backend_free(backend);
         }
 
-        if (state->threadpool) { // PARLANCE: after the backends that used it
+        if (state->threadpool) { // VOCARET: after the backends that used it
             ggml_threadpool_free(state->threadpool);
         }
 
@@ -3766,7 +3766,7 @@ struct parakeet_timings * parakeet_get_timings(struct parakeet_context * ctx) {
     return timings;
 }
 
-// PARLANCE: see parakeet.h.
+// VOCARET: see parakeet.h.
 void parakeet_state_get_times(struct parakeet_state * state, struct parakeet_state_times * out) {
     if (state == nullptr || out == nullptr) {
         return;
@@ -3887,7 +3887,7 @@ struct parakeet_full_params parakeet_full_default_params(enum parakeet_sampling_
         /*.encoder_begin_callback_user_data =*/ nullptr,
         /*.abort_callback                   =*/ nullptr,
         /*.abort_callback_user_data         =*/ nullptr,
-        // PARLANCE: new fields
+        // VOCARET: new fields
         /*.logits_filter_callback           =*/ nullptr,
         /*.logits_filter_callback_user_data =*/ nullptr,
         /*.n_threads_decode                 =*/ 0,
@@ -3908,15 +3908,15 @@ static void parakeet_reset_state(struct parakeet_state * state) {
 
 }
 
-// PARLANCE: gives the state's CPU backend a persistent thread pool of at least
+// VOCARET: gives the state's CPU backend a persistent thread pool of at least
 // n_threads (the encoder's count; the per-token graphs use fewer of the same
-// threads). Workers do not spin between graphs (poll 0, PARLANCE_PARAKEET_POLL
+// threads). Workers do not spin between graphs (poll 0, VOCARET_PARAKEET_POLL
 // to experiment): they sleep on a condition variable, so an idle or finished
-// decode costs no CPU. PARLANCE_PARAKEET_THREADPOOL=0 restores ggml's
+// decode costs no CPU. VOCARET_PARAKEET_THREADPOOL=0 restores ggml's
 // per-graph threads.
 static void parakeet_ensure_threadpool(struct parakeet_state & pstate, int n_threads) {
     static const bool enabled = [] {
-        const char * e = getenv("PARLANCE_PARAKEET_THREADPOOL");
+        const char * e = getenv("VOCARET_PARAKEET_THREADPOOL");
         return !(e && e[0] == '0');
     }();
     if (!enabled || n_threads <= 1) {
@@ -3937,7 +3937,7 @@ static void parakeet_ensure_threadpool(struct parakeet_state & pstate, int n_thr
     }
     struct ggml_threadpool_params tpp = ggml_threadpool_params_default(n_threads);
     static const int poll = [] {
-        const char * e = getenv("PARLANCE_PARAKEET_POLL");
+        const char * e = getenv("VOCARET_PARAKEET_POLL");
         const int v = e ? atoi(e) : 0;
         return v < 0 ? 0 : (v > 100 ? 100 : v);
     }();
@@ -3974,7 +3974,7 @@ int parakeet_full_with_state(
         parakeet_reset_state(state);
     }
 
-    parakeet_ensure_threadpool(*state, std::max(params.n_threads, params.n_threads_decode)); // PARLANCE
+    parakeet_ensure_threadpool(*state, std::max(params.n_threads, params.n_threads_decode)); // VOCARET
 
     if (n_samples > 0) {
         if (parakeet_pcm_to_mel_with_state(ctx, state, samples, n_samples, params.n_threads) != 0) {

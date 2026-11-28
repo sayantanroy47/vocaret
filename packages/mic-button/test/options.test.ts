@@ -21,9 +21,9 @@ describe('option names', () => {
     expect(kebab('accent2')).toBe('accent-2');
     expect(kebab('onAccent')).toBe('on-accent');
     expect(attributeName('barCount')).toBe('bar-count');
-    expect(cssPropertyName('accent2')).toBe('--parlance-mic-accent-2');
-    expect(cssPropertyName('onAccent')).toBe('--parlance-mic-on-accent');
-    expect(cssPropertyName('size')).toBe('--parlance-mic-size');
+    expect(cssPropertyName('accent2')).toBe('--vocaret-mic-accent-2');
+    expect(cssPropertyName('onAccent')).toBe('--vocaret-mic-on-accent');
+    expect(cssPropertyName('size')).toBe('--vocaret-mic-size');
   });
 
   it('gives every option a unique attribute and a unique custom property', () => {
@@ -140,10 +140,10 @@ describe('presets and snippets', () => {
     expect(parsed).toEqual(Object.fromEntries(definedOptions(style)));
   });
 
-  it('CSS snippet declares the --parlance-mic-* names', () => {
+  it('CSS snippet declares the --vocaret-mic-* names', () => {
     const css = toCssProperties({ barCount: 8, accent2: '#0af' });
-    expect(css).toContain('--parlance-mic-bar-count: 8;');
-    expect(css).toContain('--parlance-mic-accent-2: #0af;');
+    expect(css).toContain('--vocaret-mic-bar-count: 8;');
+    expect(css).toContain('--vocaret-mic-accent-2: #0af;');
   });
 
   it('JS snippet is an object literal of the changed options', () => {

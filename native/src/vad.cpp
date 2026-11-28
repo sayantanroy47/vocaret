@@ -8,11 +8,11 @@
 #include <cmath>
 #include <cstring>
 
-#if PARLANCE_HAVE_WHISPER
+#if VOCARET_HAVE_WHISPER
 #include "whisper.h"
 #endif
 
-namespace parlance {
+namespace vocaret {
 
 // ------------------------------------------------------------- EnergyVad ----
 
@@ -173,7 +173,7 @@ bool EnergyVad::process(const float *x, int n_frames, float *probs) {
 
 // ------------------------------------------------------------- SileroVad ----
 
-#if PARLANCE_HAVE_WHISPER
+#if VOCARET_HAVE_WHISPER
 namespace {
 struct MemReader {
     const uint8_t *data;
@@ -247,16 +247,16 @@ bool SileroVad::process(const float *x, int n_frames, float *probs) {
 void SileroVad::reset() { whisper_vad_reset_state(ctx_); }
 void SileroVad::reset_utterance() { whisper_vad_reset_state(ctx_); }
 
-#if PARLANCE_HAVE_EMBEDDED_SILERO
-} // namespace parlance
-extern const unsigned char parlance_silero_v620[];
-extern const unsigned long long parlance_silero_v620_size;
-namespace parlance {
+#if VOCARET_HAVE_EMBEDDED_SILERO
+} // namespace vocaret
+extern const unsigned char vocaret_silero_v620[];
+extern const unsigned long long vocaret_silero_v620_size;
+namespace vocaret {
 
 std::shared_ptr<const SileroModelData> embedded_silero_model() {
     static const std::shared_ptr<const SileroModelData> model = []() -> std::shared_ptr<const SileroModelData> {
         auto data = std::make_shared<SileroModelData>();
-        data->bytes.assign(parlance_silero_v620, parlance_silero_v620 + parlance_silero_v620_size);
+        data->bytes.assign(vocaret_silero_v620, vocaret_silero_v620 + vocaret_silero_v620_size);
         std::shared_ptr<const SileroModelData> cdata = data;
         return SileroVad::create(cdata) ? cdata : nullptr;
     }();
@@ -268,7 +268,7 @@ std::shared_ptr<const SileroModelData> embedded_silero_model() { return nullptr;
 
 std::shared_ptr<const SileroModelData> load_silero_model(const std::string &path) {
     std::FILE *f = fopen_utf8(path, "rb");
-    if (!f) fail(PARLANCE_ERR_MODEL_NOT_FOUND, "cannot open VAD model '" + path + "'");
+    if (!f) fail(VOCARET_ERR_MODEL_NOT_FOUND, "cannot open VAD model '" + path + "'");
     auto data = std::make_shared<SileroModelData>();
     uint8_t buf[65536];
     size_t n;
@@ -276,18 +276,18 @@ std::shared_ptr<const SileroModelData> load_silero_model(const std::string &path
         data->bytes.insert(data->bytes.end(), buf, buf + n);
         if (data->bytes.size() > (64u << 20)) {
             std::fclose(f);
-            fail(PARLANCE_ERR_MODEL_INVALID, "VAD model '" + path + "' is implausibly large");
+            fail(VOCARET_ERR_MODEL_INVALID, "VAD model '" + path + "' is implausibly large");
         }
     }
     std::fclose(f);
-    if (data->bytes.size() < 1024) fail(PARLANCE_ERR_MODEL_INVALID, "VAD model '" + path + "' is too small");
+    if (data->bytes.size() < 1024) fail(VOCARET_ERR_MODEL_INVALID, "VAD model '" + path + "' is too small");
     // Silero ggml files start with the magic 'ggml' (0x67676d6c, little endian).
     uint32_t magic = 0;
     std::memcpy(&magic, data->bytes.data(), 4);
-    if (magic != 0x67676d6cu) fail(PARLANCE_ERR_MODEL_INVALID, "VAD model '" + path + "' is not a ggml file");
+    if (magic != 0x67676d6cu) fail(VOCARET_ERR_MODEL_INVALID, "VAD model '" + path + "' is not a ggml file");
     std::shared_ptr<const SileroModelData> cdata = data;
     auto probe = SileroVad::create(cdata);
-    if (!probe) fail(PARLANCE_ERR_MODEL_INVALID, "VAD model '" + path + "' could not be instantiated");
+    if (!probe) fail(VOCARET_ERR_MODEL_INVALID, "VAD model '" + path + "' could not be instantiated");
     return cdata;
 }
 
@@ -300,10 +300,10 @@ void SileroVad::reset() {}
 void SileroVad::reset_utterance() {}
 std::shared_ptr<const SileroModelData> embedded_silero_model() { return nullptr; }
 std::shared_ptr<const SileroModelData> load_silero_model(const std::string &path) {
-    if (file_size_utf8(path) < 0) fail(PARLANCE_ERR_MODEL_NOT_FOUND, "cannot open VAD model '" + path + "'");
-    fail(PARLANCE_ERR_UNSUPPORTED, "this build has no whisper.cpp backend, so no Silero VAD");
+    if (file_size_utf8(path) < 0) fail(VOCARET_ERR_MODEL_NOT_FOUND, "cannot open VAD model '" + path + "'");
+    fail(VOCARET_ERR_UNSUPPORTED, "this build has no whisper.cpp backend, so no Silero VAD");
 }
 
 #endif
 
-} // namespace parlance
+} // namespace vocaret

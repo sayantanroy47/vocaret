@@ -8,7 +8,7 @@
 #include <cstdio>
 #include <cstring>
 
-namespace parlance {
+namespace vocaret {
 
 bool try_reserve(std::atomic<uint64_t> &used, uint64_t budget, uint64_t bytes);
 
@@ -26,18 +26,18 @@ bool try_reserve(std::atomic<uint64_t> &used, uint64_t budget, uint64_t bytes) {
     }
 }
 
-Engine::Engine(const EngineConfig &cfg, parlance_log_fn log_fn, void *log_user, int log_level)
+Engine::Engine(const EngineConfig &cfg, vocaret_log_fn log_fn, void *log_user, int log_level)
     : cfg_(cfg), log_(log_fn, log_user, log_level) {
-#if PARLANCE_HAVE_WHISPER
+#if VOCARET_HAVE_WHISPER
     // whisper.cpp/ggml are compiled for one x86 SIMD level and pick nothing at
     // run time: on an older CPU the first vector instruction would kill the
     // process. Refuse here, before anything reaches that code.
-    const std::string missing = missing_cpu_features(PARLANCE_X86_BASELINE_NAME);
+    const std::string missing = missing_cpu_features(VOCARET_X86_BASELINE_NAME);
     if (!missing.empty())
-        fail(PARLANCE_ERR_UNSUPPORTED,
+        fail(VOCARET_ERR_UNSUPPORTED,
              "this CPU does not support " + missing +
-                 ", which this build of the library requires (x86 baseline '" PARLANCE_X86_BASELINE_NAME
-                 "'); use a build configured with -DPARLANCE_X86_BASELINE=avx or sse4");
+                 ", which this build of the library requires (x86 baseline '" VOCARET_X86_BASELINE_NAME
+                 "'); use a build configured with -DVOCARET_X86_BASELINE=avx or sse4");
 #endif
     live_counters().engines++;
     // whisper/ggml print to stderr until a hook is installed; install ours
@@ -72,7 +72,7 @@ void Engine::start() {
         throw;
     }
     started_.store(true);
-    PL_LOG(&log_, PARLANCE_LOG_INFO, "parlance: engine started (%u workers x %u threads, max %u sessions)",
+    PL_LOG(&log_, VOCARET_LOG_INFO, "vocaret: engine started (%u workers x %u threads, max %u sessions)",
            cfg_.max_parallel_decodes, cfg_.num_threads, cfg_.max_sessions);
 }
 
@@ -132,27 +132,27 @@ void Engine::destroy() {
             if (kv.second->backend) kv.second->backend->release();
     }
     silero_.reset();
-    PL_LOG(&log_, PARLANCE_LOG_INFO, "parlance: engine destroyed");
+    PL_LOG(&log_, VOCARET_LOG_INFO, "vocaret: engine destroyed");
     log_.disable();
 }
 
 // ---------------------------------------------------------------- models ---
 
 std::shared_ptr<ModelEntry> Engine::reserve_model_id(const std::string &id, const std::string &path,
-                                                     uint64_t estimate, parlance_status *st, std::string *msg) {
+                                                     uint64_t estimate, vocaret_status *st, std::string *msg) {
     std::lock_guard<std::mutex> lk(models_m_);
     if (shutdown_.load()) {
-        *st = PARLANCE_ERR_SHUTDOWN;
+        *st = VOCARET_ERR_SHUTDOWN;
         *msg = "engine destroyed";
         return nullptr;
     }
     if (models_.count(id)) {
-        *st = PARLANCE_ERR_MODEL_EXISTS;
+        *st = VOCARET_ERR_MODEL_EXISTS;
         *msg = "model id '" + id + "' is already in use";
         return nullptr;
     }
     if (!try_reserve(mem_used_, cfg_.memory_budget_bytes, estimate)) {
-        *st = PARLANCE_ERR_BUDGET_EXCEEDED;
+        *st = VOCARET_ERR_BUDGET_EXCEEDED;
         *msg = "loading '" + id + "' needs ~" + std::to_string(estimate >> 20) + " MiB, over memory_budget_bytes";
         return nullptr;
     }
@@ -162,7 +162,7 @@ std::shared_ptr<ModelEntry> Engine::reserve_model_id(const std::string &id, cons
     e->loading = true;
     e->accounted = estimate;
     models_[id] = e;
-    *st = PARLANCE_OK;
+    *st = VOCARET_OK;
     return e;
 }
 
@@ -174,9 +174,9 @@ void Engine::finish_load(const std::shared_ptr<ModelEntry> &e, uint32_t flags, d
         } else {
             LoadOptions opt;
             opt.n_states = static_cast<int>(cfg_.max_parallel_decodes);
-            opt.use_gpu = cfg_.gpu == PARLANCE_GPU_AUTO;
+            opt.use_gpu = cfg_.gpu == VOCARET_GPU_AUTO;
             opt.gpu_device = cfg_.gpu_device;
-            opt.warmup = (flags & PARLANCE_MODEL_FLAG_WARMUP) != 0;
+            opt.warmup = (flags & VOCARET_MODEL_FLAG_WARMUP) != 0;
             opt.n_threads = static_cast<int>(cfg_.num_threads);
             opt.abort = &e->abort_load;
             opt.mem_counter = &mem_used_;
@@ -194,19 +194,19 @@ void Engine::finish_load(const std::shared_ptr<ModelEntry> &e, uint32_t flags, d
         throw;
     }
     const uint64_t actual = be->memory_bytes();
-    parlance_status bad = PARLANCE_OK;
+    vocaret_status bad = VOCARET_OK;
     {
         std::lock_guard<std::mutex> lk(models_m_);
         auto it = models_.find(e->id);
         const bool still_ours = it != models_.end() && it->second == e;
         if (shutdown_.load() || !still_ours) {
             if (still_ours) models_.erase(it);
-            bad = PARLANCE_ERR_SHUTDOWN;
+            bad = VOCARET_ERR_SHUTDOWN;
         } else if (actual > e->accounted && !try_reserve(mem_used_, cfg_.memory_budget_bytes, actual - e->accounted)) {
             models_.erase(it);
-            bad = PARLANCE_ERR_BUDGET_EXCEEDED;
+            bad = VOCARET_ERR_BUDGET_EXCEEDED;
         }
-        if (bad != PARLANCE_OK) {
+        if (bad != VOCARET_OK) {
             mem_used_ -= e->accounted;
             e->accounted = 0;
             e->loading = false;
@@ -219,31 +219,31 @@ void Engine::finish_load(const std::shared_ptr<ModelEntry> &e, uint32_t flags, d
         }
     }
     // Backend release and logging happen outside models_m_ (both can call out).
-    if (bad == PARLANCE_ERR_SHUTDOWN) {
+    if (bad == VOCARET_ERR_SHUTDOWN) {
         be->release();
-        fail(PARLANCE_ERR_SHUTDOWN, "engine destroyed while loading '" + e->id + "'");
+        fail(VOCARET_ERR_SHUTDOWN, "engine destroyed while loading '" + e->id + "'");
     }
-    if (bad == PARLANCE_ERR_BUDGET_EXCEEDED) {
+    if (bad == VOCARET_ERR_BUDGET_EXCEEDED) {
         be->release();
-        fail(PARLANCE_ERR_BUDGET_EXCEEDED, "model '" + e->id + "' uses " + std::to_string(actual >> 20) +
+        fail(VOCARET_ERR_BUDGET_EXCEEDED, "model '" + e->id + "' uses " + std::to_string(actual >> 20) +
                                                " MiB once loaded, over memory_budget_bytes");
     }
-    PL_LOG(&log_, PARLANCE_LOG_INFO, "parlance: model '%s' loaded in %u ms (%llu MiB accounted)", e->id.c_str(),
+    PL_LOG(&log_, VOCARET_LOG_INFO, "vocaret: model '%s' loaded in %u ms (%llu MiB accounted)", e->id.c_str(),
            e->load_ms, static_cast<unsigned long long>(actual >> 20));
 }
 
-static uint64_t model_estimate(const std::string &path, uint32_t n_states, parlance_status *st, std::string *msg) {
-    *st = PARLANCE_OK;
+static uint64_t model_estimate(const std::string &path, uint32_t n_states, vocaret_status *st, std::string *msg) {
+    *st = VOCARET_OK;
     if (is_fake_path(path)) return 0;
     const int64_t size = file_size_utf8(path);
     if (size < 0) {
-        *st = PARLANCE_ERR_MODEL_NOT_FOUND;
+        *st = VOCARET_ERR_MODEL_NOT_FOUND;
         *msg = "cannot open model file '" + path + "'";
         return 0;
     }
     if (!whisper_backend_available()) {
-        *st = PARLANCE_ERR_UNSUPPORTED;
-        *msg = "this build has no whisper.cpp backend (PARLANCE_WHISPER=OFF); only fake: models load";
+        *st = VOCARET_ERR_UNSUPPORTED;
+        *msg = "this build has no whisper.cpp backend (VOCARET_WHISPER=OFF); only fake: models load";
         return 0;
     }
     if (sniff_model_family(path) == ModelFamily::Parakeet)
@@ -251,24 +251,24 @@ static uint64_t model_estimate(const std::string &path, uint32_t n_states, parla
     return estimate_whisper_model_bytes(static_cast<uint64_t>(size), static_cast<int>(n_states));
 }
 
-parlance_status Engine::load_model(const std::string &id, const std::string &path, uint32_t flags) {
+vocaret_status Engine::load_model(const std::string &id, const std::string &path, uint32_t flags) {
     ScopedLogSink sink(&log_);
-    parlance_status st;
+    vocaret_status st;
     std::string msg;
     const uint64_t est = model_estimate(path, cfg_.max_parallel_decodes, &st, &msg);
-    if (st != PARLANCE_OK) fail(st, msg);
+    if (st != VOCARET_OK) fail(st, msg);
     auto e = reserve_model_id(id, path, est, &st, &msg);
     if (!e) fail(st, msg);
     finish_load(e, flags, now_ms());
-    return PARLANCE_OK;
+    return VOCARET_OK;
 }
 
-parlance_status Engine::load_model_async(const std::string &id, const std::string &path, uint32_t flags,
-                                         parlance_load_fn done, void *user) {
-    parlance_status st;
+vocaret_status Engine::load_model_async(const std::string &id, const std::string &path, uint32_t flags,
+                                         vocaret_load_fn done, void *user) {
+    vocaret_status st;
     std::string msg;
     const uint64_t est = model_estimate(path, cfg_.max_parallel_decodes, &st, &msg);
-    if (st != PARLANCE_OK) fail(st, msg);
+    if (st != VOCARET_OK) fail(st, msg);
     reap_loaders(false);
     auto e = reserve_model_id(id, path, est, &st, &msg);
     if (!e) fail(st, msg);
@@ -288,7 +288,7 @@ parlance_status Engine::load_model_async(const std::string &id, const std::strin
     if (shutdown_.load()) {
         lk.unlock();
         rollback();
-        fail(PARLANCE_ERR_SHUTDOWN, "engine destroyed");
+        fail(VOCARET_ERR_SHUTDOWN, "engine destroyed");
     }
     std::list<Loader>::iterator slot;
     try {
@@ -307,18 +307,18 @@ parlance_status Engine::load_model_async(const std::string &id, const std::strin
     try {
         slot->thread = std::thread([self, e, flags, done, user, finished, t0] {
             ScopedLogSink sink(&self->log_);
-            parlance_status rs = PARLANCE_OK;
+            vocaret_status rs = VOCARET_OK;
             std::string rmsg;
             try {
                 self->finish_load(e, flags, t0);
             } catch (const Error &err) {
-                rs = self->shutdown_.load() ? PARLANCE_ERR_SHUTDOWN : err.status();
+                rs = self->shutdown_.load() ? VOCARET_ERR_SHUTDOWN : err.status();
                 rmsg = err.what();
             } catch (const std::bad_alloc &) {
-                rs = PARLANCE_ERR_OUT_OF_MEMORY;
+                rs = VOCARET_ERR_OUT_OF_MEMORY;
                 rmsg = "out of memory while loading";
             } catch (...) {
-                rs = PARLANCE_ERR_INTERNAL;
+                rs = VOCARET_ERR_INTERNAL;
                 rmsg = "internal error while loading";
             }
             if (done) done(user, e->id.c_str(), rs, rmsg.c_str());
@@ -331,7 +331,7 @@ parlance_status Engine::load_model_async(const std::string &id, const std::strin
         rollback();
         throw;
     }
-    return PARLANCE_OK;
+    return VOCARET_OK;
 }
 
 void Engine::reap_loaders(bool all) {
@@ -350,15 +350,15 @@ void Engine::reap_loaders(bool all) {
         if (l.thread.joinable()) l.thread.join();
 }
 
-parlance_status Engine::unload_model(const std::string &id) {
-    if (shutdown_.load()) return PARLANCE_ERR_SHUTDOWN;
+vocaret_status Engine::unload_model(const std::string &id) {
+    if (shutdown_.load()) return VOCARET_ERR_SHUTDOWN;
     std::shared_ptr<BackendModel> be;
     {
         std::lock_guard<std::mutex> lk(models_m_);
         auto it = models_.find(id);
-        if (it == models_.end() || it->second->loading) fail(PARLANCE_ERR_MODEL_NOT_LOADED, "no model '" + id + "'");
+        if (it == models_.end() || it->second->loading) fail(VOCARET_ERR_MODEL_NOT_LOADED, "no model '" + id + "'");
         if (it->second->open_sessions > 0)
-            fail(PARLANCE_ERR_MODEL_IN_USE, "model '" + id + "' is used by " +
+            fail(VOCARET_ERR_MODEL_IN_USE, "model '" + id + "' is used by " +
                                                 std::to_string(it->second->open_sessions) + " open session(s)");
         mem_used_ -= it->second->accounted;
         it->second->accounted = 0;
@@ -369,27 +369,27 @@ parlance_status Engine::unload_model(const std::string &id) {
     // last reference frees it on that worker.
     ScopedLogSink sink(&log_);
     be.reset();
-    return PARLANCE_OK;
+    return VOCARET_OK;
 }
 
-parlance_status Engine::model_info(const std::string &id, parlance_model_info &info) {
-    if (shutdown_.load()) return PARLANCE_ERR_SHUTDOWN;
+vocaret_status Engine::model_info(const std::string &id, vocaret_model_info &info) {
+    if (shutdown_.load()) return VOCARET_ERR_SHUTDOWN;
     std::lock_guard<std::mutex> lk(models_m_);
     auto it = models_.find(id);
-    if (it == models_.end() || it->second->loading) fail(PARLANCE_ERR_MODEL_NOT_LOADED, "no model '" + id + "'");
+    if (it == models_.end() || it->second->loading) fail(VOCARET_ERR_MODEL_NOT_LOADED, "no model '" + id + "'");
     std::memset(&info, 0, sizeof(info));
     info.struct_size = sizeof(info);
     const BackendModel &be = *it->second->backend;
     be.fill_info(info);
     std::snprintf(info.family, sizeof(info.family), "%s", be.family());
     const BackendCaps c = be.caps();
-    info.capabilities = (c.language_select ? PARLANCE_MODEL_CAP_LANGUAGE_SELECT : 0u) |
-                        (c.language_detect ? PARLANCE_MODEL_CAP_LANGUAGE_DETECT : 0u) |
-                        (c.prompt ? PARLANCE_MODEL_CAP_PROMPT : 0u) | (c.logit_bias ? PARLANCE_MODEL_CAP_VOCAB_BIAS : 0u);
+    info.capabilities = (c.language_select ? VOCARET_MODEL_CAP_LANGUAGE_SELECT : 0u) |
+                        (c.language_detect ? VOCARET_MODEL_CAP_LANGUAGE_DETECT : 0u) |
+                        (c.prompt ? VOCARET_MODEL_CAP_PROMPT : 0u) | (c.logit_bias ? VOCARET_MODEL_CAP_VOCAB_BIAS : 0u);
     info.memory_bytes = it->second->accounted;
     info.load_ms = it->second->load_ms;
     std::snprintf(info.id, sizeof(info.id), "%s", id.c_str());
-    return PARLANCE_OK;
+    return VOCARET_OK;
 }
 
 std::shared_ptr<BackendModel> Engine::find_backend(const std::string &id) {
@@ -401,9 +401,9 @@ std::shared_ptr<BackendModel> Engine::find_backend(const std::string &id) {
 
 // -------------------------------------------------------------- sessions ---
 
-parlance_status Engine::open_session(SessionConfig cfg, std::shared_ptr<const ContextSnapshot> ctx,
+vocaret_status Engine::open_session(SessionConfig cfg, std::shared_ptr<const ContextSnapshot> ctx,
                                      std::shared_ptr<Session> &out) {
-    if (shutdown_.load()) fail(PARLANCE_ERR_SHUTDOWN, "engine destroyed");
+    if (shutdown_.load()) fail(VOCARET_ERR_SHUTDOWN, "engine destroyed");
     std::vector<std::shared_ptr<ModelEntry>> entries;
     std::shared_ptr<BackendModel> be, pbe;
     uint64_t bytes = 0;
@@ -412,10 +412,10 @@ parlance_status Engine::open_session(SessionConfig cfg, std::shared_ptr<const Co
         auto lookup = [&](const std::string &id) {
             auto it = models_.find(id);
             if (it == models_.end() || it->second->loading || !it->second->backend)
-                fail(PARLANCE_ERR_MODEL_NOT_LOADED, "no loaded model '" + id + "'");
+                fail(VOCARET_ERR_MODEL_NOT_LOADED, "no loaded model '" + id + "'");
             for (const auto &l : cfg.languages)
                 if (!it->second->backend->supports_language(l))
-                    fail(PARLANCE_ERR_UNSUPPORTED, it->second->backend->multilingual()
+                    fail(VOCARET_ERR_UNSUPPORTED, it->second->backend->multilingual()
                                                        ? "model '" + id + "' does not support language '" + l + "'"
                                                        : "model '" + id + "' is English-only; language '" + l +
                                                              "' is not supported");
@@ -433,17 +433,17 @@ parlance_status Engine::open_session(SessionConfig cfg, std::shared_ptr<const Co
         // The FakeBackend keeps the energy VAD with the built-in model (its
         // tests drive sessions with tones, which Silero rightly ignores);
         // an explicit vad_model_path applies to it too.
-        if (cfg.vad_mode == PARLANCE_VAD_AUTO)
-            cfg.vad_mode = silero_ && !(silero_embedded_ && std::string(be->family()) == "fake") ? PARLANCE_VAD_SILERO
-                                                                                               : PARLANCE_VAD_ENERGY;
-        if (cfg.vad_mode == PARLANCE_VAD_SILERO && !silero_)
-            fail(PARLANCE_ERR_UNSUPPORTED, "vad_mode SILERO: this build has no built-in Silero VAD (built without whisper.cpp) and the engine has no vad_model_path");
-        bytes = estimate_session_bytes(cfg, cfg.vad_mode == PARLANCE_VAD_SILERO);
+        if (cfg.vad_mode == VOCARET_VAD_AUTO)
+            cfg.vad_mode = silero_ && !(silero_embedded_ && std::string(be->family()) == "fake") ? VOCARET_VAD_SILERO
+                                                                                               : VOCARET_VAD_ENERGY;
+        if (cfg.vad_mode == VOCARET_VAD_SILERO && !silero_)
+            fail(VOCARET_ERR_UNSUPPORTED, "vad_mode SILERO: this build has no built-in Silero VAD (built without whisper.cpp) and the engine has no vad_model_path");
+        bytes = estimate_session_bytes(cfg, cfg.vad_mode == VOCARET_VAD_SILERO);
         std::lock_guard<std::mutex> sl(sessions_m_);
         if (sessions_open_ >= cfg_.max_sessions)
-            fail(PARLANCE_ERR_TOO_MANY_SESSIONS, "max_sessions (" + std::to_string(cfg_.max_sessions) + ") reached");
+            fail(VOCARET_ERR_TOO_MANY_SESSIONS, "max_sessions (" + std::to_string(cfg_.max_sessions) + ") reached");
         if (!try_reserve(mem_used_, cfg_.memory_budget_bytes, bytes))
-            fail(PARLANCE_ERR_BUDGET_EXCEEDED, "a session needs ~" + std::to_string(bytes >> 10) +
+            fail(VOCARET_ERR_BUDGET_EXCEEDED, "a session needs ~" + std::to_string(bytes >> 10) +
                                                    " KiB of buffers, over memory_budget_bytes");
         sessions_open_++;
         for (auto &e : entries) e->open_sessions++;
@@ -463,7 +463,7 @@ parlance_status Engine::open_session(SessionConfig cfg, std::shared_ptr<const Co
         throw;
     }
     out = std::move(s);
-    return PARLANCE_OK;
+    return VOCARET_OK;
 }
 
 void Engine::session_closed(Session &s) {
@@ -485,7 +485,7 @@ void Engine::session_closed(Session &s) {
     mem_used_ -= s.accounted_bytes;
 }
 
-parlance_status Engine::stats(parlance_engine_stats &out) {
+vocaret_status Engine::stats(vocaret_engine_stats &out) {
     std::memset(&out, 0, sizeof(out));
     out.struct_size = sizeof(out);
     {
@@ -514,7 +514,7 @@ parlance_status Engine::stats(parlance_engine_stats &out) {
     out.partial_decodes_skipped = partial_skipped_.load();
     out.audio_ms_total = audio_ms_total_.load();
     out.decode_ms_total = decode_ms_total_.load();
-    return shutdown_.load() ? PARLANCE_ERR_SHUTDOWN : PARLANCE_OK;
+    return shutdown_.load() ? VOCARET_ERR_SHUTDOWN : VOCARET_OK;
 }
 
 // --------------------------------------------------------------- threads ---
@@ -572,23 +572,23 @@ void Engine::ingest_loop() {
         }
         s->ingest_queued.store(false);
         bool again = false;
-        parlance_status failed = PARLANCE_OK;
+        vocaret_status failed = VOCARET_OK;
         try {
             again = ingest_round(*s, s);
         } catch (const std::bad_alloc &) {
-            failed = PARLANCE_ERR_OUT_OF_MEMORY;
+            failed = VOCARET_ERR_OUT_OF_MEMORY;
         } catch (...) {
-            failed = PARLANCE_ERR_INTERNAL;
+            failed = VOCARET_ERR_INTERNAL;
         }
-        if (failed != PARLANCE_OK) {
+        if (failed != VOCARET_OK) {
             // Nothing above allocated; reporting is best effort (an ERROR
             // event needs memory) and must never take the thread down.
-            PL_LOG(&log_, PARLANCE_LOG_ERROR, "parlance: ingest round failed (%s)", parlance_status_string(failed));
+            PL_LOG(&log_, VOCARET_LOG_ERROR, "vocaret: ingest round failed (%s)", vocaret_status_string(failed));
             bool notify = false;
             try {
                 std::lock_guard<std::mutex> lk(s->m);
                 EventSpec ev;
-                ev.kind = PARLANCE_EVENT_ERROR;
+                ev.kind = VOCARET_EVENT_ERROR;
                 ev.status = failed;
                 ev.message = "ingest failed";
                 ev.utterance_id = s->last_utt_id;
@@ -596,7 +596,7 @@ void Engine::ingest_loop() {
             } catch (...) {
             }
             if (notify) s->fire_notify();
-            again = failed == PARLANCE_ERR_OUT_OF_MEMORY; // memory may come back; a logic error would just repeat
+            again = failed == VOCARET_ERR_OUT_OF_MEMORY; // memory may come back; a logic error would just repeat
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
         }
         try {
@@ -607,4 +607,4 @@ void Engine::ingest_loop() {
     }
 }
 
-} // namespace parlance
+} // namespace vocaret

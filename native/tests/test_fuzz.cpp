@@ -16,8 +16,8 @@
 // The default run takes a few seconds and is part of ctest. To search longer,
 // or to replay a failure (the seed is printed with it):
 //
-//   PARLANCE_FUZZ_ITERS=200000 PARLANCE_FUZZ_SEED=7 tests/test_fuzz
-//   PARLANCE_FUZZ_ONLY=cleanup tests/test_fuzz
+//   VOCARET_FUZZ_ITERS=200000 VOCARET_FUZZ_SEED=7 tests/test_fuzz
+//   VOCARET_FUZZ_ONLY=cleanup tests/test_fuzz
 //
 // Run it under the sanitizers (tools/linux-check.sh asan) to turn memory
 // errors into failures.
@@ -34,7 +34,7 @@
 
 #include <cstdint>
 
-using namespace parlance;
+using namespace vocaret;
 
 namespace {
 
@@ -84,15 +84,15 @@ std::string show(const std::string &s) {
 }
 
 // A failed invariant: says how to replay it.
-#define FUZZ_CHECK(cond, input)                                                                        \
-    do {                                                                                               \
-        if (!(cond)) {                                                                                 \
-            std::fprintf(stderr,                                                                       \
+#define FUZZ_CHECK(cond, input)                                                                          \
+    do {                                                                                                 \
+        if (!(cond)) {                                                                                   \
+            std::fprintf(stderr,                                                                         \
                          "%s:%d: fuzz[%s] iteration %llu, seed %llu: %s\n    input: %s\n", __FILE__,     \
-                         __LINE__, g_target, static_cast<unsigned long long>(g_iter),                  \
-                         static_cast<unsigned long long>(g_seed), #cond, show(input).c_str());         \
-            ++t::failures();                                                                           \
-        }                                                                                              \
+                         __LINE__, g_target, static_cast<unsigned long long>(g_iter),                    \
+                         static_cast<unsigned long long>(g_seed), #cond, show(input).c_str());           \
+            ++t::failures();                                                                             \
+        }                                                                                                \
     } while (0)
 
 // ----------------------------------------------------------- generators ----
@@ -202,8 +202,8 @@ std::vector<Word> random_words(Rng &r, size_t max_n) {
         if (r.chance(0.02)) w.t0_ms = static_cast<int32_t>(r.range(0, 100000)); // out of order
         w.conf = r.chance(0.1) ? (r.chance(0.5) ? -1.0f : 2.0f) : r.unit();
         w.seg = static_cast<int>(r.below(4));
-        if (r.chance(0.08)) w.flags |= PARLANCE_WORD_FLAG_VOCABULARY;
-        if (r.chance(0.05)) w.flags |= PARLANCE_WORD_FLAG_UNCERTAIN;
+        if (r.chance(0.08)) w.flags |= VOCARET_WORD_FLAG_VOCABULARY;
+        if (r.chance(0.05)) w.flags |= VOCARET_WORD_FLAG_UNCERTAIN;
         out.push_back(std::move(w));
     }
     fill_norms(out);
@@ -268,7 +268,7 @@ void fuzz_cleanup(Rng &r, uint64_t iters) {
         const std::vector<Word> w = random_words(r, r.chance(0.1) ? 60 : 14);
         uint32_t mask = r.below(256);
         if (r.chance(0.3)) mask = kCleanDefault;
-        if (r.chance(0.05)) mask = PARLANCE_CLEANUP_OFF;
+        if (r.chance(0.05)) mask = VOCARET_CLEANUP_OFF;
         if (r.chance(0.05)) mask = static_cast<uint32_t>(r.next());
         const std::string lang = r.pick(langs);
         const std::string in = describe(w) + " mask=" + std::to_string(mask) + " lang=" + lang;
@@ -278,14 +278,14 @@ void fuzz_cleanup(Rng &r, uint64_t iters) {
         FUZZ_CHECK(a.all.size() == w.size(), in);
         size_t removed = 0;
         for (const auto &x : a.all)
-            if (x.flags & PARLANCE_WORD_FLAG_REMOVED) ++removed;
+            if (x.flags & VOCARET_WORD_FLAG_REMOVED) ++removed;
         FUZZ_CHECK(removed + a.kept.size() == w.size(), in);
         const std::string text = join_words(a.kept);
         FUZZ_CHECK(utf8_valid(text), in);
         FUZZ_CHECK(utf8_valid(a.command_target) && utf8_valid(a.command_replacement) && utf8_valid(a.command_said), in);
         FUZZ_CHECK(a.command <= 64, in);
         for (const auto &x : a.kept) {
-            FUZZ_CHECK(!(x.flags & PARLANCE_WORD_FLAG_REMOVED), in);
+            FUZZ_CHECK(!(x.flags & VOCARET_WORD_FLAG_REMOVED), in);
             FUZZ_CHECK(utf8_valid(x.original), in);
         }
         // No rule enabled: the text is untouched.
@@ -457,130 +457,130 @@ void fuzz_structs(Rng &r, uint64_t iters) {
     g_target = "structs";
     t::Engine eng(1, 1);
     eng.load("m", "fake:hello world");
-    parlance_session_config sc = t::session_config();
-    parlance_session *s = nullptr;
-    REQUIRE(parlance_session_open(eng.e, &sc, &s) == PARLANCE_OK);
+    vocaret_session_config sc = t::session_config();
+    vocaret_session *s = nullptr;
+    REQUIRE(vocaret_session_open(eng.e, &sc, &s) == VOCARET_OK);
 
     for (g_iter = 0; g_iter < iters / 4 + 1; ++g_iter) {
         // *_init_sized writes at most struct_size bytes, for any size.
         {
-            const size_t n = r.below(2 * sizeof(parlance_engine_config) + 1);
-            FUZZ_CHECK(writes_stay_inside<parlance_engine_config>(n, [](parlance_engine_config *c, size_t z) {
-                           parlance_engine_config_init_sized(c, z);
+            const size_t n = r.below(2 * sizeof(vocaret_engine_config) + 1);
+            FUZZ_CHECK(writes_stay_inside<vocaret_engine_config>(n, [](vocaret_engine_config *c, size_t z) {
+                           vocaret_engine_config_init_sized(c, z);
                        }),
                        "engine_config_init_sized " + std::to_string(n));
         }
         {
-            const size_t n = r.below(2 * sizeof(parlance_model_config) + 1);
-            FUZZ_CHECK(writes_stay_inside<parlance_model_config>(n, [](parlance_model_config *c, size_t z) {
-                           parlance_model_config_init_sized(c, z);
+            const size_t n = r.below(2 * sizeof(vocaret_model_config) + 1);
+            FUZZ_CHECK(writes_stay_inside<vocaret_model_config>(n, [](vocaret_model_config *c, size_t z) {
+                           vocaret_model_config_init_sized(c, z);
                        }),
                        "model_config_init_sized " + std::to_string(n));
         }
         {
-            const size_t n = r.below(2 * sizeof(parlance_context) + 1);
-            FUZZ_CHECK(writes_stay_inside<parlance_context>(n, [](parlance_context *c, size_t z) {
-                           parlance_context_init_sized(c, z);
+            const size_t n = r.below(2 * sizeof(vocaret_context) + 1);
+            FUZZ_CHECK(writes_stay_inside<vocaret_context>(n, [](vocaret_context *c, size_t z) {
+                           vocaret_context_init_sized(c, z);
                        }),
                        "context_init_sized " + std::to_string(n));
         }
         {
-            const size_t n = r.below(2 * sizeof(parlance_session_config) + 1);
-            FUZZ_CHECK(writes_stay_inside<parlance_session_config>(n, [](parlance_session_config *c, size_t z) {
-                           parlance_session_config_init_sized(c, z);
+            const size_t n = r.below(2 * sizeof(vocaret_session_config) + 1);
+            FUZZ_CHECK(writes_stay_inside<vocaret_session_config>(n, [](vocaret_session_config *c, size_t z) {
+                           vocaret_session_config_init_sized(c, z);
                        }),
                        "session_config_init_sized " + std::to_string(n));
         }
         // Output structs: a size this library never released is refused and
         // nothing is written; a released size is filled up to that size only.
         {
-            const size_t n = r.chance(0.3) ? sizeof(parlance_level) : r.below(2 * sizeof(parlance_level) + 1);
-            parlance_status st = PARLANCE_OK;
-            const bool inside = writes_stay_inside<parlance_level>(std::max<size_t>(n, 4), [&](parlance_level *l, size_t) {
+            const size_t n = r.chance(0.3) ? sizeof(vocaret_level) : r.below(2 * sizeof(vocaret_level) + 1);
+            vocaret_status st = VOCARET_OK;
+            const bool inside = writes_stay_inside<vocaret_level>(std::max<size_t>(n, 4), [&](vocaret_level *l, size_t) {
                 l->struct_size = static_cast<uint32_t>(n);
-                st = parlance_session_get_level(s, l);
+                st = vocaret_session_get_level(s, l);
             });
             FUZZ_CHECK(inside, "get_level " + std::to_string(n));
-            FUZZ_CHECK(st == PARLANCE_OK || st == PARLANCE_ERR_INVALID_ARGUMENT, "get_level " + std::to_string(n));
-            if (n == sizeof(parlance_level)) FUZZ_CHECK(st == PARLANCE_OK, "get_level full size");
+            FUZZ_CHECK(st == VOCARET_OK || st == VOCARET_ERR_INVALID_ARGUMENT, "get_level " + std::to_string(n));
+            if (n == sizeof(vocaret_level)) FUZZ_CHECK(st == VOCARET_OK, "get_level full size");
         }
         {
-            const size_t n = r.chance(0.3) ? sizeof(parlance_engine_stats) : r.below(2 * sizeof(parlance_engine_stats) + 1);
-            parlance_status st = PARLANCE_OK;
+            const size_t n = r.chance(0.3) ? sizeof(vocaret_engine_stats) : r.below(2 * sizeof(vocaret_engine_stats) + 1);
+            vocaret_status st = VOCARET_OK;
             const bool inside =
-                writes_stay_inside<parlance_engine_stats>(std::max<size_t>(n, 4), [&](parlance_engine_stats *x, size_t) {
+                writes_stay_inside<vocaret_engine_stats>(std::max<size_t>(n, 4), [&](vocaret_engine_stats *x, size_t) {
                     x->struct_size = static_cast<uint32_t>(n);
-                    st = parlance_engine_get_stats(eng.e, x);
+                    st = vocaret_engine_get_stats(eng.e, x);
                 });
             FUZZ_CHECK(inside, "get_stats " + std::to_string(n));
-            FUZZ_CHECK(st == PARLANCE_OK || st == PARLANCE_ERR_INVALID_ARGUMENT, "get_stats " + std::to_string(n));
+            FUZZ_CHECK(st == VOCARET_OK || st == VOCARET_ERR_INVALID_ARGUMENT, "get_stats " + std::to_string(n));
         }
         {
-            const size_t n = r.chance(0.3) ? sizeof(parlance_model_info) : r.below(2 * sizeof(parlance_model_info) + 1);
-            parlance_status st = PARLANCE_OK;
+            const size_t n = r.chance(0.3) ? sizeof(vocaret_model_info) : r.below(2 * sizeof(vocaret_model_info) + 1);
+            vocaret_status st = VOCARET_OK;
             const bool inside =
-                writes_stay_inside<parlance_model_info>(std::max<size_t>(n, 4), [&](parlance_model_info *x, size_t) {
+                writes_stay_inside<vocaret_model_info>(std::max<size_t>(n, 4), [&](vocaret_model_info *x, size_t) {
                     x->struct_size = static_cast<uint32_t>(n);
-                    st = parlance_engine_get_model_info(eng.e, "m", x);
+                    st = vocaret_engine_get_model_info(eng.e, "m", x);
                 });
             FUZZ_CHECK(inside, "get_model_info " + std::to_string(n));
-            FUZZ_CHECK(st == PARLANCE_OK || st == PARLANCE_ERR_INVALID_ARGUMENT, "get_model_info " + std::to_string(n));
+            FUZZ_CHECK(st == VOCARET_OK || st == VOCARET_ERR_INVALID_ARGUMENT, "get_model_info " + std::to_string(n));
         }
         // Input structs with a wrong size are refused, never read past.
         {
-            unsigned char buf[2 * sizeof(parlance_engine_config)];
+            unsigned char buf[2 * sizeof(vocaret_engine_config)];
             std::memset(buf, 0, sizeof(buf));
-            auto *c = reinterpret_cast<parlance_engine_config *>(buf);
-            parlance_engine_config_init(c);
+            auto *c = reinterpret_cast<vocaret_engine_config *>(buf);
+            vocaret_engine_config_init(c);
             c->max_parallel_decodes = 1;
             c->num_threads = 1;
-            c->struct_size = static_cast<uint32_t>(r.below(2 * sizeof(parlance_engine_config) + 1));
-            parlance_engine *e2 = nullptr;
-            const parlance_status st = parlance_engine_create(c, &e2);
-            FUZZ_CHECK(st == PARLANCE_OK || st == PARLANCE_ERR_INVALID_ARGUMENT,
+            c->struct_size = static_cast<uint32_t>(r.below(2 * sizeof(vocaret_engine_config) + 1));
+            vocaret_engine *e2 = nullptr;
+            const vocaret_status st = vocaret_engine_create(c, &e2);
+            FUZZ_CHECK(st == VOCARET_OK || st == VOCARET_ERR_INVALID_ARGUMENT,
                        "engine_create struct_size " + std::to_string(c->struct_size));
-            FUZZ_CHECK((st == PARLANCE_OK) == (e2 != nullptr), "engine_create out pointer");
-            if (e2) parlance_engine_destroy(e2);
+            FUZZ_CHECK((st == VOCARET_OK) == (e2 != nullptr), "engine_create out pointer");
+            if (e2) vocaret_engine_destroy(e2);
         }
         {
-            unsigned char buf[2 * sizeof(parlance_session_config)];
+            unsigned char buf[2 * sizeof(vocaret_session_config)];
             std::memset(buf, 0, sizeof(buf));
-            auto *c = reinterpret_cast<parlance_session_config *>(buf);
+            auto *c = reinterpret_cast<vocaret_session_config *>(buf);
             *c = t::session_config();
-            c->struct_size = static_cast<uint32_t>(r.below(2 * sizeof(parlance_session_config) + 1));
-            parlance_session *s2 = nullptr;
-            const parlance_status st = parlance_session_open(eng.e, c, &s2);
-            FUZZ_CHECK(st == PARLANCE_OK || st == PARLANCE_ERR_INVALID_ARGUMENT || st == PARLANCE_ERR_INVALID_CONFIG,
+            c->struct_size = static_cast<uint32_t>(r.below(2 * sizeof(vocaret_session_config) + 1));
+            vocaret_session *s2 = nullptr;
+            const vocaret_status st = vocaret_session_open(eng.e, c, &s2);
+            FUZZ_CHECK(st == VOCARET_OK || st == VOCARET_ERR_INVALID_ARGUMENT || st == VOCARET_ERR_INVALID_CONFIG,
                        "session_open struct_size " + std::to_string(c->struct_size));
-            FUZZ_CHECK((st == PARLANCE_OK) == (s2 != nullptr), "session_open out pointer");
-            if (s2) parlance_session_close(s2);
+            FUZZ_CHECK((st == VOCARET_OK) == (s2 != nullptr), "session_open out pointer");
+            if (s2) vocaret_session_close(s2);
         }
     }
-    parlance_session_close(s);
+    vocaret_session_close(s);
 }
 
 // ------------------------------------------------------------- sessions ----
 
-bool known_status(parlance_status st) {
+bool known_status(vocaret_status st) {
     switch (st) {
-    case PARLANCE_OK:
-    case PARLANCE_ERR_INVALID_ARGUMENT:
-    case PARLANCE_ERR_INVALID_CONFIG:
-    case PARLANCE_ERR_INVALID_STATE:
-    case PARLANCE_ERR_UNSUPPORTED:
-    case PARLANCE_ERR_MODEL_NOT_FOUND:
-    case PARLANCE_ERR_MODEL_INVALID:
-    case PARLANCE_ERR_MODEL_NOT_LOADED:
-    case PARLANCE_ERR_MODEL_EXISTS:
-    case PARLANCE_ERR_MODEL_IN_USE:
-    case PARLANCE_ERR_OUT_OF_MEMORY:
-    case PARLANCE_ERR_BUDGET_EXCEEDED:
-    case PARLANCE_ERR_TOO_MANY_SESSIONS:
-    case PARLANCE_ERR_OVERRUN:
-    case PARLANCE_ERR_CANCELLED:
-    case PARLANCE_ERR_SHUTDOWN:
-    case PARLANCE_ERR_BACKEND:
-    case PARLANCE_ERR_INTERNAL: return true;
+    case VOCARET_OK:
+    case VOCARET_ERR_INVALID_ARGUMENT:
+    case VOCARET_ERR_INVALID_CONFIG:
+    case VOCARET_ERR_INVALID_STATE:
+    case VOCARET_ERR_UNSUPPORTED:
+    case VOCARET_ERR_MODEL_NOT_FOUND:
+    case VOCARET_ERR_MODEL_INVALID:
+    case VOCARET_ERR_MODEL_NOT_LOADED:
+    case VOCARET_ERR_MODEL_EXISTS:
+    case VOCARET_ERR_MODEL_IN_USE:
+    case VOCARET_ERR_OUT_OF_MEMORY:
+    case VOCARET_ERR_BUDGET_EXCEEDED:
+    case VOCARET_ERR_TOO_MANY_SESSIONS:
+    case VOCARET_ERR_OVERRUN:
+    case VOCARET_ERR_CANCELLED:
+    case VOCARET_ERR_SHUTDOWN:
+    case VOCARET_ERR_BACKEND:
+    case VOCARET_ERR_INTERNAL: return true;
     default: return false;
     }
 }
@@ -607,41 +607,41 @@ void fuzz_sessions(Rng &r, uint64_t iters) {
     static const char *const good_langs[] = {"en", "de", "en,de", "de,en"};
     static const char *const langs[] = {"en,de,fr", "", " ", "zz", "en,,de", "english", "en,en", "\xff\xfe", "EN"};
     uint64_t opened = 0, events = 0, finals = 0;
-    parlance_debug_counts before;
-    parlance_debug_get_counts(&before);
+    vocaret_debug_counts before;
+    vocaret_debug_get_counts(&before);
     {
-        parlance_engine_config ec;
-        parlance_engine_config_init(&ec);
+        vocaret_engine_config ec;
+        vocaret_engine_config_init(&ec);
         ec.num_threads = 1;
         ec.max_parallel_decodes = 2;
         ec.max_sessions = 6;
-        parlance_engine *e = nullptr;
-        REQUIRE(parlance_engine_create(&ec, &e) == PARLANCE_OK);
+        vocaret_engine *e = nullptr;
+        REQUIRE(vocaret_engine_create(&ec, &e) == VOCARET_OK);
         for (size_t i = 0; i < sizeof(specs) / sizeof(specs[0]); ++i) {
-            parlance_model_config mc;
-            parlance_model_config_init(&mc);
+            vocaret_model_config mc;
+            vocaret_model_config_init(&mc);
             const std::string id = "m" + std::to_string(i);
             mc.id = id.c_str();
             mc.path = specs[i];
-            REQUIRE(parlance_engine_load_model(e, &mc) == PARLANCE_OK);
+            REQUIRE(vocaret_engine_load_model(e, &mc) == VOCARET_OK);
         }
         // Model ids and paths that must be refused, not crash.
         for (int k = 0; k < 40; ++k) {
-            parlance_model_config mc;
-            parlance_model_config_init(&mc);
+            vocaret_model_config mc;
+            vocaret_model_config_init(&mc);
             const std::string id = r.chance(0.5) ? random_utf8(r, 80) : random_bytes(r, 80);
             const std::string path = r.chance(0.5) ? "fake:" + random_utf8(r, 40) : random_bytes(r, 40);
             mc.id = r.chance(0.1) ? nullptr : id.c_str();
             mc.path = r.chance(0.1) ? nullptr : path.c_str();
-            const parlance_status st = parlance_engine_load_model(e, &mc);
+            const vocaret_status st = vocaret_engine_load_model(e, &mc);
             FUZZ_CHECK(known_status(st), "load_model id=" + id + " path=" + path);
-            if (st == PARLANCE_OK && mc.id) parlance_engine_unload_model(e, mc.id);
+            if (st == VOCARET_OK && mc.id) vocaret_engine_unload_model(e, mc.id);
         }
 
-        std::vector<parlance_session *> open;
+        std::vector<vocaret_session *> open;
         for (g_iter = 0; g_iter < iters / 50 + 1; ++g_iter) {
-            parlance_session_config sc;
-            parlance_session_config_init(&sc);
+            vocaret_session_config sc;
+            vocaret_session_config_init(&sc);
             const std::string model = "m" + std::to_string(r.chance(0.04) ? 5 : r.below(5)); // m5 does not exist
             const std::string lang = r.chance(0.97) ? r.pick(good_langs) : r.pick(langs);
             const std::string initial = r.chance(0.98) ? std::string(lang, 0, 2) : std::string(r.pick(langs));
@@ -679,32 +679,32 @@ void fuzz_sessions(Rng &r, uint64_t iters) {
             sc.cleanup = r.chance(0.5) ? 0 : (r.chance(0.97) ? r.below(256) : static_cast<uint32_t>(r.next()));
             sc.endpoint_open_silence_ms = odd_u32(r, 100, 10000);
 
-            parlance_session *s = nullptr;
-            const parlance_status st = parlance_session_open(e, &sc, &s);
+            vocaret_session *s = nullptr;
+            const vocaret_status st = vocaret_session_open(e, &sc, &s);
             FUZZ_CHECK(known_status(st), "session_open languages=" + lang + " model=" + model);
-            FUZZ_CHECK((st == PARLANCE_OK) == (s != nullptr), "session_open out pointer");
+            FUZZ_CHECK((st == VOCARET_OK) == (s != nullptr), "session_open out pointer");
             if (!s) {
-                if (std::getenv("PARLANCE_FUZZ_VERBOSE"))
-                    std::printf("     open refused: %s: %s\n", parlance_status_string(st), parlance_last_error_message());
+                if (std::getenv("VOCARET_FUZZ_VERBOSE"))
+                    std::printf("     open refused: %s: %s\n", vocaret_status_string(st), vocaret_last_error_message());
                 continue;
             }
             ++opened;
             // Checks one polled event and frees it; true when it ends the take.
-            auto take_event = [&](parlance_event *ev) {
+            auto take_event = [&](vocaret_event *ev) {
                 ++events;
-                if (ev->kind == PARLANCE_EVENT_FINAL) ++finals;
-                FUZZ_CHECK(ev->kind >= PARLANCE_EVENT_SPEECH_START && ev->kind <= PARLANCE_EVENT_FLUSHED, "event kind");
+                if (ev->kind == VOCARET_EVENT_FINAL) ++finals;
+                FUZZ_CHECK(ev->kind >= VOCARET_EVENT_SPEECH_START && ev->kind <= VOCARET_EVENT_FLUSHED, "event kind");
                 FUZZ_CHECK(ev->text && utf8_valid(ev->text, std::strlen(ev->text)), "event text");
                 FUZZ_CHECK(ev->stable_bytes <= std::strlen(ev->text), "event stable_bytes");
-                if (ev->kind == PARLANCE_EVENT_PARTIAL || ev->kind == PARLANCE_EVENT_FINAL) {
+                if (ev->kind == VOCARET_EVENT_PARTIAL || ev->kind == VOCARET_EVENT_FINAL) {
                     FUZZ_CHECK(ev->transcript && utf8_valid(ev->transcript, std::strlen(ev->transcript)), "event transcript");
                     FUZZ_CHECK(ev->transcript_stable_bytes <= std::strlen(ev->transcript), "transcript_stable_bytes");
                     FUZZ_CHECK(ev->verbatim_text != nullptr, "verbatim_text");
                 }
                 if (ev->words)
                     for (uint32_t i = 0; i < ev->word_count; ++i) FUZZ_CHECK(ev->words[i].text != nullptr, "word text");
-                const bool end = ev->kind == PARLANCE_EVENT_FINISHED || ev->kind == PARLANCE_EVENT_CANCELLED;
-                parlance_event_free(ev);
+                const bool end = ev->kind == VOCARET_EVENT_FINISHED || ev->kind == VOCARET_EVENT_CANCELLED;
+                vocaret_event_free(ev);
                 return end;
             };
 
@@ -712,18 +712,18 @@ void fuzz_sessions(Rng &r, uint64_t iters) {
             std::vector<float> pcm;
             std::vector<int16_t> pcm16;
             for (uint32_t k = 0; k < ops; ++k) {
-                parlance_status os = PARLANCE_OK;
+                vocaret_status os = VOCARET_OK;
                 switch (r.below(14)) {
-                case 13: os = parlance_session_flush(s); break; // answered by FLUSHED, or refused: never stuck
+                case 13: os = vocaret_session_flush(s); break; // answered by FLUSHED, or refused: never stuck
                 case 12: { // a whole utterance: speech, then enough silence to end it, then listen
                     pcm = t::speechlike(0.6 + r.unit() * 0.9, static_cast<int>(sc.input_sample_rate ? sc.input_sample_rate : 16000));
                     const std::vector<float> quiet = t::silence(1.2, static_cast<int>(sc.input_sample_rate ? sc.input_sample_rate : 16000));
-                    os = parlance_session_push_audio(s, pcm.data(), pcm.size());
-                    if (os == PARLANCE_OK) os = parlance_session_push_audio(s, quiet.data(), quiet.size());
+                    os = vocaret_session_push_audio(s, pcm.data(), pcm.size());
+                    if (os == VOCARET_OK) os = vocaret_session_push_audio(s, quiet.data(), quiet.size());
                     const double until = t::now_ms() + 250;
                     while (t::now_ms() < until) {
-                        parlance_event *ev = nullptr;
-                        if (parlance_session_poll(s, 20, &ev) != PARLANCE_OK) break;
+                        vocaret_event *ev = nullptr;
+                        if (vocaret_session_poll(s, 20, &ev) != VOCARET_OK) break;
                         if (ev) take_event(ev);
                     }
                     break;
@@ -734,40 +734,40 @@ void fuzz_sessions(Rng &r, uint64_t iters) {
                     pcm = r.chance(0.7) ? t::speechlike(0.05 + r.unit() * 0.6) : t::silence(0.05 + r.unit() * 0.6);
                     if (r.chance(0.1))
                         for (auto &v : pcm) v = r.chance(0.5) ? std::nanf("") : HUGE_VALF;
-                    os = parlance_session_push_audio(s, r.chance(0.02) ? nullptr : pcm.data(),
+                    os = vocaret_session_push_audio(s, r.chance(0.02) ? nullptr : pcm.data(),
                                                      r.chance(0.05) ? 0 : pcm.size());
                     break;
                 }
                 case 3: {
                     pcm16.assign(r.below(9000), static_cast<int16_t>(r.below(65536)));
-                    os = parlance_session_push_audio_i16(s, pcm16.data(), pcm16.size());
+                    os = vocaret_session_push_audio_i16(s, pcm16.data(), pcm16.size());
                     break;
                 }
                 case 4: {
-                    parlance_event *ev = nullptr;
-                    os = parlance_session_poll(s, r.chance(0.8) ? 0 : r.below(20), &ev);
+                    vocaret_event *ev = nullptr;
+                    os = vocaret_session_poll(s, r.chance(0.8) ? 0 : r.below(20), &ev);
                     if (ev) take_event(ev);
                     break;
                 }
-                case 5: os = parlance_session_finish(s); break;
-                case 6: os = parlance_session_reset(s); break;
-                case 7: os = parlance_session_cancel(s); break;
+                case 5: os = vocaret_session_finish(s); break;
+                case 6: os = vocaret_session_reset(s); break;
+                case 7: os = vocaret_session_cancel(s); break;
                 case 8: {
-                    parlance_context c;
-                    parlance_context_init(&c);
+                    vocaret_context c;
+                    vocaret_context_init(&c);
                     c.preceding_text = r.chance(0.5) ? nullptr : preceding.c_str();
                     c.vocabulary = vp.empty() ? nullptr : vp.data();
                     c.vocabulary_count = static_cast<uint32_t>(vp.size());
                     c.vocabulary_boost = r.unit() * 30.0f - 10.0f;
-                    os = parlance_session_set_context(s, r.chance(0.05) ? nullptr : &c);
+                    os = vocaret_session_set_context(s, r.chance(0.05) ? nullptr : &c);
                     break;
                 }
                 case 9: {
-                    parlance_level lv;
+                    vocaret_level lv;
                     std::memset(&lv, 0, sizeof(lv));
                     lv.struct_size = sizeof(lv);
-                    os = parlance_session_get_level(s, &lv);
-                    if (os == PARLANCE_OK) {
+                    os = vocaret_session_get_level(s, &lv);
+                    if (os == VOCARET_OK) {
                         bool sane = std::isfinite(lv.rms) && std::isfinite(lv.peak) && lv.rms >= 0 && lv.rms <= 1.0001f &&
                                     lv.peak >= 0 && lv.peak <= 1.0001f;
                         for (const float b : lv.bands) sane = sane && std::isfinite(b) && b >= 0 && b <= 1.0001f;
@@ -775,18 +775,18 @@ void fuzz_sessions(Rng &r, uint64_t iters) {
                     }
                     break;
                 }
-                case 10: os = parlance_session_set_notify(s, nullptr, nullptr); break;
+                case 10: os = vocaret_session_set_notify(s, nullptr, nullptr); break;
                 default: t::sleep_ms(static_cast<int>(r.below(4))); break;
                 }
                 FUZZ_CHECK(known_status(os), "session op returned an unknown status");
             }
             // Half the time, end the take properly: FINISHED must arrive.
-            if (r.chance(0.5) && parlance_session_finish(s) == PARLANCE_OK) {
+            if (r.chance(0.5) && vocaret_session_finish(s) == VOCARET_OK) {
                 const double until = t::now_ms() + 5000;
                 bool ended = false;
                 while (!ended && t::now_ms() < until) {
-                    parlance_event *ev = nullptr;
-                    if (parlance_session_poll(s, 50, &ev) != PARLANCE_OK) break;
+                    vocaret_event *ev = nullptr;
+                    if (vocaret_session_poll(s, 50, &ev) != VOCARET_OK) break;
                     if (ev) ended = take_event(ev);
                 }
                 FUZZ_CHECK(ended, "finish() did not lead to FINISHED within 5 s");
@@ -795,22 +795,22 @@ void fuzz_sessions(Rng &r, uint64_t iters) {
             if (r.chance(0.3) && open.size() < 3) {
                 open.push_back(s);
             } else {
-                parlance_session_close(s);
+                vocaret_session_close(s);
             }
             if (!open.empty() && r.chance(0.3)) {
-                parlance_session_close(open.back());
+                vocaret_session_close(open.back());
                 open.pop_back();
             }
         }
         // Destroy with sessions still open (allowed), then close them.
         const bool destroy_first = r.chance(0.5);
-        if (destroy_first) parlance_engine_destroy(e);
-        for (parlance_session *s : open) {
-            parlance_event *ev = nullptr;
-            while (parlance_session_poll(s, 0, &ev) == PARLANCE_OK && ev) parlance_event_free(ev);
-            parlance_session_close(s);
+        if (destroy_first) vocaret_engine_destroy(e);
+        for (vocaret_session *s : open) {
+            vocaret_event *ev = nullptr;
+            while (vocaret_session_poll(s, 0, &ev) == VOCARET_OK && ev) vocaret_event_free(ev);
+            vocaret_session_close(s);
         }
-        if (!destroy_first) parlance_engine_destroy(e);
+        if (!destroy_first) vocaret_engine_destroy(e);
         std::printf("     sessions: %llu of %llu configurations opened, %llu events polled (%llu finals)\n",
                     static_cast<unsigned long long>(opened), static_cast<unsigned long long>(iters / 50 + 1),
                     static_cast<unsigned long long>(events), static_cast<unsigned long long>(finals));
@@ -819,8 +819,8 @@ void fuzz_sessions(Rng &r, uint64_t iters) {
         FUZZ_CHECK(opened * 4 >= iters / 50 + 1, "too few valid configurations: " + std::to_string(opened));
     }
     // Nothing is left behind.
-    parlance_debug_counts after;
-    parlance_debug_get_counts(&after);
+    vocaret_debug_counts after;
+    vocaret_debug_get_counts(&after);
     g_iter = 0;
     FUZZ_CHECK(after.sessions == before.sessions, "live sessions " + std::to_string(after.sessions));
     FUZZ_CHECK(after.engines == before.engines, "live engines " + std::to_string(after.engines));
@@ -833,9 +833,9 @@ void fuzz_sessions(Rng &r, uint64_t iters) {
 } // namespace
 
 int main() {
-    g_seed = env_u64("PARLANCE_FUZZ_SEED", 1);
-    const uint64_t iters = std::max<uint64_t>(1, env_u64("PARLANCE_FUZZ_ITERS", 2500));
-    const char *only_env = std::getenv("PARLANCE_FUZZ_ONLY");
+    g_seed = env_u64("VOCARET_FUZZ_SEED", 1);
+    const uint64_t iters = std::max<uint64_t>(1, env_u64("VOCARET_FUZZ_ITERS", 2500));
+    const char *only_env = std::getenv("VOCARET_FUZZ_ONLY");
     const std::string only = only_env ? only_env : "";
     struct Target {
         const char *name;

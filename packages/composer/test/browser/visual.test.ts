@@ -32,7 +32,7 @@ async function scene({ css = '', dark = false, live = true, value = 'Plan for th
 }
 
 async function hoverWord(el: HTMLTextAreaElement, kind: 'uncertain' | 'corrected') {
-  const w = rectOf(marks(`.parlance-ul.${kind}`)[0]);
+  const w = rectOf(marks(`.vocaret-ul.${kind}`)[0]);
   await hoverAt(el, w.left + w.width / 2, w.top + w.height / 2);
   await expect.poll(() => popHost()).not.toBeNull();
 }
@@ -58,7 +58,7 @@ describe('review screenshots', () => {
     await page.viewport(560, 360);
     const { el } = await scene({ css: 'width:500px; height:150px;' });
     await hoverWord(el, 'uncertain');
-    const pop = popHost()!.querySelector<HTMLElement>('.parlance-pop')!;
+    const pop = popHost()!.querySelector<HTMLElement>('.vocaret-pop')!;
     expect(lum(getComputedStyle(pop).backgroundColor)).toBeGreaterThan(0.9);
     expect(pop.querySelector('.hint')!.textContent).toBe('Ctrl+.');
     await shot('light-1x-hover');
@@ -79,7 +79,7 @@ describe('review screenshots', () => {
     await keyboardOpen(el, el.value.indexOf('adapter'));
     const host = popHost()!;
     expect(host.dataset.scheme).toBe('dark');
-    expect(lum(getComputedStyle(host.querySelector('.parlance-pop')!).backgroundColor)).toBeLessThan(0.25);
+    expect(lum(getComputedStyle(host.querySelector('.vocaret-pop')!).backgroundColor)).toBeLessThan(0.25);
     await shot('dark-1x-keyboard');
   });
 
@@ -87,7 +87,7 @@ describe('review screenshots', () => {
     await emulate([{ name: 'prefers-color-scheme', value: 'dark' }]);
     const { el } = await scene({ live: false });
     await keyboardOpen(el);
-    expect(lum(getComputedStyle(popHost()!.querySelector('.parlance-pop')!).backgroundColor)).toBeGreaterThan(0.9);
+    expect(lum(getComputedStyle(popHost()!.querySelector('.vocaret-pop')!).backgroundColor)).toBeGreaterThan(0.9);
   });
 
   it('2x, light and dark', async () => {
@@ -128,7 +128,7 @@ describe('review screenshots', () => {
     const { el } = await scene({ css: 'width:500px; height:110px;', value: lines + '\n', live: false });
     el.scrollTop = el.scrollHeight - el.clientHeight - 14; // a line cut in half at the bottom edge
     await frames(2);
-    const layer = document.querySelector<HTMLElement>('.parlance-layer')!;
+    const layer = document.querySelector<HTMLElement>('.vocaret-layer')!;
     expect(layer.style.clipPath).toMatch(/^inset\(/);
     await shot('scrolled-clipped');
   });
@@ -144,7 +144,7 @@ describe('review screenshots', () => {
     await keyboardOpen(m.el);
     const host = popHost()!;
     expect(host.dir).toBe('rtl');
-    const word = rectOf(marks('.parlance-ul.active')[0]);
+    const word = rectOf(marks('.vocaret-ul.active')[0]);
     expect(Math.abs(rectOf(host).right - word.right)).toBeLessThan(1.5); // aligned with the word's start (its right edge)
     await shot('rtl-keyboard');
   });
@@ -154,10 +154,10 @@ describe('review screenshots', () => {
     await emulate([{ name: 'forced-colors', value: 'active' }]);
     const { el } = await scene({ css: 'width:500px; height:150px;' });
     await keyboardOpen(el, el.value.indexOf('adapter'));
-    expect(getComputedStyle(marks('.parlance-ul.uncertain')[0]).borderBottomStyle).toBe('dotted');
-    expect(getComputedStyle(marks('.parlance-ul.corrected')[0]).borderBottomStyle).toBe('solid');
-    expect(getComputedStyle(marks('.parlance-live')[0]).borderBottomStyle).toBe('dashed');
-    expect(getComputedStyle(popHost()!.querySelector('.parlance-pop')!).boxShadow).toBe('none');
+    expect(getComputedStyle(marks('.vocaret-ul.uncertain')[0]).borderBottomStyle).toBe('dotted');
+    expect(getComputedStyle(marks('.vocaret-ul.corrected')[0]).borderBottomStyle).toBe('solid');
+    expect(getComputedStyle(marks('.vocaret-live')[0]).borderBottomStyle).toBe('dashed');
+    expect(getComputedStyle(popHost()!.querySelector('.vocaret-pop')!).boxShadow).toBe('none');
     await shot('forced-colors');
   });
 
@@ -167,9 +167,9 @@ describe('review screenshots', () => {
     await keyboardOpen(el);
     const host = popHost()!;
     expect(host.getAnimations({ subtree: true })).toHaveLength(0);
-    expect(document.querySelector('.parlance-layer')!.getAnimations({ subtree: true })).toHaveLength(0);
+    expect(document.querySelector('.vocaret-layer')!.getAnimations({ subtree: true })).toHaveLength(0);
     await userEvent.keyboard('{Escape}');
-    expect(document.querySelector('.parlance-pop-host')).toBeNull(); // removed at once
+    expect(document.querySelector('.vocaret-pop-host')).toBeNull(); // removed at once
   });
 
   it('with motion: the popover animates in and out', async () => {
@@ -177,8 +177,8 @@ describe('review screenshots', () => {
     const { el } = await scene({ live: false });
     await keyboardOpen(el);
     await userEvent.keyboard('{Escape}');
-    const closing = document.querySelector<HTMLElement>('.parlance-pop-host[data-state="closing"]');
+    const closing = document.querySelector<HTMLElement>('.vocaret-pop-host[data-state="closing"]');
     expect(closing).not.toBeNull();
-    await expect.poll(() => document.querySelector('.parlance-pop-host')).toBeNull();
+    await expect.poll(() => document.querySelector('.vocaret-pop-host')).toBeNull();
   });
 });

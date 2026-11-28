@@ -11,4 +11,4 @@ repository = "https://github.com/sayantanroy47/parlance"
 homepage = "https://github.com/sayantanroy47/parlance"
 
 [workspace.dependencies]
-parlance-sys = { path = "crates/parlance-sys", version = "0.1.0", default-features = false }
+vocaret-sys = { path = "crates/vocaret-sys", version = "0.1.0", default-features = false }

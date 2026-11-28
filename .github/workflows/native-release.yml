@@ -1,6 +1,6 @@
 # Builds the prebuilt native install trees and attaches them to a DRAFT GitHub
 # release, one archive per platform. These are what a host points
-# PARLANCE_LIB_DIR at (Rust) or links through lib/parlance-link.txt (C/C++).
+# VOCARET_LIB_DIR at (Rust) or links through lib/vocaret-link.txt (C/C++).
 #
 # MANUAL ONLY: Actions -> native release -> Run workflow. Nothing runs on push.
 # The release is created as a draft; publishing it is a separate click.
@@ -16,7 +16,7 @@
 #   avx2      one static library set; needs AVX2 + FMA + F16C (Intel Haswell
 #             2013 / AMD Zen and later) and refuses to start elsewhere
 #   dispatch  a small loader to link plus two engine libraries to ship
-#             (parlance-avx2, parlance-sse4); picks one from the CPU at run
+#             (vocaret-avx2, vocaret-sse4); picks one from the CPU at run
 #             time, so it starts on every x86-64 machine
 
 name: native release
@@ -48,15 +48,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: windows-x64-avx2, os: windows-2022, source: native, cmake_args: '-DPARLANCE_X86_BASELINE=avx2' }
+          - { name: windows-x64-avx2, os: windows-2022, source: native, cmake_args: '-DVOCARET_X86_BASELINE=avx2' }
           - { name: windows-x64-dispatch, os: windows-2022, source: native/dispatch, cmake_args: '' }
-          - { name: linux-x64-avx2, os: ubuntu-22.04, source: native, cmake_args: '-DPARLANCE_X86_BASELINE=avx2' }
+          - { name: linux-x64-avx2, os: ubuntu-22.04, source: native, cmake_args: '-DVOCARET_X86_BASELINE=avx2' }
           - { name: linux-x64-dispatch, os: ubuntu-22.04, source: native/dispatch, cmake_args: '' }
-          - { name: macos-arm64, os: macos-15, source: native, cmake_args: '-DPARLANCE_GPU=off' }
-          - { name: macos-x64-avx2, os: macos-15-intel, source: native, cmake_args: '-DPARLANCE_X86_BASELINE=avx2' }
+          - { name: macos-arm64, os: macos-15, source: native, cmake_args: '-DVOCARET_GPU=off' }
+          - { name: macos-x64-avx2, os: macos-15-intel, source: native, cmake_args: '-DVOCARET_X86_BASELINE=avx2' }
     env:
       VERSION: ${{ inputs.version }}
-      NAME: parlance-${{ inputs.version }}-${{ matrix.name }}
+      NAME: vocaret-${{ inputs.version }}-${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
 
@@ -64,7 +64,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          src=$(sed -n 's/^project(parlance VERSION \([0-9.]*\).*/\1/p' native/CMakeLists.txt)
+          src=$(sed -n 's/^project(vocaret VERSION \([0-9.]*\).*/\1/p' native/CMakeLists.txt)
           if [ "$src" != "$VERSION" ]; then
             echo "::error::native/CMakeLists.txt says version '$src', the workflow was started for '$VERSION'"
             exit 1
@@ -110,29 +110,29 @@ jobs:
             echo "::error::model files in the install tree: $bad"
             exit 1
           fi
-          for f in include/parlance.h lib/parlance-link.txt share/licenses/parlance/LICENSE \
-                   share/licenses/parlance/THIRD_PARTY_NOTICES.md; do
+          for f in include/vocaret.h lib/vocaret-link.txt share/licenses/vocaret/LICENSE \
+                   share/licenses/vocaret/THIRD_PARTY_NOTICES.md; do
             [ -f "$f" ] || { echo "::error::missing from the install tree: $f"; exit 1; }
           done
           echo "Install tree:"
           find . -type f | sort
           echo "Link manifest:"
-          cat lib/parlance-link.txt
+          cat lib/vocaret-link.txt
 
       - name: Link check (plain C consumer, manifest only)
         shell: bash
         run: |
           set -euo pipefail
           cmake -S native/tools/link-check -B native/build-linkcheck -G Ninja \
-            -DPARLANCE_DIST="$PWD/dist/$NAME" -DCMAKE_BUILD_TYPE=Release
+            -DVOCARET_DIST="$PWD/dist/$NAME" -DCMAKE_BUILD_TYPE=Release
           cmake --build native/build-linkcheck
           exe=native/build-linkcheck/link_check
           [ -f "$exe.exe" ] && exe="$exe.exe"
           # A dispatch tree: tell the loader where its engine libraries are.
-          if [ -d "dist/$NAME/bin" ] && ls "dist/$NAME/bin" | grep -q 'parlance-avx2'; then
-            export PARLANCE_LIBRARY_DIR="$PWD/dist/$NAME/bin"
-          elif ls "dist/$NAME/lib" | grep -q 'libparlance-avx2'; then
-            export PARLANCE_LIBRARY_DIR="$PWD/dist/$NAME/lib"
+          if [ -d "dist/$NAME/bin" ] && ls "dist/$NAME/bin" | grep -q 'vocaret-avx2'; then
+            export VOCARET_LIBRARY_DIR="$PWD/dist/$NAME/bin"
+          elif ls "dist/$NAME/lib" | grep -q 'libvocaret-avx2'; then
+            export VOCARET_LIBRARY_DIR="$PWD/dist/$NAME/lib"
           fi
           "$exe"
 
@@ -198,5 +198,5 @@ jobs:
           gh release create "v$VERSION" assets/* \
             --draft \
             --target "$GITHUB_SHA" \
-            --title "Parlance $VERSION" \
-            --notes "Prebuilt native install trees (libraries, header, link manifest, parlance-cli, licences). Verify a download with SHA256SUMS. x86-64: the dispatch archive starts on every CPU (ship its two engine libraries next to your executable); the avx2 archive is one static library set for machines known to have AVX2. No speech model is included; see models/README.md. Changes: CHANGELOG.md."
+            --title "Vocaret $VERSION" \
+            --notes "Prebuilt native install trees (libraries, header, link manifest, vocaret-cli, licences). Verify a download with SHA256SUMS. x86-64: the dispatch archive starts on every CPU (ship its two engine libraries next to your executable); the avx2 archive is one static library set for machines known to have AVX2. No speech model is included; see models/README.md. Changes: CHANGELOG.md."

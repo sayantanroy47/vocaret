@@ -17,7 +17,7 @@
 #include <cstring>
 #include <new>
 
-namespace parlance {
+namespace vocaret {
 
 namespace {
 
@@ -61,7 +61,7 @@ constexpr float kLogprobReject = -1.0f;
 struct JobResult {
     bool aborted = false;
     bool failed = false;
-    parlance_status status = PARLANCE_OK;
+    vocaret_status status = VOCARET_OK;
     std::string error;
     std::vector<Word> hyp; // window words, utterance-relative times
     std::vector<int32_t> seg_t0; // whisper segment start per segment index, utterance-relative ms
@@ -183,7 +183,7 @@ void words_from_output(const DecodeOutput &out, int32_t offset_ms, std::vector<W
         bool damaged = false;
         w.text = drop_replacement_chars(full.substr(s.b, s.e - s.b), &damaged);
         if (w.text.empty()) continue;
-        if (damaged) w.flags |= PARLANCE_WORD_FLAG_UNCERTAIN;
+        if (damaged) w.flags |= VOCARET_WORD_FLAG_UNCERTAIN;
         w.sep = words.empty() ? "" : (s.space_before ? " " : "");
         const int t_first = byte_tok[s.b], t_last = byte_tok[s.e - 1];
         double cp = 0;
@@ -290,7 +290,7 @@ namespace {
 
 bool has_queued_partial(const Session &s) {
     for (const auto &e : s.events)
-        if (e->kind == PARLANCE_EVENT_PARTIAL) return true;
+        if (e->kind == VOCARET_EVENT_PARTIAL) return true;
     return false;
 }
 
@@ -395,12 +395,12 @@ std::shared_ptr<Job> Engine::pick_job_locked(double now, double *wait_ms) {
         job->started_ms = now;
         if (is_seg) {
             // Preallocate first: if this throws, the segment is still queued.
-            EventPtr err = spare(PARLANCE_EVENT_ERROR, s.segq.front()->tr->id,
-                                 "internal error while publishing a decode result", PARLANCE_ERR_INTERNAL);
+            EventPtr err = spare(VOCARET_EVENT_ERROR, s.segq.front()->tr->id,
+                                 "internal error while publishing a decode result", VOCARET_ERR_INTERNAL);
             EventPtr fin, done;
             if (s.segq.front()->final) {
-                fin = spare(PARLANCE_EVENT_FINAL, s.segq.front()->tr->id, nullptr, PARLANCE_OK);
-                done = spare(PARLANCE_EVENT_FINISHED, s.segq.front()->tr->id, nullptr, PARLANCE_OK);
+                fin = spare(VOCARET_EVENT_FINAL, s.segq.front()->tr->id, nullptr, VOCARET_OK);
+                done = spare(VOCARET_EVENT_FINISHED, s.segq.front()->tr->id, nullptr, VOCARET_OK);
             }
             std::string prompt = join_words(s.segq.front()->tr->committed);
             job->spare_error = std::move(err);
@@ -519,7 +519,7 @@ void Engine::worker_loop(int index) {
         } catch (...) {
             // Allocation failure while building a job; whatever was not taken
             // stays queued. Back off and retry.
-            PL_LOG(&log_, PARLANCE_LOG_ERROR, "parlance: worker could not build a decode job (out of memory?)");
+            PL_LOG(&log_, VOCARET_LOG_ERROR, "vocaret: worker could not build a decode job (out of memory?)");
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
             continue;
         }
@@ -534,10 +534,10 @@ void Engine::worker_loop(int index) {
             res.error = e.what();
         } catch (const std::bad_alloc &) {
             res.failed = true;
-            res.status = PARLANCE_ERR_OUT_OF_MEMORY;
+            res.status = VOCARET_ERR_OUT_OF_MEMORY;
         } catch (...) {
             res.failed = true;
-            res.status = PARLANCE_ERR_INTERNAL;
+            res.status = VOCARET_ERR_INTERNAL;
         }
         {
             std::lock_guard<std::mutex> lk(sched_m_);
@@ -618,7 +618,7 @@ void Engine::publish_failed(Job &job) noexcept {
             s.seg_inflight.reset();
         }
         // Engine destroy aborts running decodes: their results are not
-        // reported (the host sees PARLANCE_ERR_SHUTDOWN from poll instead).
+        // reported (the host sees VOCARET_ERR_SHUTDOWN from poll instead).
         const bool current = job.epoch == s.epoch && !s.closed.load() && !s.engine_gone && !s.cancelled &&
                              !shutdown_.load();
         if (!current) return;
@@ -664,14 +664,14 @@ void Engine::publish_failed(Job &job) noexcept {
             }
             // (With a flush pending, the ingest thread queues FLUSHED, then FINISHED.)
             if (s.finishing && s.ingest_drained && s.outstanding_finals == 0 && s.flush_waits.empty() &&
-                s.state != PARLANCE_STATE_FINISHED) {
+                s.state != VOCARET_STATE_FINISHED) {
                 put(job.spare_finished);
-                s.state = PARLANCE_STATE_FINISHED;
+                s.state = VOCARET_STATE_FINISHED;
             }
         }
         s.update_state_locked();
     }
-    PL_LOG(&log_, PARLANCE_LOG_ERROR, "parlance: publishing a decode result failed; reported as ERROR");
+    PL_LOG(&log_, VOCARET_LOG_ERROR, "vocaret: publishing a decode result failed; reported as ERROR");
     if (notify) s.fire_notify();
     if (job.kind != JobKind::Partial) {
         try {
@@ -768,10 +768,10 @@ bool too_many_words(const Job &job, const std::vector<Word> &hyp) {
 constexpr double kCtxCheckMinSpeechS = 1.5;
 constexpr double kCtxMinWordsPerSpeechS = 0.5;
 
-// PARLANCE_VOCAB_FIX=0 turns the post-hoc correction off (measurements).
+// VOCARET_VOCAB_FIX=0 turns the post-hoc correction off (measurements).
 bool vocab_fix_enabled() {
     static const bool on = [] {
-        const char *e = std::getenv("PARLANCE_VOCAB_FIX");
+        const char *e = std::getenv("VOCARET_VOCAB_FIX");
         return !(e && e[0] == '0');
     }();
     return on;
@@ -827,7 +827,7 @@ void Engine::run_job(Job &job, JobResult &r) {
         // window is never decoded.
         r.rejected = is_seg;
         r.gated = true;
-        PL_LOG(&log_, PARLANCE_LOG_DEBUG, "parlance: utt %u: %llu ms of speech-energy but %llu ms voiced: not decoded",
+        PL_LOG(&log_, VOCARET_LOG_DEBUG, "vocaret: utt %u: %llu ms of speech-energy but %llu ms voiced: not decoded",
                job.utt_id, static_cast<unsigned long long>(job.speech_ms),
                static_cast<unsigned long long>(job.voiced_ms));
         return;
@@ -843,7 +843,7 @@ void Engine::run_job(Job &job, JobResult &r) {
     const bool multi = model.multilingual() && cfg.languages.size() > 1 && caps.language_select;
     const bool decide_now =
         multi && caps.language_detect && !job.lang_decided && (is_seg || job.utt_speech_ms >= kLangDetectMinSpeechMs);
-    const bool accurate_final = is_seg && cfg.quality == PARLANCE_QUALITY_ACCURATE;
+    const bool accurate_final = is_seg && cfg.quality == VOCARET_QUALITY_ACCURATE;
 
     // 1. Language pre-pass: encoder only, on the first seconds, with the
     //    cheapest model at hand, so a wrong prior costs a fraction of a decode.
@@ -910,7 +910,7 @@ void Engine::run_job(Job &job, JobResult &r) {
         if (out.aborted) r.aborted = true;
         if (out.failed) {
             r.failed = true;
-            r.status = PARLANCE_ERR_BACKEND;
+            r.status = VOCARET_ERR_BACKEND;
             r.error = out.error;
         }
         return !out.aborted && !out.failed;
@@ -955,9 +955,9 @@ void Engine::run_job(Job &job, JobResult &r) {
     }
     adopt(out, r);
 
-    if (is_seg && cfg.quality != PARLANCE_QUALITY_FAST && caps.beam) {
+    if (is_seg && cfg.quality != VOCARET_QUALITY_FAST && caps.beam) {
         // BALANCED: one beam-search re-decode when greedy looks unreliable.
-        if (cfg.quality == PARLANCE_QUALITY_BALANCED &&
+        if (cfg.quality == VOCARET_QUALITY_BALANCED &&
             (r.mean_p < kLowConfidence || r.repetition || r.avg_logprob < kLogprobReject)) {
             DecodeParams pb = p;
             pb.language = model.multilingual() ? r.lang : "";
@@ -1039,8 +1039,8 @@ void Engine::run_job(Job &job, JobResult &r) {
             adopt(oc, alt);
             job.window_offset_ms = saved;
             keep_core(job, alt.hyp, alt.seg_t0);
-            PL_LOG(&log_, PARLANCE_LOG_INFO,
-                   "parlance: utt %u: context decode kept %zu words for %.1f s of speech; without context: %zu",
+            PL_LOG(&log_, VOCARET_LOG_INFO,
+                   "vocaret: utt %u: context decode kept %zu words for %.1f s of speech; without context: %zu",
                    job.utt_id, r.hyp.size(), speech_s, alt.hyp.size());
             r.hyp = std::move(alt.hyp);
             r.seg_t0 = std::move(alt.seg_t0);
@@ -1089,7 +1089,7 @@ void Engine::run_job(Job &job, JobResult &r) {
             apply_guard(alt, cfg.suppress_hallucinations, job.speech_ms, caps.hallucination_prone);
             if (cfg.suppress_hallucinations && caps.prompt && too_many_words(job, alt.hyp)) alt.rejected = true;
             if (!alt.rejected && !alt.hyp.empty()) {
-                PL_LOG(&log_, PARLANCE_LOG_INFO, "parlance: utt %u: %s produced no text (%s); used runner-up language %s",
+                PL_LOG(&log_, VOCARET_LOG_INFO, "vocaret: utt %u: %s produced no text (%s); used runner-up language %s",
                        job.utt_id, r.lang.c_str(), r.empty_reason.c_str(), other.c_str());
                 r.runner = r.lang;
                 r.runner_p = r.lang_conf;
@@ -1107,11 +1107,11 @@ void Engine::run_job(Job &job, JobResult &r) {
         }
     }
     if (is_seg && r.hyp.empty() && evidence_ms >= kRetryVoicedMs)
-        PL_LOG(&log_, PARLANCE_LOG_INFO, "parlance: utt %u: %llu ms of %s speech produced no text: %s", job.utt_id,
+        PL_LOG(&log_, VOCARET_LOG_INFO, "vocaret: utt %u: %llu ms of %s speech produced no text: %s", job.utt_id,
                static_cast<unsigned long long>(evidence_ms), job.voicing_known ? "voiced" : "VAD",
                r.empty_reason.c_str());
-    PL_LOG(&log_, PARLANCE_LOG_DEBUG,
-           "parlance: %s decode utt %u: window %zu ms, lang %s, mean_p %.2f, avg_logprob %.2f, no_speech %.2f, "
+    PL_LOG(&log_, VOCARET_LOG_DEBUG,
+           "vocaret: %s decode utt %u: window %zu ms, lang %s, mean_p %.2f, avg_logprob %.2f, no_speech %.2f, "
            "repetition %d, rejected %d%s%s, %zu words, cut %zu/%zu/%zu (loop/echo/crammed), audio_ctx %d, "
            "%d pass(es), %.0f ms + LID %.0f ms",
            job.kind == JobKind::Final ? "final" : (is_seg ? "commit" : "partial"), job.utt_id, n / kSamplesPerMs,
@@ -1242,7 +1242,7 @@ bool emit_partial(Session &s, LiveWindow &w, float confidence, uint32_t decode_m
     w.last_partial_text = text;
     w.last_partial_stable = stable_bytes;
     EventSpec ev;
-    ev.kind = PARLANCE_EVENT_PARTIAL;
+    ev.kind = VOCARET_EVENT_PARTIAL;
     ev.utterance_id = tr.id;
     ev.has_verbatim = !verbatim.empty();
     ev.verbatim_text = std::move(verbatim);
@@ -1281,14 +1281,14 @@ bool emit_partial(Session &s, LiveWindow &w, float confidence, uint32_t decode_m
 // With `replace` the FINAL's text is the corrected previous FINAL plus this
 // one, and takes the previous FINAL's place.
 void append_transcript(Session &s, const UttText &tr, EventSpec &ev, bool replace) {
-    if (ev.text.empty()) ev.join = PARLANCE_JOIN_NONE; // nothing to join
+    if (ev.text.empty()) ev.join = VOCARET_JOIN_NONE; // nothing to join
     if (!ev.text.empty()) {
         if (replace && s.final_start_pos != std::string::npos) {
             s.transcript.resize(s.final_start_pos);
             if (!s.transcript.empty()) s.transcript += ' ';
-            ev.join = PARLANCE_JOIN_REPLACE;
+            ev.join = VOCARET_JOIN_REPLACE;
         } else if (s.transcript.empty()) {
-            ev.join = PARLANCE_JOIN_FIRST;
+            ev.join = VOCARET_JOIN_FIRST;
             s.final_start_pos = 0;
         } else {
             bool cont;
@@ -1298,7 +1298,7 @@ void append_transcript(Session &s, const UttText &tr, EventSpec &ev, bool replac
                 const char last = s.transcript.back();
                 cont = !(last == '.' || last == '!' || last == '?');
             }
-            ev.join = cont ? PARLANCE_JOIN_CONTINUE : PARLANCE_JOIN_SENTENCE;
+            ev.join = cont ? VOCARET_JOIN_CONTINUE : VOCARET_JOIN_SENTENCE;
             if (cont && tr.ctx_join_known && s.final_close_pos != std::string::npos) {
                 std::string repl;
                 for (char c : tr.ctx_last_punct)
@@ -1356,7 +1356,7 @@ void Engine::publish(Job &job, JobResult &r) {
         if (!current) return; // stale generation / cancelled: dropped
         // Engine destroy aborts running decodes. Publishing an aborted one
         // would queue a spurious ERROR, a FINAL cut down to the committed
-        // words and FINISHED, just before poll reports PARLANCE_ERR_SHUTDOWN.
+        // words and FINISHED, just before poll reports VOCARET_ERR_SHUTDOWN.
         // (A decode that completed is still published: its text is real.)
         if (r.aborted && shutdown_.load()) return;
         s.reserved -= std::min(s.reserved, job.reserved);
@@ -1374,7 +1374,7 @@ void Engine::publish(Job &job, JobResult &r) {
             LiveWindow &w = *s.live;
             if (r.failed) {
                 EventSpec ev;
-                ev.kind = PARLANCE_EVENT_ERROR;
+                ev.kind = VOCARET_EVENT_ERROR;
                 ev.status = r.status;
                 ev.message = r.error;
                 ev.utterance_id = tr.id;
@@ -1411,8 +1411,8 @@ void Engine::publish(Job &job, JobResult &r) {
             std::vector<Word> words = g.promised;
             if (r.failed || r.aborted) {
                 EventSpec ev;
-                ev.kind = PARLANCE_EVENT_ERROR;
-                ev.status = r.aborted ? PARLANCE_ERR_CANCELLED : (r.status == PARLANCE_OK ? PARLANCE_ERR_BACKEND : r.status);
+                ev.kind = VOCARET_EVENT_ERROR;
+                ev.status = r.aborted ? VOCARET_ERR_CANCELLED : (r.status == VOCARET_OK ? VOCARET_ERR_BACKEND : r.status);
                 ev.message = r.aborted ? "commit decode aborted" : r.error;
                 ev.utterance_id = tr.id;
                 notify = s.enqueue(std::move(ev)) || notify;
@@ -1448,8 +1448,8 @@ void Engine::publish(Job &job, JobResult &r) {
             std::vector<Word> words = tr.committed;
             if (r.failed || r.aborted) {
                 EventSpec er;
-                er.kind = PARLANCE_EVENT_ERROR;
-                er.status = r.aborted ? PARLANCE_ERR_CANCELLED : (r.status == PARLANCE_OK ? PARLANCE_ERR_BACKEND : r.status);
+                er.kind = VOCARET_EVENT_ERROR;
+                er.status = r.aborted ? VOCARET_ERR_CANCELLED : (r.status == VOCARET_OK ? VOCARET_ERR_BACKEND : r.status);
                 er.message = r.aborted ? "final decode aborted" : r.error;
                 er.utterance_id = tr.id;
                 notify = s.enqueue(std::move(er)) || notify;
@@ -1472,22 +1472,22 @@ void Engine::publish(Job &job, JobResult &r) {
             // The guard also applies to the utterance as a whole.
             if (s.cfg.suppress_hallucinations && s.backend->caps().hallucination_prone && !words.empty() &&
                 classify_hallucination(join_words(words)) == HallucinationTier::Strong) {
-                std::snprintf(info, sizeof(info), "parlance: utt %u: whole utterance is a known hallucination line",
+                std::snprintf(info, sizeof(info), "vocaret: utt %u: whole utterance is a known hallucination line",
                               tr.id);
                 words.clear();
             }
             if (s.cfg.suppress_hallucinations && !words.empty() && words.size() <= kNoiseMaxWords) {
                 bool sure = false;
                 for (const auto &w : words)
-                    if (w.conf >= kNoiseConf || (w.flags & PARLANCE_WORD_FLAG_VOCABULARY)) sure = true;
+                    if (w.conf >= kNoiseConf || (w.flags & VOCARET_WORD_FLAG_VOCABULARY)) sure = true;
                 if (!sure) {
-                    std::snprintf(info, sizeof(info), "parlance: utt %u: dropped as noise ('%s', every word unsure)",
+                    std::snprintf(info, sizeof(info), "vocaret: utt %u: dropped as noise ('%s', every word unsure)",
                                   tr.id, join_words(words).c_str());
                     words.clear();
                 }
             }
             EventSpec ev;
-            ev.kind = PARLANCE_EVENT_FINAL;
+            ev.kind = VOCARET_EVENT_FINAL;
             ev.utterance_id = tr.id;
             // Vocabulary terms are flagged first: the cleanup never removes them.
             if (job.context && !job.context->vocab.empty()) {
@@ -1499,12 +1499,12 @@ void Engine::publish(Job &job, JobResult &r) {
                         bool m = true;
                         for (size_t k = 0; k < tw.size() && m; ++k) m = words[i + k].norm == tw[k].norm;
                         if (m)
-                            for (size_t k = 0; k < tw.size(); ++k) words[i + k].flags |= PARLANCE_WORD_FLAG_VOCABULARY;
+                            for (size_t k = 0; k < tw.size(); ++k) words[i + k].flags |= VOCARET_WORD_FLAG_VOCABULARY;
                     }
                 }
             }
             for (auto &w : words)
-                if (w.conf < kUncertainWord) w.flags |= PARLANCE_WORD_FLAG_UNCERTAIN;
+                if (w.conf < kUncertainWord) w.flags |= VOCARET_WORD_FLAG_UNCERTAIN;
             bool replace = false; // this FINAL corrects and replaces the previous one
             {
                 const bool ml = s.backend->multilingual();
@@ -1525,7 +1525,7 @@ void Engine::publish(Job &job, JobResult &r) {
                     merged.insert(merged.end(), cur.begin(), cur.end());
                     CleanupResult cr = cleanup_words(merged, s.cfg.cleanup, clang);
                     for (size_t i = 0; i < s.final_words.size() && i < cr.all.size(); ++i)
-                        if (cr.all[i].flags & PARLANCE_WORD_FLAG_REMOVED) replace = true;
+                        if (cr.all[i].flags & VOCARET_WORD_FLAG_REMOVED) replace = true;
                     if (replace) {
                         ev.has_verbatim = true;
                         ev.verbatim_text = join_words(merged);
@@ -1586,7 +1586,7 @@ void Engine::publish(Job &job, JobResult &r) {
             // With Silero there is no voicing measure: the VAD's speech counts.
             const uint64_t evidence = (g.voicing_known ? tr.voiced_samples : tr.speech_samples) / kSamplesPerMs;
             if (ev.text.empty() && evidence >= kRetryVoicedMs)
-                std::snprintf(info, sizeof(info), "parlance: utt %u: empty FINAL for %llu ms of %s speech (%s)", tr.id,
+                std::snprintf(info, sizeof(info), "vocaret: utt %u: empty FINAL for %llu ms of %s speech (%s)", tr.id,
                               static_cast<unsigned long long>(evidence), g.voicing_known ? "voiced" : "VAD",
                               r.empty_reason.empty() ? "no text" : r.empty_reason.c_str());
             notify = s.enqueue(std::move(ev)) || notify;
@@ -1599,19 +1599,19 @@ void Engine::publish(Job &job, JobResult &r) {
             // With a flush pending, FLUSHED comes first: the ingest thread
             // (kicked below) queues it, then FINISHED.
             if (s.finishing && s.ingest_drained && s.outstanding_finals == 0 && s.flush_waits.empty() &&
-                s.state != PARLANCE_STATE_FINISHED) {
+                s.state != VOCARET_STATE_FINISHED) {
                 EventSpec fin;
-                fin.kind = PARLANCE_EVENT_FINISHED;
+                fin.kind = VOCARET_EVENT_FINISHED;
                 fin.utterance_id = s.last_utt_id;
                 notify = s.enqueue(std::move(fin)) || notify;
-                s.state = PARLANCE_STATE_FINISHED;
+                s.state = VOCARET_STATE_FINISHED;
             }
         }
         s.update_state_locked();
     }
-    if (info[0]) PL_LOG(&log_, PARLANCE_LOG_INFO, "%s", info);
+    if (info[0]) PL_LOG(&log_, VOCARET_LOG_INFO, "%s", info);
     if (notify) s.fire_notify();
     if (job.kind != JobKind::Partial) kick_ingest(job.session); // may be waiting to queue the next segment
 }
 
-} // namespace parlance
+} // namespace vocaret

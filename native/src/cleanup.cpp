@@ -1,17 +1,17 @@
 #include "cleanup.h"
 
-#include "parlance.h"
+#include "vocaret.h"
 
 #include <algorithm>
 #include <cstring>
 #include <set>
 
-namespace parlance {
+namespace vocaret {
 
 namespace {
 
-constexpr uint32_t kRemovedFlag = PARLANCE_WORD_FLAG_REMOVED;
-constexpr uint32_t kVocabFlag = PARLANCE_WORD_FLAG_VOCABULARY;
+constexpr uint32_t kRemovedFlag = VOCARET_WORD_FLAG_REMOVED;
+constexpr uint32_t kVocabFlag = VOCARET_WORD_FLAG_VOCABULARY;
 
 // A gap this long between two copies of an ambiguous double ("die die",
 // "that that") marks a hesitation, i.e. a stutter.
@@ -876,43 +876,43 @@ CommandMatch match_command(const std::vector<std::string> &w, const std::string 
         return m;
     };
     if (lang == "de") {
-        if (seq_is(w, {"neue", "zeile"}) || seq_is(w, {"nächste", "zeile"})) return set(PARLANCE_COMMAND_NEW_LINE);
-        if (seq_is(w, {"neuer", "absatz"})) return set(PARLANCE_COMMAND_NEW_PARAGRAPH);
+        if (seq_is(w, {"neue", "zeile"}) || seq_is(w, {"nächste", "zeile"})) return set(VOCARET_COMMAND_NEW_LINE);
+        if (seq_is(w, {"neuer", "absatz"})) return set(VOCARET_COMMAND_NEW_PARAGRAPH);
         if (seq_is(w, {"rückgängig"}) || seq_is(w, {"vergiss", "das"}) || seq_is(w, {"streich", "das"}) ||
             seq_is(w, {"lösch", "das"}) || seq_is(w, {"lösche", "das"}))
-            return set(PARLANCE_COMMAND_UNDO);
+            return set(VOCARET_COMMAND_UNDO);
         if (seq_is(w, {"abschicken"}) || seq_is(w, {"absenden"}) || seq_is(w, {"senden"}) ||
             seq_is(w, {"schick", "es", "ab"}) || seq_is(w, {"schicke", "es", "ab"}))
-            return set(PARLANCE_COMMAND_SEND);
-        if (seq_is(w, {"lösche", "alles"}) || seq_is(w, {"alles", "löschen"})) return set(PARLANCE_COMMAND_CLEAR);
+            return set(VOCARET_COMMAND_SEND);
+        if (seq_is(w, {"lösche", "alles"}) || seq_is(w, {"alles", "löschen"})) return set(VOCARET_COMMAND_CLEAR);
         if ((w[0] == "mach" || w[0] == "mache") && (w.back() == "liste" || w.back() == "aufzählung"))
-            return set(n >= 2 && w[n - 2] == "nummerierte" ? PARLANCE_COMMAND_NUMBERED_LIST : PARLANCE_COMMAND_BULLET_LIST);
+            return set(n >= 2 && w[n - 2] == "nummerierte" ? VOCARET_COMMAND_NUMBERED_LIST : VOCARET_COMMAND_BULLET_LIST);
         if ((w[0] == "ersetze" || w[0] == "ändere") && n >= 4) {
             const bool ersetze = w[0] == "ersetze";
             for (size_t i = 2; i + 1 < n; ++i)
                 if (ersetze ? any_of_words(w[i], {"durch", "mit"}) : any_of_words(w[i], {"zu", "in"})) {
                     for (size_t k = 1; k < i; ++k) m.target.push_back(k);
                     for (size_t k = i + 1; k < n; ++k) m.replacement.push_back(k);
-                    return set(PARLANCE_COMMAND_REPLACE);
+                    return set(VOCARET_COMMAND_REPLACE);
                 }
         }
         if ((w[0] == "lösche" || w[0] == "entferne") && n >= 2 && n <= 6) {
             for (size_t k = 1; k < n; ++k) m.target.push_back(k);
-            return set(PARLANCE_COMMAND_DELETE);
+            return set(VOCARET_COMMAND_DELETE);
         }
         return m;
     }
     // English
     if (seq_is(w, {"new", "line"}) || seq_is(w, {"next", "line"}) || seq_is(w, {"line", "break"}))
-        return set(PARLANCE_COMMAND_NEW_LINE);
-    if (seq_is(w, {"new", "paragraph"}) || seq_is(w, {"next", "paragraph"})) return set(PARLANCE_COMMAND_NEW_PARAGRAPH);
+        return set(VOCARET_COMMAND_NEW_LINE);
+    if (seq_is(w, {"new", "paragraph"}) || seq_is(w, {"next", "paragraph"})) return set(VOCARET_COMMAND_NEW_PARAGRAPH);
     if (seq_is(w, {"scratch", "that"}) || seq_is(w, {"scratch", "this"}) || seq_is(w, {"strike", "that"}) ||
         seq_is(w, {"undo"}) || seq_is(w, {"undo", "that"}) || seq_is(w, {"never", "mind"}) ||
         seq_is(w, {"nevermind"}) || seq_is(w, {"delete", "that"}) || seq_is(w, {"remove", "that"}))
-        return set(PARLANCE_COMMAND_UNDO);
+        return set(VOCARET_COMMAND_UNDO);
     if (seq_is(w, {"send", "it"}) || seq_is(w, {"send", "that"}) || seq_is(w, {"send"}) || seq_is(w, {"submit"}) ||
         seq_is(w, {"submit", "it"}) || seq_is(w, {"send", "the", "message"}) || seq_is(w, {"send", "it", "now"}))
-        return set(PARLANCE_COMMAND_SEND);
+        return set(VOCARET_COMMAND_SEND);
     if (n >= 2 && n <= 4 && any_of_words(w[0], {"clear", "delete", "erase"}) &&
         (seq_is(std::vector<std::string>(w.begin() + 1, w.end()), {"everything"}) ||
          seq_is(std::vector<std::string>(w.begin() + 1, w.end()), {"all"}) ||
@@ -920,24 +920,24 @@ CommandMatch match_command(const std::vector<std::string> &w, const std::string 
          seq_is(std::vector<std::string>(w.begin() + 1, w.end()), {"the", "draft"}) ||
          seq_is(std::vector<std::string>(w.begin() + 1, w.end()), {"the", "message"}) ||
          seq_is(std::vector<std::string>(w.begin() + 1, w.end()), {"the", "whole", "thing"})))
-        return set(PARLANCE_COMMAND_CLEAR);
+        return set(VOCARET_COMMAND_CLEAR);
     // "make that a (bulleted | numbered) list", "turn it into a list", "bullet that", "number that"
     if (n >= 3 && any_of_words(w[0], {"make", "turn", "format"}) && any_of_words(w[1], {"that", "this", "it"}) &&
         w.back() == "list" && n <= 7) {
         bool numbered = false;
         for (const auto &x : w) numbered = numbered || x == "numbered" || x == "ordered";
-        return set(numbered ? PARLANCE_COMMAND_NUMBERED_LIST : PARLANCE_COMMAND_BULLET_LIST);
+        return set(numbered ? VOCARET_COMMAND_NUMBERED_LIST : VOCARET_COMMAND_BULLET_LIST);
     }
     if (seq_is(w, {"make", "a", "list"}) || seq_is(w, {"bullet", "that"}) || seq_is(w, {"bullet", "this"}))
-        return set(PARLANCE_COMMAND_BULLET_LIST);
+        return set(VOCARET_COMMAND_BULLET_LIST);
     if (seq_is(w, {"make", "a", "numbered", "list"}) || seq_is(w, {"number", "that"}) || seq_is(w, {"number", "this"}))
-        return set(PARLANCE_COMMAND_NUMBERED_LIST);
+        return set(VOCARET_COMMAND_NUMBERED_LIST);
     if (n >= 3 && n <= 5 && any_of_words(w[0], {"delete", "remove", "erase"}) && w.back() == "word" &&
         std::find(w.begin(), w.end(), "last") != w.end())
-        return set(PARLANCE_COMMAND_DELETE_LAST_WORD);
+        return set(VOCARET_COMMAND_DELETE_LAST_WORD);
     if (n >= 3 && n <= 5 && any_of_words(w[0], {"delete", "remove", "erase"}) && w.back() == "sentence" &&
         std::find(w.begin(), w.end(), "last") != w.end())
-        return set(PARLANCE_COMMAND_DELETE_LAST_SENTENCE);
+        return set(VOCARET_COMMAND_DELETE_LAST_SENTENCE);
     // "replace X with Y", "swap X for Y", "change X to Y"
     if (n >= 4 && any_of_words(w[0], {"replace", "swap", "change"})) {
         const bool change = w[0] == "change";
@@ -948,7 +948,7 @@ CommandMatch match_command(const std::vector<std::string> &w, const std::string 
                 if (w[from] == "word" && i > from + 1) ++from; // "replace the word X with Y"
                 for (size_t k = from; k < i; ++k) m.target.push_back(k);
                 for (size_t k = i + 1; k < n; ++k) m.replacement.push_back(k);
-                return set(PARLANCE_COMMAND_REPLACE);
+                return set(VOCARET_COMMAND_REPLACE);
             }
     }
     // "delete X", "remove the word X" (short: a long sentence starting with
@@ -958,7 +958,7 @@ CommandMatch match_command(const std::vector<std::string> &w, const std::string 
         if (w[1] == "the" && n > 2) from = 2;
         if (w[from] == "word" && n > from + 1) ++from;
         for (size_t k = from; k < n; ++k) m.target.push_back(k);
-        return set(PARLANCE_COMMAND_DELETE);
+        return set(VOCARET_COMMAND_DELETE);
     }
     return m;
 }
@@ -996,7 +996,7 @@ void rule_commands(std::vector<Tok> &t, const std::string &lang, CleanupResult &
                 for (size_t i : idx) out += (out.empty() ? "" : " ") + T(s0 + i).core;
                 return out;
             };
-            if (m.kind == PARLANCE_COMMAND_UNDO && s0 > 0) {
+            if (m.kind == VOCARET_COMMAND_UNDO && s0 > 0) {
                 // "Ship it today. Scratch that." in one utterance: drop the
                 // sentence before, nothing for the host to undo.
                 size_t p0 = s0 - 1;
@@ -1124,4 +1124,4 @@ std::string cleanup_text(const std::string &text, uint32_t mask, const std::stri
     return join_words(cleanup_words(w, mask, lang).kept);
 }
 
-} // namespace parlance
+} // namespace vocaret

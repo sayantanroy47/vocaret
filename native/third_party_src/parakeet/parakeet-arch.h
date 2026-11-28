@@ -1,4 +1,4 @@
-// PARLANCE: vendored unchanged from whisper.cpp v1.9.6 (commit
+// VOCARET: vendored unchanged from whisper.cpp v1.9.6 (commit
 // 96ec4d9823e9d0211944172da35f9f29134af990, src/parakeet-arch.h), MIT licence.
 #pragma once
 

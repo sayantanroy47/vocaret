@@ -1,7 +1,7 @@
 import './style.css';
-import '@parlance/mic-button/define';
-import type { MicState } from '@parlance/mic-button';
-import { Composer, type Effect } from '@parlance/composer';
+import '@vocaret/mic-button/define';
+import type { MicState } from '@vocaret/mic-button';
+import { Composer, type Effect } from '@vocaret/composer';
 
 // ---------------------------------------------------------------- types ----
 
@@ -65,7 +65,7 @@ const vocabEl = $<HTMLTextAreaElement>('vocab');
 const log = $('log');
 const lang = $<HTMLSelectElement>('lang');
 
-vocabEl.value = localStorage.getItem('parlance.vocab') ?? DEFAULT_VOCAB.join('\n');
+vocabEl.value = localStorage.getItem('vocaret.vocab') ?? DEFAULT_VOCAB.join('\n');
 
 // --------------------------------------------------------------- engine ----
 
@@ -129,7 +129,7 @@ events.onerror = () => {
 
 // ----------------------------------------------------------------- takes ----
 //
-// A take runs from mic-on to FINISHED. The Composer (@parlance/composer) puts
+// A take runs from mic-on to FINISHED. The Composer (@vocaret/composer) puts
 // its text at the caret, applies voice commands to the draft and underlines
 // what the engine was unsure of or rewrote; this page handles the audio.
 
@@ -329,7 +329,7 @@ draft.addEventListener('keydown', (e) => {
 });
 
 vocabEl.addEventListener('change', () => {
-  localStorage.setItem('parlance.vocab', vocabEl.value);
+  localStorage.setItem('vocaret.vocab', vocabEl.value);
   void post('/api/context', JSON.stringify({ context: draft.value, vocab: vocabTerms() }));
 });
 

@@ -1,27 +1,27 @@
 /* The one exported symbol of an engine library built for run-time dispatch
- * (parlance-avx2, parlance-sse4; CMake option PARLANCE_VARIANT). It hands the
- * loader (parlance_dispatch.c) every API function in one table. Naming the
+ * (vocaret-avx2, vocaret-sse4; CMake option VOCARET_VARIANT). It hands the
+ * loader (vocaret_dispatch.c) every API function in one table. Naming the
  * functions here is also what pulls them out of the static library into the
  * shared one, on every toolchain, without a .def file or whole-archive flags.
  */
-#include "parlance_api_list.h"
+#include "vocaret_api_list.h"
 
 #if defined(_WIN32)
-#  define PARLANCE_VARIANT_EXPORT __declspec(dllexport)
+#  define VOCARET_VARIANT_EXPORT __declspec(dllexport)
 #else
-#  define PARLANCE_VARIANT_EXPORT __attribute__((visibility("default")))
+#  define VOCARET_VARIANT_EXPORT __attribute__((visibility("default")))
 #endif
 
-#ifndef PARLANCE_X86_BASELINE_NAME
-#  define PARLANCE_X86_BASELINE_NAME "unknown"
+#ifndef VOCARET_X86_BASELINE_NAME
+#  define VOCARET_X86_BASELINE_NAME "unknown"
 #endif
 
-#define PARLANCE_ENTRY_X(ret, name, params, args, fallback) name,
-#define PARLANCE_ENTRY_V(name, params, args, fallback) name,
+#define VOCARET_ENTRY_X(ret, name, params, args, fallback) name,
+#define VOCARET_ENTRY_V(name, params, args, fallback) name,
 
-PARLANCE_VARIANT_EXPORT const parlance_variant_table *parlance_variant_get(void) {
-    static const parlance_variant_table table = {(uint32_t)sizeof(parlance_variant_table), PARLANCE_ABI_VERSION,
-                                                 PARLANCE_X86_BASELINE_NAME,
-                                                 PARLANCE_API_LIST(PARLANCE_ENTRY_X, PARLANCE_ENTRY_V)};
+VOCARET_VARIANT_EXPORT const vocaret_variant_table *vocaret_variant_get(void) {
+    static const vocaret_variant_table table = {(uint32_t)sizeof(vocaret_variant_table), VOCARET_ABI_VERSION,
+                                                 VOCARET_X86_BASELINE_NAME,
+                                                 VOCARET_API_LIST(VOCARET_ENTRY_X, VOCARET_ENTRY_V)};
     return &table;
 }

@@ -19,15 +19,15 @@
 
 #include <map>
 
-#ifndef PARLANCE_REPO_ROOT
-#define PARLANCE_REPO_ROOT "."
+#ifndef VOCARET_REPO_ROOT
+#define VOCARET_REPO_ROOT "."
 #endif
 
 namespace {
 
 std::string root() {
-    const char *e = std::getenv("PARLANCE_REPO_ROOT");
-    return e ? e : PARLANCE_REPO_ROOT;
+    const char *e = std::getenv("VOCARET_REPO_ROOT");
+    return e ? e : VOCARET_REPO_ROOT;
 }
 bool exists(const std::string &p) {
     std::FILE *f = std::fopen(p.c_str(), "rb");
@@ -38,7 +38,7 @@ bool exists(const std::string &p) {
 
 std::vector<std::string> norm_words(const std::string &s) {
     std::vector<std::string> out;
-    for (const auto &w : parlance::split_words(parlance::normalize_text(s))) out.push_back(w.text);
+    for (const auto &w : vocaret::split_words(vocaret::normalize_text(s))) out.push_back(w.text);
     return out;
 }
 
@@ -75,7 +75,7 @@ std::string read_text(const std::string &p) {
         while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0) s.append(buf, n);
         std::fclose(f);
     }
-    return parlance::trim_ws(s);
+    return vocaret::trim_ws(s);
 }
 
 WavData load(const std::string &p) {
@@ -93,7 +93,7 @@ struct RunOpts {
     std::vector<const char *> vocab;
     double speed = 0; // 0 = as fast as possible
     bool partials = false;
-    int vad = PARLANCE_VAD_AUTO;
+    int vad = VOCARET_VAD_AUTO;
 };
 
 struct RunResult {
@@ -101,12 +101,12 @@ struct RunResult {
     std::vector<std::string> languages; // one per FINAL with text
     std::vector<float> lang_conf;
     int partials = 0;
-    int vocab_words = 0; // words flagged PARLANCE_WORD_FLAG_VOCABULARY
+    int vocab_words = 0; // words flagged VOCARET_WORD_FLAG_VOCABULARY
     int errors = 0;
 };
 
-RunResult run(parlance_engine *e, const WavData &wav, const RunOpts &o) {
-    parlance_session_config c = t::session_config("pk");
+RunResult run(vocaret_engine *e, const WavData &wav, const RunOpts &o) {
+    vocaret_session_config c = t::session_config("pk");
     c.input_sample_rate = uint32_t(wav.sample_rate);
     c.languages = o.languages;
     c.partials = o.partials;
@@ -114,24 +114,24 @@ RunResult run(parlance_engine *e, const WavData &wav, const RunOpts &o) {
     c.word_details = 1;
     c.context.vocabulary = o.vocab.empty() ? nullptr : o.vocab.data();
     c.context.vocabulary_count = uint32_t(o.vocab.size());
-    parlance_session *s = t::open(e, c);
+    vocaret_session *s = t::open(e, c);
     RunResult r;
     const double t0 = t::now_ms();
-    auto handle = [&](parlance_event *ev) {
-        if (ev->kind == PARLANCE_EVENT_PARTIAL) {
+    auto handle = [&](vocaret_event *ev) {
+        if (ev->kind == VOCARET_EVENT_PARTIAL) {
             r.partials++;
-        } else if (ev->kind == PARLANCE_EVENT_FINAL && ev->text[0]) {
+        } else if (ev->kind == VOCARET_EVENT_FINAL && ev->text[0]) {
             if (!r.text.empty()) r.text += " ";
             r.text += ev->text;
             r.languages.push_back(ev->language);
             r.lang_conf.push_back(ev->language_confidence);
             for (uint32_t i = 0; ev->words && i < ev->word_count; ++i)
-                if (ev->words[i].flags & PARLANCE_WORD_FLAG_VOCABULARY) r.vocab_words++;
-        } else if (ev->kind == PARLANCE_EVENT_ERROR) {
+                if (ev->words[i].flags & VOCARET_WORD_FLAG_VOCABULARY) r.vocab_words++;
+        } else if (ev->kind == VOCARET_EVENT_ERROR) {
             std::fprintf(stderr, "error event: %s\n", ev->message);
             r.errors++;
         }
-        parlance_event_free(ev);
+        vocaret_event_free(ev);
     };
     const size_t chunk = size_t(wav.sample_rate) / 10;
     for (size_t p = 0; p < wav.mono.size(); p += chunk) {
@@ -139,24 +139,24 @@ RunResult run(parlance_engine *e, const WavData &wav, const RunOpts &o) {
         if (o.speed > 0) {
             const double due = t0 + 1000.0 * double(p + n) / wav.sample_rate / o.speed;
             while (t::now_ms() < due) {
-                parlance_event *ev = nullptr;
-                if (parlance_session_poll(s, uint32_t(std::max(1.0, due - t::now_ms())), &ev) == PARLANCE_OK && ev) handle(ev);
+                vocaret_event *ev = nullptr;
+                if (vocaret_session_poll(s, uint32_t(std::max(1.0, due - t::now_ms())), &ev) == VOCARET_OK && ev) handle(ev);
             }
         }
-        while (parlance_session_push_audio(s, wav.mono.data() + p, n) == PARLANCE_ERR_OVERRUN) {
-            parlance_event *ev = nullptr;
-            if (parlance_session_poll(s, 5, &ev) == PARLANCE_OK && ev) handle(ev);
+        while (vocaret_session_push_audio(s, wav.mono.data() + p, n) == VOCARET_ERR_OVERRUN) {
+            vocaret_event *ev = nullptr;
+            if (vocaret_session_poll(s, 5, &ev) == VOCARET_OK && ev) handle(ev);
         }
     }
-    parlance_session_finish(s);
+    vocaret_session_finish(s);
     while (true) {
-        parlance_event *ev = nullptr;
-        REQUIRE(parlance_session_poll(s, 120000, &ev) == PARLANCE_OK && ev);
-        const bool done = ev->kind == PARLANCE_EVENT_FINISHED;
+        vocaret_event *ev = nullptr;
+        REQUIRE(vocaret_session_poll(s, 120000, &ev) == VOCARET_OK && ev);
+        const bool done = ev->kind == VOCARET_EVENT_FINISHED;
         handle(ev);
         if (done) break;
     }
-    parlance_session_close(s);
+    vocaret_session_close(s);
     return r;
 }
 
@@ -186,19 +186,19 @@ int main() {
     if (!exists(silero)) silero = root() + "/models/ggml-silero-v5.1.2.bin";
     const bool have_silero = exists(silero);
 
-    parlance_engine_config ec;
-    parlance_engine_config_init(&ec);
+    vocaret_engine_config ec;
+    vocaret_engine_config_init(&ec);
     ec.num_threads = 3; // x 2 workers: stays below the core count (ggml barriers spin)
     ec.max_parallel_decodes = 2;
     if (have_silero) ec.vad_model_path = silero.c_str();
-    parlance_engine *e = nullptr;
-    REQUIRE(parlance_engine_create(&ec, &e) == PARLANCE_OK);
-    parlance_model_config mc;
-    parlance_model_config_init(&mc);
+    vocaret_engine *e = nullptr;
+    REQUIRE(vocaret_engine_create(&ec, &e) == VOCARET_OK);
+    vocaret_model_config mc;
+    vocaret_model_config_init(&mc);
     mc.id = "pk";
     mc.path = model.c_str();
-    if (parlance_engine_load_model(e, &mc) != PARLANCE_OK) {
-        std::fprintf(stderr, "load %s: %s\n", model.c_str(), parlance_last_error_message());
+    if (vocaret_engine_load_model(e, &mc) != VOCARET_OK) {
+        std::fprintf(stderr, "load %s: %s\n", model.c_str(), vocaret_last_error_message());
         return 1;
     }
 
@@ -208,22 +208,22 @@ int main() {
 
     // 1. Model info.
     {
-        parlance_model_info info;
+        vocaret_model_info info;
         std::memset(&info, 0, sizeof(info));
         info.struct_size = sizeof(info);
-        CHECK_ST(parlance_engine_get_model_info(e, "pk", &info), PARLANCE_OK);
+        CHECK_ST(vocaret_engine_get_model_info(e, "pk", &info), VOCARET_OK);
         std::printf("model: %s family=%s type=%s caps=0x%x memory=%llu MiB load=%u ms\n", model.c_str(), info.family,
                     info.type, info.capabilities, static_cast<unsigned long long>(info.memory_bytes >> 20), info.load_ms);
         CHECK(std::string(info.family) == "parakeet");
         CHECK(std::string(info.type) == "parakeet-tdt-0.6b-v3");
-        CHECK(info.capabilities == PARLANCE_MODEL_CAP_VOCAB_BIAS);
+        CHECK(info.capabilities == VOCARET_MODEL_CAP_VOCAB_BIAS);
         CHECK(info.multilingual == 1);
     }
 
     // 1b. A truncated Parakeet file (valid header, tensors cut) -> MODEL_INVALID,
     //     and nothing stays accounted.
     {
-        const std::string trunc = "parlance_test_parakeet_truncated.bin";
+        const std::string trunc = "vocaret_test_parakeet_truncated.bin";
         std::FILE *in = std::fopen(model.c_str(), "rb");
         std::FILE *out = std::fopen(trunc.c_str(), "wb");
         REQUIRE(in && out);
@@ -232,17 +232,17 @@ int main() {
         REQUIRE(std::fwrite(buf.data(), 1, n, out) == n);
         std::fclose(in);
         std::fclose(out);
-        parlance_engine_stats st0;
+        vocaret_engine_stats st0;
         st0.struct_size = sizeof(st0);
-        parlance_engine_get_stats(e, &st0);
-        parlance_model_config bc;
-        parlance_model_config_init(&bc);
+        vocaret_engine_get_stats(e, &st0);
+        vocaret_model_config bc;
+        vocaret_model_config_init(&bc);
         bc.id = "bad";
         bc.path = trunc.c_str();
-        CHECK_ST(parlance_engine_load_model(e, &bc), PARLANCE_ERR_MODEL_INVALID);
-        parlance_engine_stats st1;
+        CHECK_ST(vocaret_engine_load_model(e, &bc), VOCARET_ERR_MODEL_INVALID);
+        vocaret_engine_stats st1;
         st1.struct_size = sizeof(st1);
-        parlance_engine_get_stats(e, &st1);
+        vocaret_engine_get_stats(e, &st1);
         CHECK_EQ(st1.memory_bytes, st0.memory_bytes);
         std::remove(trunc.c_str());
     }
@@ -252,26 +252,26 @@ int main() {
         // A known code the model does not have -> UNSUPPORTED (as a non-en
         // code on an English-only whisper model); an unknown code is still
         // INVALID_CONFIG.
-        const std::pair<const char *, parlance_status> bad[] = {
-            {"ja", PARLANCE_ERR_UNSUPPORTED}, {"en,ja", PARLANCE_ERR_UNSUPPORTED}, {"xx", PARLANCE_ERR_INVALID_CONFIG}};
+        const std::pair<const char *, vocaret_status> bad[] = {
+            {"ja", VOCARET_ERR_UNSUPPORTED}, {"en,ja", VOCARET_ERR_UNSUPPORTED}, {"xx", VOCARET_ERR_INVALID_CONFIG}};
         for (const auto &b : bad) {
-            parlance_session_config c = t::session_config("pk");
+            vocaret_session_config c = t::session_config("pk");
             c.languages = b.first;
-            parlance_session *s = nullptr;
-            CHECK_ST(parlance_session_open(e, &c, &s), b.second);
-            if (s) parlance_session_close(s);
+            vocaret_session *s = nullptr;
+            CHECK_ST(vocaret_session_open(e, &c, &s), b.second);
+            if (s) vocaret_session_close(s);
         }
-        parlance_session_config ci = t::session_config("pk");
+        vocaret_session_config ci = t::session_config("pk");
         ci.languages = "en,de";
         ci.initial_language = "ja";
-        parlance_session *si = nullptr;
-        CHECK(parlance_session_open(e, &ci, &si) != PARLANCE_OK);
-        if (si) parlance_session_close(si);
-        parlance_session_config c = t::session_config("pk");
+        vocaret_session *si = nullptr;
+        CHECK(vocaret_session_open(e, &ci, &si) != VOCARET_OK);
+        if (si) vocaret_session_close(si);
+        vocaret_session_config c = t::session_config("pk");
         c.languages = "de,fr,es,uk";
-        parlance_session *s = nullptr;
-        CHECK_ST(parlance_session_open(e, &c, &s), PARLANCE_OK);
-        if (s) parlance_session_close(s);
+        vocaret_session *s = nullptr;
+        CHECK_ST(vocaret_session_open(e, &c, &s), VOCARET_OK);
+        if (s) vocaret_session_close(s);
     }
 
     const WavData jfk = load(jfk_p);
@@ -306,7 +306,7 @@ int main() {
                 continue;
             }
             RunOpts o;
-            o.vad = PARLANCE_VAD_SILERO;
+            o.vad = VOCARET_VAD_SILERO;
             RunResult r = run(e, load(p), o);
             const auto words = norm_words(r.text);
             std::printf("[onset] %s: %s\n", c.file, r.text.c_str());
@@ -346,24 +346,24 @@ int main() {
         }
         if (have) {
             const char *firsts[] = {"while", "heute", "built"};
-            for (int vad : {PARLANCE_VAD_SILERO, PARLANCE_VAD_ENERGY}) {
-                if (vad == PARLANCE_VAD_SILERO && !have_silero) continue;
+            for (int vad : {VOCARET_VAD_SILERO, VOCARET_VAD_ENERGY}) {
+                if (vad == VOCARET_VAD_SILERO && !have_silero) continue;
                 RunOpts o;
                 o.vad = vad;
                 o.languages = "en,de";
-                parlance_session_config c = t::session_config("pk");
+                vocaret_session_config c = t::session_config("pk");
                 c.languages = o.languages;
                 c.vad_mode = vad;
                 c.partials = 0;
-                parlance_session *s = t::open(e, c);
+                vocaret_session *s = t::open(e, c);
                 t::push_all(s, three.mono);
-                parlance_session_finish(s);
+                vocaret_session_finish(s);
                 std::vector<std::string> finals;
                 std::vector<uint32_t> joins;
-                auto evs = t::poll_until(s, [](const t::Ev &v) { return v.kind == PARLANCE_EVENT_FINISHED; }, 60000);
+                auto evs = t::poll_until(s, [](const t::Ev &v) { return v.kind == VOCARET_EVENT_FINISHED; }, 60000);
                 for (const auto &v : evs)
-                    if (v.kind == PARLANCE_EVENT_FINAL && !v.text.empty()) finals.push_back(v.text);
-                parlance_session_close(s);
+                    if (v.kind == VOCARET_EVENT_FINAL && !v.text.empty()) finals.push_back(v.text);
+                vocaret_session_close(s);
                 std::string all;
                 for (const auto &f : finals) all += (all.empty() ? "" : " ") + f;
                 const double w = wer(ref, all);
@@ -387,7 +387,7 @@ int main() {
         if (exists(p)) {
             WavData fast = load(p);
             fast.sample_rate = fast.sample_rate * 3 / 2;
-            for (int vad : {PARLANCE_VAD_OFF, PARLANCE_VAD_ENERGY}) {
+            for (int vad : {VOCARET_VAD_OFF, VOCARET_VAD_ENERGY}) {
                 RunOpts o;
                 o.vad = vad;
                 RunResult r = run(e, fast, o);
@@ -423,7 +423,7 @@ int main() {
     if (exists(sw_p) && have_silero) {
         RunOpts o;
         o.languages = "en,de";
-        o.vad = PARLANCE_VAD_SILERO;
+        o.vad = VOCARET_VAD_SILERO;
         RunResult r = run(e, load(sw_p), o);
         const double w = wer(read_text(sw_p.substr(0, sw_p.size() - 4) + ".txt"), r.text);
         std::printf("[switch-00] %s [%s] WER %.3f\n", r.text.c_str(), join(r.languages).c_str(), w);
@@ -480,31 +480,31 @@ int main() {
     //     with plain greedy decoding (no vocabulary) of the same audio.
     {
         auto words_of_run = [&](const WavData &w, std::vector<const char *> vocab, const char *langs) {
-            parlance_session_config c = t::session_config("pk");
+            vocaret_session_config c = t::session_config("pk");
             c.input_sample_rate = uint32_t(w.sample_rate);
             c.languages = langs;
             c.partials = 0;
             c.word_details = 1;
-            c.cleanup = PARLANCE_CLEANUP_OFF;
+            c.cleanup = VOCARET_CLEANUP_OFF;
             c.context.vocabulary = vocab.empty() ? nullptr : vocab.data();
             c.context.vocabulary_count = uint32_t(vocab.size());
-            parlance_session *s = t::open(e, c);
+            vocaret_session *s = t::open(e, c);
             t::push_all(s, w.mono, size_t(w.sample_rate) / 10);
-            parlance_session_finish(s);
+            vocaret_session_finish(s);
             std::vector<std::pair<std::string, std::pair<uint32_t, uint32_t>>> out;
             const double end = t::now_ms() + 60000;
             bool done = false;
             while (!done && t::now_ms() < end) {
-                parlance_event *ev = nullptr;
-                if (parlance_session_poll(s, 50, &ev) != PARLANCE_OK || !ev) continue;
-                if (ev->kind == PARLANCE_EVENT_FINAL)
+                vocaret_event *ev = nullptr;
+                if (vocaret_session_poll(s, 50, &ev) != VOCARET_OK || !ev) continue;
+                if (ev->kind == VOCARET_EVENT_FINAL)
                     for (uint32_t i = 0; ev->words && i < ev->word_count; ++i)
-                        out.push_back({parlance::normalize_text(ev->words[i].text),
+                        out.push_back({vocaret::normalize_text(ev->words[i].text),
                                        {ev->words[i].start_ms, ev->words[i].end_ms}});
-                done = ev->kind == PARLANCE_EVENT_FINISHED;
-                parlance_event_free(ev);
+                done = ev->kind == VOCARET_EVENT_FINISHED;
+                vocaret_event_free(ev);
             }
-            parlance_session_close(s);
+            vocaret_session_close(s);
             return out;
         };
         const std::string de_clip = root() + "/bench/data/de/fleurs-de-01677.wav";
@@ -553,7 +553,7 @@ int main() {
             ref = ""; // see above: no WER check
         }
         RunOpts o;
-        o.vad = PARLANCE_VAD_OFF;
+        o.vad = VOCARET_VAD_OFF;
         const double c0 = t::now_ms();
         RunResult full = run(e, two, o);
         const double full_ms = t::now_ms() - c0;
@@ -561,29 +561,29 @@ int main() {
                     full.text.c_str());
         if (!ref.empty()) CHECK(wer(ref, full.text) <= 0.15);
 
-        parlance_session_config c = t::session_config("pk");
+        vocaret_session_config c = t::session_config("pk");
         c.input_sample_rate = uint32_t(two.sample_rate);
-        c.vad_mode = PARLANCE_VAD_OFF;
+        c.vad_mode = VOCARET_VAD_OFF;
         c.partials = 0;
-        parlance_session *s = t::open(e, c);
+        vocaret_session *s = t::open(e, c);
         t::push_all(s, two.mono, size_t(two.sample_rate));
-        CHECK_ST(parlance_session_finish(s), PARLANCE_OK);
+        CHECK_ST(vocaret_session_finish(s), VOCARET_OK);
         const double wait_end = t::now_ms() + 5000;
         while (t::counts().jobs == 0 && t::now_ms() < wait_end) t::sleep_ms(1);
         t::sleep_ms(int(std::min(300.0, full_ms / 4)));
         const double tc = t::now_ms();
-        CHECK_ST(parlance_session_cancel(s), PARLANCE_OK);
+        CHECK_ST(vocaret_session_cancel(s), VOCARET_OK);
         while (t::counts().jobs > 0 && t::now_ms() < tc + 10000) t::sleep_ms(1);
         const double stop_ms = t::now_ms() - tc;
-        auto evs = t::poll_until(s, [](const t::Ev &v) { return v.kind == PARLANCE_EVENT_CANCELLED; }, 5000);
+        auto evs = t::poll_until(s, [](const t::Ev &v) { return v.kind == VOCARET_EVENT_CANCELLED; }, 5000);
         bool final_text = false;
         for (const auto &v : evs)
-            if (v.kind == PARLANCE_EVENT_FINAL && !v.text.empty()) final_text = true;
+            if (v.kind == VOCARET_EVENT_FINAL && !v.text.empty()) final_text = true;
         std::printf("[cancel] full decode %.0f ms; cancel -> no decode job %.0f ms\n", full_ms, stop_ms);
-        CHECK(t::has_kind(evs, PARLANCE_EVENT_CANCELLED));
+        CHECK(t::has_kind(evs, VOCARET_EVENT_CANCELLED));
         CHECK(!final_text);
         CHECK(stop_ms < 500 && stop_ms < full_ms / 2);
-        parlance_session_close(s);
+        vocaret_session_close(s);
         // The state went back to the pool: the next decode works.
         RunResult after = run(e, jfk, RunOpts{});
         CHECK(wer(jfk_ref, after.text) <= 0.10);
@@ -617,37 +617,37 @@ int main() {
         CHECK(ra.errors == 0 && rb.errors == 0);
     }
 
-    parlance_engine_destroy(e);
+    vocaret_engine_destroy(e);
 
     // 10. Built-in Silero (pass 6): no vad_model_path, vad_mode AUTO. A pure
     //     tone is speech to the energy VAD but not to Silero: no utterance.
     {
-        parlance_engine_config ec2;
-        parlance_engine_config_init(&ec2);
+        vocaret_engine_config ec2;
+        vocaret_engine_config_init(&ec2);
         ec2.num_threads = 3;
-        parlance_engine *e2 = nullptr;
-        REQUIRE(parlance_engine_create(&ec2, &e2) == PARLANCE_OK);
-        parlance_model_config mc2;
-        parlance_model_config_init(&mc2);
+        vocaret_engine *e2 = nullptr;
+        REQUIRE(vocaret_engine_create(&ec2, &e2) == VOCARET_OK);
+        vocaret_model_config mc2;
+        vocaret_model_config_init(&mc2);
         mc2.id = "pk";
         mc2.path = model.c_str();
-        REQUIRE(parlance_engine_load_model(e2, &mc2) == PARLANCE_OK);
-        for (int vad : {PARLANCE_VAD_AUTO, PARLANCE_VAD_ENERGY}) {
-            parlance_session_config c = t::session_config("pk");
+        REQUIRE(vocaret_engine_load_model(e2, &mc2) == VOCARET_OK);
+        for (int vad : {VOCARET_VAD_AUTO, VOCARET_VAD_ENERGY}) {
+            vocaret_session_config c = t::session_config("pk");
             c.vad_mode = vad;
             c.partials = 0;
-            parlance_session *s = t::open(e2, c);
+            vocaret_session *s = t::open(e2, c);
             std::vector<float> a = t::tone(2.0);
             t::append(a, t::silence(1.0));
             t::push_all(s, a);
-            parlance_session_finish(s);
-            auto evs = t::poll_until(s, [](const t::Ev &v) { return v.kind == PARLANCE_EVENT_FINISHED; }, 30000);
-            const bool started = t::has_kind(evs, PARLANCE_EVENT_SPEECH_START);
+            vocaret_session_finish(s);
+            auto evs = t::poll_until(s, [](const t::Ev &v) { return v.kind == VOCARET_EVENT_FINISHED; }, 30000);
+            const bool started = t::has_kind(evs, VOCARET_EVENT_SPEECH_START);
             std::printf("[built-in VAD] vad_mode %d, 2 s tone: %s\n", vad, started ? "speech" : "no speech");
-            CHECK(started == (vad == PARLANCE_VAD_ENERGY));
-            parlance_session_close(s);
+            CHECK(started == (vad == VOCARET_VAD_ENERGY));
+            vocaret_session_close(s);
         }
-        parlance_engine_destroy(e2);
+        vocaret_engine_destroy(e2);
     }
     const auto cnt = t::counts();
     CHECK_EQ(cnt.jobs, 0);

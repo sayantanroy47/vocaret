@@ -14,7 +14,7 @@
 
 struct whisper_vad_context;
 
-namespace parlance {
+namespace vocaret {
 
 class Vad {
 public:
@@ -81,10 +81,10 @@ private:
     int frame_ = 512;
 };
 
-// Validates a Silero model by instantiating it once. Throws parlance::Error.
+// Validates a Silero model by instantiating it once. Throws vocaret::Error.
 std::shared_ptr<const SileroModelData> load_silero_model(const std::string &path);
 // The Silero v6.2.0 model compiled into the library (assets/), shared by every
-// engine; nullptr in builds without it (PARLANCE_WHISPER=OFF).
+// engine; nullptr in builds without it (VOCARET_WHISPER=OFF).
 std::shared_ptr<const SileroModelData> embedded_silero_model();
 
-} // namespace parlance
+} // namespace vocaret

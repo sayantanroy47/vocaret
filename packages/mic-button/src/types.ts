@@ -1,7 +1,7 @@
 /** Dictation state as reported by the native speech engine. */
 export type MicState = 'idle' | 'listening' | 'speech' | 'finalizing' | 'error' | 'disabled';
 
-/** Per-frame level snapshot from the native engine (`parlance_level`). */
+/** Per-frame level snapshot from the native engine (`vocaret_level`). */
 export interface MicLevel {
   /** 0..1, already dB-mapped and smoothed. */
   rms: number;
@@ -65,9 +65,9 @@ export type MicColourKey =
   | 'finalizingAccent';
 
 /**
- * Every visual property of `<parlance-mic>`. Each key is available as a JS
+ * Every visual property of `<vocaret-mic>`. Each key is available as a JS
  * option, as an HTML attribute (kebab-case) and as a CSS custom property
- * (`--parlance-mic-<kebab-case>`). See `OPTION_KEYS` for the authoritative table.
+ * (`--vocaret-mic-<kebab-case>`). See `OPTION_KEYS` for the authoritative table.
  */
 export interface MicStyle {
   // ---- colour
@@ -158,13 +158,13 @@ export type ResolvedStyle = Required<Omit<MicStyle, MicColourKey>> & Pick<MicSty
 export interface StyleLayers {
   /** JS options object (highest). */
   js?: MicStyle;
-  /** HTML attributes (`<parlance-mic>` only). */
+  /** HTML attributes (`<vocaret-mic>` only). */
   attrs?: MicStyle;
   /** Preset bundle, see `MIC_PRESETS`. */
   preset?: MicPresetName;
 }
 
-/** `detail` of the `toggle` event fired by `<parlance-mic>`. */
+/** `detail` of the `toggle` event fired by `<vocaret-mic>`. */
 export interface MicToggleDetail {
   /**
    * True when the click asks to start (the state was `idle` or `error`),

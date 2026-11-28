@@ -4,7 +4,7 @@
 
 #include <algorithm>
 
-namespace parlance {
+namespace vocaret {
 
 const std::vector<std::string> &whisper_language_codes() {
     static const std::vector<std::string> codes = {
@@ -25,7 +25,7 @@ bool is_known_language(const std::string &code) {
 std::vector<std::string> parse_language_list(const char *list) {
     std::vector<std::string> out;
     std::string s = list ? std::string(list) : std::string();
-    if (!utf8_valid(s)) fail(PARLANCE_ERR_INVALID_ARGUMENT, "languages is not valid UTF-8");
+    if (!utf8_valid(s)) fail(VOCARET_ERR_INVALID_ARGUMENT, "languages is not valid UTF-8");
     size_t i = 0;
     while (i <= s.size()) {
         size_t j = s.find(',', i);
@@ -33,7 +33,7 @@ std::vector<std::string> parse_language_list(const char *list) {
         std::string code = trim_ws(s.substr(i, j - i));
         for (auto &ch : code) ch = static_cast<char>((ch >= 'A' && ch <= 'Z') ? ch + 32 : ch);
         if (!code.empty()) {
-            if (!is_known_language(code)) fail(PARLANCE_ERR_INVALID_CONFIG, "unknown language code '" + code + "'");
+            if (!is_known_language(code)) fail(VOCARET_ERR_INVALID_CONFIG, "unknown language code '" + code + "'");
             if (std::find(out.begin(), out.end(), code) == out.end()) out.push_back(code);
         }
         i = j + 1;
@@ -42,4 +42,4 @@ std::vector<std::string> parse_language_list(const char *list) {
     return out;
 }
 
-} // namespace parlance
+} // namespace vocaret

@@ -1,13 +1,13 @@
 #include "common.h"
 #include "debug.h"
 
-namespace parlance {
+namespace vocaret {
 
 namespace {
 thread_local std::string tl_last_error;
 } // namespace
 
-[[noreturn]] void fail(parlance_status status, const std::string &message) {
+[[noreturn]] void fail(vocaret_status status, const std::string &message) {
     throw Error(status, message);
 }
 
@@ -20,7 +20,7 @@ void set_last_error(const std::string &message) noexcept {
 }
 
 // Takes the C string itself so the copy happens inside the try: callers on
-// paths that are not wrapped in `guarded` (parlance_session_get_level) rely
+// paths that are not wrapped in `guarded` (vocaret_session_get_level) rely
 // on this not throwing when memory is exhausted.
 void set_last_error(const char *message) noexcept {
     try {
@@ -163,9 +163,9 @@ std::string trim_ws(const std::string &s) {
 }
 
 std::string copy_utf8_arg(const char *s, const char *what) {
-    if (!s) fail(PARLANCE_ERR_INVALID_ARGUMENT, std::string(what) + " is NULL");
+    if (!s) fail(VOCARET_ERR_INVALID_ARGUMENT, std::string(what) + " is NULL");
     size_t n = std::strlen(s);
-    if (!utf8_valid(s, n)) fail(PARLANCE_ERR_INVALID_ARGUMENT, std::string(what) + " is not valid UTF-8");
+    if (!utf8_valid(s, n)) fail(VOCARET_ERR_INVALID_ARGUMENT, std::string(what) + " is not valid UTF-8");
     return std::string(s, n);
 }
 
@@ -174,13 +174,13 @@ LiveCounters &live_counters() {
     return c;
 }
 
-} // namespace parlance
+} // namespace vocaret
 
 namespace {
-std::atomic<int> g_faults[parlance::kFaultSites];
+std::atomic<int> g_faults[vocaret::kFaultSites];
 }
 
-bool parlance::take_fault(int site) {
+bool vocaret::take_fault(int site) {
     if (site <= 0 || site >= kFaultSites) return false;
     std::atomic<int> &f = g_faults[site];
     int v = f.load(std::memory_order_relaxed);
@@ -190,14 +190,14 @@ bool parlance::take_fault(int site) {
     return false;
 }
 
-extern "C" void parlance_debug_inject_fault(int site, int count) {
-    if (site <= 0 || site >= parlance::kFaultSites) return;
+extern "C" void vocaret_debug_inject_fault(int site, int count) {
+    if (site <= 0 || site >= vocaret::kFaultSites) return;
     g_faults[site].store(count < 0 ? 0 : count);
 }
 
-extern "C" void parlance_debug_get_counts(parlance_debug_counts *out) {
+extern "C" void vocaret_debug_get_counts(vocaret_debug_counts *out) {
     if (!out) return;
-    auto &c = parlance::live_counters();
+    auto &c = vocaret::live_counters();
     out->engines = c.engines.load();
     out->sessions = c.sessions.load();
     out->events = c.events.load();

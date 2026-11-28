@@ -1,15 +1,15 @@
 {
-  "name": "@parlance/demo",
+  "name": "@vocaret/demo",
   "private": true,
   "type": "module",
-  "description": "Test page for the native engine: a chat composer, the <parlance-mic> button, live transcript and per-word details. The engine runs as `parlance-cli stream` behind the Vite dev server.",
+  "description": "Test page for the native engine: a chat composer, the <vocaret-mic> button, live transcript and per-word details. The engine runs as `vocaret-cli stream` behind the Vite dev server.",
   "license": "Apache-2.0",
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@parlance/composer": "*",
-    "@parlance/mic-button": "*"
+    "@vocaret/composer": "*",
+    "@vocaret/mic-button": "*"
   }
 }

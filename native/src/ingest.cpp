@@ -25,7 +25,7 @@
 #include <cstdlib>
 #include <new>
 
-namespace parlance {
+namespace vocaret {
 
 namespace {
 
@@ -110,7 +110,7 @@ void reset_ingest(Session &s, IngestState &is, uint64_t epoch, Engine &eng) {
     is.vad_context_start = 0;
     is.report_vad_error = false;
     if (!is.vad) {
-        if (cfg.vad_mode == PARLANCE_VAD_SILERO) {
+        if (cfg.vad_mode == VOCARET_VAD_SILERO) {
             auto v = SileroVad::create(eng.silero_model());
             if (v) {
                 is.vad = std::move(v);
@@ -291,7 +291,7 @@ void open_utterance(Session &s, IngestState &is, uint64_t start, Effects &fx, ui
     w->speech_samples = run;
     w->voiced_samples = run_voiced;
     EventSpec ev;
-    ev.kind = PARLANCE_EVENT_SPEECH_START;
+    ev.kind = VOCARET_EVENT_SPEECH_START;
     ev.utterance_id = tr->id;
     ev.audio_start_ms = static_cast<uint32_t>(start / kSamplesPerMs);
     ev.audio_end_ms = ev.audio_start_ms;
@@ -382,7 +382,7 @@ void cut_commit(Session &s, IngestState &is, size_t cut_rel, Effects &fx) {
     // The commit decode also sees seam context: after the cut, what is
     // already there plus the rest of kSeamContextMs as it arrives (the
     // segment stays "not ready" until then, or until the endpoint), and the
-    // window's left context if one is configured (PARLANCE_SEAM_LEFT_MS;
+    // window's left context if one is configured (VOCARET_SEAM_LEFT_MS;
     // none by default).
     const size_t ctx = ms_to_samples(seam_context_ms());
     const size_t right_now = std::min(ctx, w.audio.size() - cut_rel);
@@ -478,7 +478,7 @@ std::unique_ptr<SegmentReq> make_final_segment(const LiveWindow &w, size_t len) 
 
 bool spec_final_enabled() {
     static const bool on = [] {
-        const char *e = std::getenv("PARLANCE_SPEC_FINAL");
+        const char *e = std::getenv("VOCARET_SPEC_FINAL");
         return !(e && e[0] == '0');
     }();
     return on;
@@ -515,7 +515,7 @@ void seal_utterance(Session &s, IngestState &is, size_t len, Effects &fx) {
     tr.end_sample = w.start_sample + len;
     tr.endpoint_wall_ms = seg->endpoint_wall_ms;
     EventSpec ev;
-    ev.kind = PARLANCE_EVENT_SPEECH_END;
+    ev.kind = VOCARET_EVENT_SPEECH_END;
     ev.utterance_id = tr.id;
     ev.audio_start_ms = static_cast<uint32_t>(tr.start_sample / kSamplesPerMs);
     ev.audio_end_ms = static_cast<uint32_t>(tr.end_sample / kSamplesPerMs);
@@ -554,7 +554,7 @@ Step apply_frame(Session &s, IngestState &is, const float *x, float p, bool voic
     const float thr = cfg.vad_threshold;
     const float neg_thr = std::max(0.01f, thr - 0.15f);
     const size_t max_len = ms_to_samples(cfg.max_utterance_ms);
-    const bool vad_off = cfg.vad_mode == PARLANCE_VAD_OFF;
+    const bool vad_off = cfg.vad_mode == VOCARET_VAD_OFF;
 
     // Decide first whether this frame needs to queue a segment; if it does
     // and the queue is full, stop without consuming anything.
@@ -744,7 +744,7 @@ void request_partial(Session &s, Engine &eng, Effects &fx) {
 
 uint32_t utterance_context_ms() {
     static const uint32_t v = [] {
-        const char *e = std::getenv("PARLANCE_CONTEXT_MS");
+        const char *e = std::getenv("VOCARET_CONTEXT_MS");
         if (!e) return kUtteranceContextMs;
         const long x = std::strtol(e, nullptr, 10);
         return static_cast<uint32_t>(std::min<long>(std::max<long>(x, 0), 10000));
@@ -754,7 +754,7 @@ uint32_t utterance_context_ms() {
 
 uint32_t seam_left_ms() {
     static const uint32_t v = [] {
-        const char *e = std::getenv("PARLANCE_SEAM_LEFT_MS");
+        const char *e = std::getenv("VOCARET_SEAM_LEFT_MS");
         if (!e) return 0u; // measured: left context makes whisper misplace words at the seam
         const long x = std::strtol(e, nullptr, 10);
         return static_cast<uint32_t>(std::min<long>(std::max<long>(x, 0), 5000));
@@ -764,7 +764,7 @@ uint32_t seam_left_ms() {
 
 uint32_t seam_context_ms() {
     static const uint32_t v = [] {
-        const char *e = std::getenv("PARLANCE_SEAM_CONTEXT_MS");
+        const char *e = std::getenv("VOCARET_SEAM_CONTEXT_MS");
         if (!e) return kSeamContextMs;
         const long x = std::strtol(e, nullptr, 10);
         return static_cast<uint32_t>(std::min<long>(std::max<long>(x, 0), 5000));
@@ -902,15 +902,15 @@ bool Engine::ingest_round(Session &s, const std::shared_ptr<Session> &sp) {
         if (is.report_vad_error) {
             is.report_vad_error = false;
             EventSpec ev;
-            ev.kind = PARLANCE_EVENT_ERROR;
-            ev.status = PARLANCE_ERR_BACKEND;
+            ev.kind = VOCARET_EVENT_ERROR;
+            ev.status = VOCARET_ERR_BACKEND;
             ev.message = "Silero VAD unavailable for this session; continuing with the energy VAD";
             ev.utterance_id = s.last_utt_id;
             emit(s, std::move(ev), fx);
         }
         if (is.gap_unreported > 0) {
             EventSpec ev;
-            ev.kind = PARLANCE_EVENT_OVERRUN;
+            ev.kind = VOCARET_EVENT_OVERRUN;
             ev.utterance_id = s.last_utt_id;
             ev.dropped_ms = static_cast<uint32_t>(is.gap_unreported * 1000 / cfg.input_rate);
             is.gap_unreported = 0;
@@ -937,7 +937,7 @@ bool Engine::ingest_round(Session &s, const std::shared_ptr<Session> &sp) {
                 is.clock += is.pending_skip;
                 is.ring.clear();
                 is.pending_skip = 0;
-            } else if (cfg.vad_mode == PARLANCE_VAD_OFF) {
+            } else if (cfg.vad_mode == VOCARET_VAD_OFF) {
                 is.pending_skip = 0; // push-to-talk: the utterance just continues
             }
         }
@@ -954,7 +954,7 @@ bool Engine::ingest_round(Session &s, const std::shared_ptr<Session> &sp) {
                 if (is.in_utt && s.live) {
                     const LiveWindow &w = *s.live;
                     size_t len = w.audio.size();
-                    if (cfg.vad_mode != PARLANCE_VAD_OFF && is.silence_started && is.last_speech_end > w.start_sample) {
+                    if (cfg.vad_mode != VOCARET_VAD_OFF && is.silence_started && is.last_speech_end > w.start_sample) {
                         // Trailing silence: the window ends where an endpoint
                         // would end it (and a speculative final of it holds).
                         const uint64_t end = std::min<uint64_t>(is.last_speech_end + ms_to_samples(kTailMs), is.clock);
@@ -989,21 +989,21 @@ bool Engine::ingest_round(Session &s, const std::shared_ptr<Session> &sp) {
             s.flush_waits.pop_front();
             s.flushes_pending.fetch_sub(1);
             EventSpec ev;
-            ev.kind = PARLANCE_EVENT_FLUSHED;
+            ev.kind = VOCARET_EVENT_FLUSHED;
             ev.utterance_id = s.last_utt_id;
             emit(s, std::move(ev), fx);
         }
         if (s.finishing && s.ingest_drained && s.outstanding_finals == 0 && s.flush_waits.empty() &&
-            s.state != PARLANCE_STATE_FINISHED) {
+            s.state != VOCARET_STATE_FINISHED) {
             if (s.event_room() == 0) {
                 s.waiting_room = true;
                 blocked = true;
             } else {
                 EventSpec ev;
-                ev.kind = PARLANCE_EVENT_FINISHED;
+                ev.kind = VOCARET_EVENT_FINISHED;
                 ev.utterance_id = s.last_utt_id;
                 emit(s, std::move(ev), fx);
-                s.state = PARLANCE_STATE_FINISHED;
+                s.state = VOCARET_STATE_FINISHED;
             }
         }
         request_partial(s, *this, fx);
@@ -1022,4 +1022,4 @@ bool Engine::ingest_round(Session &s, const std::shared_ptr<Session> &sp) {
     return more;
 }
 
-} // namespace parlance
+} // namespace vocaret

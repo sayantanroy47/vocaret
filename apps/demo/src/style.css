@@ -47,7 +47,7 @@ kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--line); border-
 
 .composer { margin: 0 24px 24px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
 .composer textarea { width: 100%; border: 0; resize: vertical; background: none; color: inherit; font: inherit; font-size: 15px; line-height: 1.55; outline: none; min-height: 72px; }
-:root { --parlance-corrected: var(--accent); }
+:root { --vocaret-corrected: var(--accent); }
 .live { min-height: 1.5em; font-size: 13px; color: var(--ink-2); padding: 2px 2px 8px; }
 .live .tail { color: var(--ink-3); font-style: italic; }
 .tools { display: flex; align-items: center; gap: 12px; }

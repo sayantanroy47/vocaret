@@ -6,6 +6,18 @@ release.
 
 ## 0.1.0 (unreleased)
 
+### Name
+
+The project is now Vocaret; it was Parlance while unreleased, and that name
+was taken on npm. Nothing was published under the old name, so there is no
+compatibility layer: the C functions and types are `vocaret_*` (header
+`vocaret.h`, macros `VOCARET_*`), the crates are `vocaret` and `vocaret-sys`,
+the npm packages are `@vocaret/mic-button` and `@vocaret/composer`, the
+element is `<vocaret-mic>` (class `VocaretMicElement`, CSS custom properties
+`--vocaret-mic-*`), environment variables are `VOCARET_*`, the tool is
+`vocaret-cli`, and an install tree lists its libraries in
+`lib/vocaret-link.txt`.
+
 ### Native engine
 
 Added
@@ -19,9 +31,9 @@ Added
   helpers, the cleanup rules, vocabulary correction, the stabiliser, the
   resampler, every struct-size check and session call sequences. Part of
   ctest; CI repeats it under ASan and UBSan with a changing seed.
-- `PARLANCE_TIMINGS=1` prints where each Parakeet decode spends its time.
-- "Final now": `parlance_session_flush` (`Session::flush` in Rust, `U` in
-  `parlance-cli stream`). The utterance in progress ends at the audio pushed
+- `VOCARET_TIMINGS=1` prints where each Parakeet decode spends its time.
+- "Final now": `vocaret_session_flush` (`Session::flush` in Rust, `U` in
+  `vocaret-cli stream`). The utterance in progress ends at the audio pushed
   so far and its FINAL comes without the endpoint wait, for a push-to-talk
   release or a send button. Every call is answered by a new `FLUSHED` event
   (`Event::Flushed`), also when nothing was being said. The session keeps
@@ -40,8 +52,8 @@ Faster
 
 Fixed
 
-- A session could stop for good with `PARLANCE_OVERRUN_REJECT`: every push
-  refused with `PARLANCE_ERR_OVERRUN` and no event ever arriving. It needed
+- A session could stop for good with `VOCARET_OVERRUN_REJECT`: every push
+  refused with `VOCARET_ERR_OVERRUN` and no event ever arriving. It needed
   the input buffer to be full at the moment the ingest thread resumed after
   waiting for event room or for a decode worker, with no decode pending; the
   thread then never looked at the buffer again. Seen under CPU load with a
@@ -50,28 +62,28 @@ Fixed
   a decode was scheduled at the moment the ingest thread queued events.
 - A model file that was cut short (an interrupted download) could load and
   run on partly zeroed weights when the cut fell inside the last tensor. Both
-  backends now refuse it with `PARLANCE_ERR_MODEL_INVALID`.
+  backends now refuse it with `VOCARET_ERR_MODEL_INVALID`.
 - On a CPU without the instruction sets a build was compiled for (AVX2, FMA,
   F16C by default) the process died on an illegal instruction.
-  `parlance_engine_create` now returns `PARLANCE_ERR_UNSUPPORTED` and names
+  `vocaret_engine_create` now returns `VOCARET_ERR_UNSUPPORTED` and names
   what is missing.
 - `finish()` never produced `FINISHED`, and the ingest thread spun, when the
   Silero VAD failed during the final flush and the session fell back to the
   energy VAD.
-- After dropped input (`PARLANCE_OVERRUN_DROP_OLDEST`) in mid-sentence, speech
+- After dropped input (`VOCARET_OVERRUN_DROP_OLDEST`) in mid-sentence, speech
   after the gap was glued to the utterance before it; the gap is now long
   enough for the mid-sentence endpoint. The `OVERRUN` event is no longer lost
   when the same round falls back to the energy VAD.
-- `parlance_engine_destroy` with a decode in flight queued a spurious
+- `vocaret_engine_destroy` with a decode in flight queued a spurious
   `ERROR`, a `FINAL` cut down to the committed words and `FINISHED` before
-  `poll` reported `PARLANCE_ERR_SHUTDOWN`.
+  `poll` reported `VOCARET_ERR_SHUTDOWN`.
 - The level meter could be left showing stale or torn values after
   `finish()` raced a concurrent `push_audio`.
 - A tail partial could be cut from beyond the end of the audio window (a word
   whose end time lay past the audio), which is out-of-bounds; words no longer
   settle in the first second of an utterance without the right context the
   stabiliser is documented to need.
-- Error paths that are not wrapped (`parlance_session_get_level`) could let an
+- Error paths that are not wrapped (`vocaret_session_get_level`) could let an
   allocation failure cross the C boundary; a failed queue insert could leave a
   session that was never ingested again.
 - The language guess read past an empty score list when given no languages
@@ -93,7 +105,7 @@ Text cleanup (on by default)
 - A vocabulary term replaced its word together with brackets and quotes
   around it; `C++` and `C#` in the vocabulary rewrote every "C".
 
-`parlance-cli`
+`vocaret-cli`
 
 - Exit status 4 when a decode reported an error; `langid` reports unreadable
   files in its exit status.
@@ -107,10 +119,10 @@ Text cleanup (on by default)
 
 Changed
 
-- `cmake --install` also installs `bin/parlance-cli` and the licence texts
-  (`share/licenses/parlance/`).
+- `cmake --install` also installs `bin/vocaret-cli` and the licence texts
+  (`share/licenses/vocaret/`).
 - Header documentation: the notify hook can run on the caller's thread inside
-  `cancel` and `wake`; `cleanup = 0` is `PARLANCE_CLEANUP_DEFAULT`, which
+  `cancel` and `wake`; `cleanup = 0` is `VOCARET_CLEANUP_DEFAULT`, which
   includes voice commands.
 
 ### Rust crates
@@ -125,7 +137,7 @@ Changed
 - Licence metadata is `Apache-2.0`, matching the repository; crate metadata
   and a packaging step for the native sources were added.
 
-### @parlance/composer
+### @vocaret/composer
 
 - Dictation went to the end of the text, not to the caret, unless the user had
   clicked or typed in the textarea since the page loaded or since the previous
@@ -137,7 +149,7 @@ Changed
   alike ("at").
 - Text was duplicated when the engine changed the capitalisation of words it
   had already committed.
-- In dark mode the popover ignored `--parlance-pop-*` set on an ancestor.
+- In dark mode the popover ignored `--vocaret-pop-*` set on an ancestor.
 - The popover closes on Escape, scroll and resize.
 
 Added
@@ -158,7 +170,7 @@ Added
   can be found.
 - Real-browser tests (Chrome through Playwright), also in CI.
 
-### @parlance/mic-button
+### @vocaret/mic-button
 
 - Properties assigned before the element was defined (a framework rendering
   the tag before the import ran) were ignored.
@@ -183,7 +195,7 @@ Added
 - Colour options accept `var(--x)`, `currentColor` and any CSS colour.
 - The canvas is sized to what is drawn (a closed button no longer holds the
   open pill's backing store); visual buffers reset when a take starts.
-- JSX typings (`@parlance/mic-button/react`) and a `custom-elements.json`
+- JSX typings (`@vocaret/mic-button/react`) and a `custom-elements.json`
   manifest.
 - Bars and meter keep full-width segments in a centred pill (they collapsed
   to hairlines); assorted visual polish.

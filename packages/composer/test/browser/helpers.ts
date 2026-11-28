@@ -75,9 +75,9 @@ export function offsetAt(x: number, y: number): number | null {
   return cp && cp.offsetNode?.nodeName === 'TEXTAREA' ? cp.offset : null;
 }
 
-export const marks = (sel = '.parlance-ul', root: ParentNode = document) => Array.from(root.querySelectorAll<HTMLElement>(sel));
+export const marks = (sel = '.vocaret-ul', root: ParentNode = document) => Array.from(root.querySelectorAll<HTMLElement>(sel));
 
-export const popHost = (root: ParentNode = document) => root.querySelector<HTMLElement>('.parlance-pop-host:not([data-state="closing"])');
+export const popHost = (root: ParentNode = document) => root.querySelector<HTMLElement>('.vocaret-pop-host:not([data-state="closing"])');
 
 /** Move the real pointer to a viewport point over `el`. */
 export async function hoverAt(el: HTMLElement, x: number, y: number) {

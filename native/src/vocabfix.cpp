@@ -1,11 +1,11 @@
 #include "vocabfix.h"
 
-#include "parlance.h"
+#include "vocaret.h"
 
 #include <algorithm>
 #include <cstring>
 
-namespace parlance {
+namespace vocaret {
 
 namespace {
 
@@ -210,7 +210,7 @@ int correct_vocabulary(std::vector<Word> &words, const std::vector<std::string> 
         for (size_t n = 1; n <= kMaxNgram && i + n <= words.size(); ++n) {
             const Word &w = words[i + n - 1];
             if (w.norm.empty()) break;
-            if (w.flags & PARLANCE_WORD_FLAG_VOCABULARY) already = true;
+            if (w.flags & VOCARET_WORD_FLAG_VOCABULARY) already = true;
             cand += w.norm;
             conf_sum += w.conf;
             if (already) break;
@@ -287,7 +287,7 @@ int correct_vocabulary(std::vector<Word> &words, const std::vector<std::string> 
             w.t1_ms = t0 >= 0 && t1 >= t0 ? t0 + int32_t((t1 - t0) * int64_t(k + 1) / int64_t(np)) : -1;
             w.conf = conf;
             w.seg = words[i].seg;
-            w.flags = words[i].flags | PARLANCE_WORD_FLAG_VOCABULARY;
+            w.flags = words[i].flags | VOCARET_WORD_FLAG_VOCABULARY;
             repl.push_back(std::move(w));
         }
         fill_norms(repl);
@@ -306,4 +306,4 @@ int correct_vocabulary(std::vector<Word> &words, const std::vector<std::string> 
     return replaced;
 }
 
-} // namespace parlance
+} // namespace vocaret

@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-namespace parlance {
+namespace vocaret {
 
 struct StabState {
     std::vector<Word> committed;
@@ -49,4 +49,4 @@ std::string stab_text(const StabState &st, uint32_t *stable_bytes);
 // Moves the first n stable words into committed.
 void stab_commit(StabState &st, size_t n);
 
-} // namespace parlance
+} // namespace vocaret

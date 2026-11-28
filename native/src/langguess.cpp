@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstring>
 
-namespace parlance {
+namespace vocaret {
 
 namespace {
 
@@ -92,4 +92,4 @@ LanguageGuess guess_language(const std::vector<Word> &words, const std::vector<s
     return g;
 }
 
-} // namespace parlance
+} // namespace vocaret

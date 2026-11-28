@@ -1,0 +1,48 @@
+[package]
+name = "vocaret-sys"
+description = "Raw FFI bindings to the Vocaret native streaming speech-to-text core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/vocaret-sys"
+readme = "README.md"
+keywords = ["speech-to-text", "dictation", "ffi", "whisper"]
+categories = ["external-ffi-bindings", "multimedia::audio"]
+links = "vocaret"
+build = "build.rs"
+# `native/**` is present only in a packaged crate: scripts/package-native.sh
+# copies the native sources next to this file before `cargo package`.
+include = [
+    "src/**",
+    "build.rs",
+    "build_support/**",
+    "scripts/**",
+    "tests/**",
+    "native/**",
+    "Cargo.toml",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "THIRD_PARTY_NOTICES.md",
+]
+
+[features]
+default = ["vendored"]
+# Build native/ with CMake when VOCARET_LIB_DIR is not set.
+vendored = ["dep:cmake"]
+# Link libstdc++ statically when the native build reports `cxx:libstdc++`.
+static-libstdcxx = []
+# Emit no link directives at all (cargo check, docs.rs, link-free unit tests).
+no-link = []
+
+[dependencies]
+
+[build-dependencies]
+cmake = { version = "0.1.50", optional = true }
+
+[package.metadata.docs.rs]
+no-default-features = true
+features = ["no-link"]

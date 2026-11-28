@@ -1,6 +1,6 @@
-// PARLANCE: vendored from whisper.cpp v1.9.6 (commit 96ec4d9823e9d0211944172da35f9f29134af990,
+// VOCARET: vendored from whisper.cpp v1.9.6 (commit 96ec4d9823e9d0211944172da35f9f29134af990,
 // include/parakeet.h), MIT licence (see LICENSE next to this file). Local
-// changes are marked "PARLANCE:".
+// changes are marked "VOCARET:".
 #ifndef PARAKEET_H
 #define PARAKEET_H
 
@@ -202,7 +202,7 @@ extern "C" {
     };
     PARAKEET_API struct parakeet_timings * parakeet_get_timings(struct parakeet_context * ctx);
 
-    // PARLANCE: accumulated phase times of one state, in microseconds. The
+    // VOCARET: accumulated phase times of one state, in microseconds. The
     // getters above read the context's default state, which a pool of states
     // created with parakeet_init_state does not use.
     struct parakeet_state_times {
@@ -247,7 +247,7 @@ extern "C" {
     // Progress callback
     typedef void (*parakeet_progress_callback)(struct parakeet_context * ctx, struct parakeet_state * state, int progress, void * user_data);
 
-    // PARLANCE: logits filter, called in the greedy TDT loop before each choice
+    // VOCARET: logits filter, called in the greedy TDT loop before each choice
     // with the logits of this step (n_logits = n_vocab + 1 token logits, the
     // blank last; duration logits follow and are not passed) and the tokens
     // emitted so far in this call. May modify the token logits.
@@ -299,21 +299,21 @@ extern "C" {
         ggml_abort_callback abort_callback;
         void * abort_callback_user_data;
 
-        // PARLANCE: vocabulary biasing hook (see parakeet_logits_filter_callback)
+        // VOCARET: vocabulary biasing hook (see parakeet_logits_filter_callback)
         parakeet_logits_filter_callback logits_filter_callback;
         void * logits_filter_callback_user_data;
 
-        // PARLANCE: threads for the per-token prediction/joint graphs
+        // VOCARET: threads for the per-token prediction/joint graphs
         // (0 = n_threads). They are tiny; with many threads the workers mostly
         // spin on barriers.
         int n_threads_decode;
 
-        // PARLANCE: TDT beam width (<= 1: greedy). Used only together with a
+        // VOCARET: TDT beam width (<= 1: greedy). Used only together with a
         // logits filter (vocabulary): hypotheses are compared at equal
         // encoder frames, each with its own predictor state and its own
         // filter bonus (refunded if a term match is abandoned half-way).
         int beam_size;
-        // PARLANCE: widen the search (beyond the best token) only where a
+        // VOCARET: widen the search (beyond the best token) only where a
         // boosted token is within this many logits of the best one, or a term
         // match is in progress; elsewhere the beam step is greedy.
         float beam_margin;

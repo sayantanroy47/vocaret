@@ -1,4 +1,4 @@
-# Parlance
+# Vocaret
 
 Dictation for chat composers that knows what your harness knows.
 
@@ -7,9 +7,14 @@ crate on top (`crates/`), a textarea binding (`packages/composer`) and an
 audio-reactive mic button (`packages/mic-button`). This is what a desktop
 harness embeds.
 
+The project was called Parlance until the first release: that name was taken
+on npm. Every identifier follows the new name (`vocaret_*` in C, the
+`vocaret` crates, `@vocaret/*` on npm, `<vocaret-mic>`, `VOCARET_*`
+environment variables, `vocaret-cli`). The GitHub repository still has the
+old name.
+
 (An earlier, browser-only TypeScript generation, `@parlance/core`, `react`,
-`whisper` and its demo, was removed; it is in the git history before this
-change.)
+`whisper` and its demo, was removed; it is in the git history.)
 
 ## Install and use
 
@@ -18,11 +23,11 @@ dependencies and ship ESM with TypeScript types.
 
 | Package | What it does |
 |---|---|
-| [@parlance/mic-button](packages/mic-button/README.md) | `<parlance-mic>` web component: the mic button, with audio-reactive visuals and presets. |
-| [@parlance/composer](packages/composer/README.md) | Binds a `<textarea>` to the engine's events: live dictation at the caret, voice commands, suggestion underlines. |
+| [@vocaret/mic-button](packages/mic-button/README.md) | `<vocaret-mic>` web component: the mic button, with audio-reactive visuals and presets. |
+| [@vocaret/composer](packages/composer/README.md) | Binds a `<textarea>` to the engine's events: live dictation at the caret, voice commands, suggestion underlines. |
 
 ```sh
-npm install @parlance/mic-button @parlance/composer
+npm install @vocaret/mic-button @vocaret/composer
 ```
 
 The npm packages do not contain the speech engine. The engine is the native
@@ -33,10 +38,10 @@ packages. [INTEGRATION.md](INTEGRATION.md) describes that wiring.
 ### Quick start
 
 ```ts
-import '@parlance/mic-button/define';            // registers <parlance-mic>
-import { Composer } from '@parlance/composer';
+import '@vocaret/mic-button/define';            // registers <vocaret-mic>
+import { Composer } from '@vocaret/composer';
 
-const mic = document.querySelector('parlance-mic')!;
+const mic = document.querySelector('vocaret-mic')!;
 const textarea = document.querySelector('textarea')!;
 
 const composer = new Composer(textarea, {
@@ -76,10 +81,10 @@ your capture ─▶ push_audio ─▶ [ resample ─▶ VAD ─▶ decode worker
 
 | Part | Where | What |
 |---|---|---|
-| C++ core, C ABI | [native/](native/README.md), header [parlance.h](native/include/parlance.h) | Engine, sessions, VAD, streaming, vocabulary biasing. Statically linked. |
-| Rust | [crates/parlance](crates/parlance/README.md), `crates/parlance-sys` | Safe API, serde types, typed errors, runtime-agnostic `Stream`. Bindings are pregenerated. |
+| C++ core, C ABI | [native/](native/README.md), header [vocaret.h](native/include/vocaret.h) | Engine, sessions, VAD, streaming, vocabulary biasing. Statically linked. |
+| Rust | [crates/vocaret](crates/vocaret/README.md), `crates/vocaret-sys` | Safe API, serde types, typed errors, runtime-agnostic `Stream`. Bindings are pregenerated. |
 | Composer | [packages/composer](packages/composer/README.md) | Binds a `<textarea>` to the engine: live dictation at the caret, voice commands applied to the draft, suggestion underlines with a popover. |
-| Mic button | [packages/mic-button](packages/mic-button/README.md) | `<parlance-mic>` web component: a pill that opens while recording, six visualisations, seven presets, every visual property configurable. Driven by the engine's state and level. |
+| Mic button | [packages/mic-button](packages/mic-button/README.md) | `<vocaret-mic>` web component: a pill that opens while recording, six visualisations, seven presets, every visual property configurable. Driven by the engine's state and level. |
 | Integration guide | [INTEGRATION.md](INTEGRATION.md) | How to embed the engine, the model and the mic button in a host application. |
 | Model | [models/README.md](models/README.md) | The one recommended model file, its sources, hashes and licence for mirroring, and what else was tested. |
 | Benchmark | `bench/`, results in `bench/out/report.md` | English, German, language-switch and mixed-vocabulary sets. |
@@ -135,7 +140,7 @@ your capture ─▶ push_audio ─▶ [ resample ─▶ VAD ─▶ decode worker
 ### Use from Rust
 
 ```rust
-use parlance::{Engine, EngineConfig, Event, ModelConfig, SessionConfig};
+use vocaret::{Engine, EngineConfig, Event, ModelConfig, SessionConfig};
 
 let engine = Engine::new(EngineConfig::default())?;
 let model = engine.load_model(&ModelConfig::new("stt", "models/ggml-parakeet-ultra-q6_k.bin"))?;
@@ -158,9 +163,9 @@ for event in session.blocking_events() { // or session.events(): a Stream for an
 }
 ```
 
-Linking: point `PARLANCE_LIB_DIR` at a prebuilt install tree (recommended; one
+Linking: point `VOCARET_LIB_DIR` at a prebuilt install tree (recommended; one
 per platform from your artifact store), or let the `vendored` feature build
-`native/` with CMake. Details in [crates/parlance](crates/parlance/README.md).
+`native/` with CMake. Details in [crates/vocaret](crates/vocaret/README.md).
 
 ### Build and test
 
@@ -169,32 +174,32 @@ cmake -S native -B native/build -DCMAKE_BUILD_TYPE=Release
 cmake --build native/build
 ctest --test-dir native/build --output-on-failure
 cmake --install native/build --prefix native/dist
-PARLANCE_LIB_DIR=$PWD/native/dist cargo test --workspace
+VOCARET_LIB_DIR=$PWD/native/dist cargo test --workspace
 ```
 
 On Windows run these through `.tools\dev.cmd` (MSVC environment). whisper.cpp
-is fetched by CMake at a pinned commit, or taken from `-DPARLANCE_WHISPER_DIR`.
+is fetched by CMake at a pinned commit, or taken from `-DVOCARET_WHISPER_DIR`.
 
 ### Try it: the test bench
 
 ```sh
-cmake --build native/build          # builds parlance-cli
+cmake --build native/build          # builds vocaret-cli
 npm install
 npm run demo                        # http://localhost:5181
 ```
 
-`apps/demo` is a chat composer with the `<parlance-mic>` button and
-`@parlance/composer` wired to the real engine: speak (click the mic or
+`apps/demo` is a chat composer with the `<vocaret-mic>` button and
+`@vocaret/composer` wired to the real engine: speak (click the mic or
 Alt+Space), watch partials stream in, use voice commands, hover underlined
 words for suggestions, and see each final with its join kind, command, what
 was heard, and per-word flags (vocabulary, unsure, removed). The sidebar holds the harness context
 (vocabulary sent before each take), the cleanup switches, and test clips
 from `native/tests/samples` played into the live session at real time.
 
-Behind the page, the dev server runs `parlance-cli stream`: one live session
+Behind the page, the dev server runs `vocaret-cli stream`: one live session
 fed framed PCM on stdin, printing events and mic levels as JSON lines (see
-the comment above `cmd_stream` in `native/tools/parlance-cli/main.cpp`).
-Override the binaries with `PARLANCE_CLI` and `PARLANCE_MODEL`.
+the comment above `cmd_stream` in `native/tools/vocaret-cli/main.cpp`).
+Override the binaries with `VOCARET_CLI` and `VOCARET_MODEL`.
 
 ### Status
 
@@ -213,10 +218,10 @@ for `crates/`, a stable Rust toolchain.
 
 ```sh
 npm ci              # install every workspace
-npm run build       # build @parlance/mic-button and @parlance/composer (tsup)
+npm run build       # build @vocaret/mic-button and @vocaret/composer (tsup)
 npm run typecheck   # tsc in each workspace
 npm test            # vitest in each workspace (the DOM tests run in jsdom)
-npm run demo        # test bench at http://localhost:5181 (needs parlance-cli, see below)
+npm run demo        # test bench at http://localhost:5181 (needs vocaret-cli, see below)
 ```
 
 Build and test the native engine with the commands under
@@ -241,7 +246,7 @@ native engine is not published to npm.
    packages are published with npm provenance.
 
 One-time setup: a repository secret `NPM_TOKEN` (an npm automation token with
-publish rights for the `@parlance` scope). Optionally, a GitHub environment
+publish rights for the `@vocaret` scope). Optionally, a GitHub environment
 named `npm` with required reviewers, so a person approves each publish.
 
 If `both` publishes one package and then fails on the other, run the workflow
@@ -250,9 +255,9 @@ again for the package that is missing. The one already on npm is refused.
 ## Releasing the native library
 
 The engine is distributed as a prebuilt **install tree** per platform: the
-static libraries, `include/parlance.h`, `lib/parlance-link.txt` (what to
-link), `bin/parlance-cli` and the licence texts. A Rust host points
-`PARLANCE_LIB_DIR` at it; a C or C++ host links what the manifest names.
+static libraries, `include/vocaret.h`, `lib/vocaret-link.txt` (what to
+link), `bin/vocaret-cli` and the licence texts. A Rust host points
+`VOCARET_LIB_DIR` at it; a C or C++ host links what the manifest names.
 
 The workflow [.github/workflows/native-release.yml](.github/workflows/native-release.yml)
 builds the trees for Windows, Linux and macOS and attaches the archives, with
@@ -266,8 +271,8 @@ x86-64 archives come in two kinds. The **dispatch** archive holds a small
 loader to link and two engine libraries to ship (AVX2 and SSE4.2); it picks
 one from the CPU at run time, so it starts on every x86-64 machine. The
 **avx2** archive is one set of static libraries for machines known to have
-AVX2; on any other CPU `parlance_engine_create` returns
-`PARLANCE_ERR_UNSUPPORTED` and names the missing instruction sets. See
+AVX2; on any other CPU `vocaret_engine_create` returns
+`VOCARET_ERR_UNSUPPORTED` and names the missing instruction sets. See
 [native/README.md](native/README.md#run-time-simd-dispatch).
 
 ### What is never in a release
@@ -279,25 +284,25 @@ push that contains one, and the native release job refuses an install tree
 with one. The engine loads a model file that you host and ship yourself;
 [models/README.md](models/README.md) names the recommended one, how to
 produce it, its checksum and the attribution its licence requires. A file
-that was cut short in transit is refused at load (`PARLANCE_ERR_MODEL_INVALID`)
+that was cut short in transit is refused at load (`VOCARET_ERR_MODEL_INVALID`)
 instead of running on partial weights; verify the SHA-256 after a download
 anyway.
 
 ### Rust crates
 
-`parlance` and `parlance-sys` build against an install tree
-(`PARLANCE_LIB_DIR`) or build `native/` themselves (feature `vendored`). To
+`vocaret` and `vocaret-sys` build against an install tree
+(`VOCARET_LIB_DIR`) or build `native/` themselves (feature `vendored`). To
 package them for a registry, the native sources have to be inside the crate:
 
 ```sh
-sh crates/parlance-sys/scripts/package-native.sh           # copy native/ into the crate
-cargo package -p parlance-sys --allow-dirty                # then parlance; publish parlance-sys first
-sh crates/parlance-sys/scripts/package-native.sh --clean   # remove the copy again
+sh crates/vocaret-sys/scripts/package-native.sh           # copy native/ into the crate
+cargo package -p vocaret-sys --allow-dirty                # then vocaret; publish vocaret-sys first
+sh crates/vocaret-sys/scripts/package-native.sh --clean   # remove the copy again
 ```
 
 A crate built this way still fetches whisper.cpp at its pinned commit when it
-compiles (git and network), unless `PARLANCE_WHISPER_DIR` or
-`PARLANCE_LIB_DIR` is set. Neither crate has been published.
+compiles (git and network), unless `VOCARET_WHISPER_DIR` or
+`VOCARET_LIB_DIR` is set. Neither crate has been published.
 
 ## License
 
@@ -306,6 +311,6 @@ Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 The native library is statically linked with whisper.cpp/ggml, a Parakeet
 runtime vendored from whisper.cpp, and the Silero VAD model, all MIT:
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists them, and it is
-installed with the library (`share/licenses/parlance/`). Ship it with any
+installed with the library (`share/licenses/vocaret/`). Ship it with any
 binary that contains the library. Speech model weights are licensed
 separately by their authors.

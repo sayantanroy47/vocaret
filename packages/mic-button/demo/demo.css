@@ -176,7 +176,7 @@ main.wrap { padding-block: 40px 16px; }
 .composer .field { flex: 1; min-width: 0; color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .composer .field b { color: var(--ink-2); font-weight: 550; }
 .composer .slot { flex: none; display: flex; align-items: center; justify-content: flex-end; width: 40px; height: 40px; }
-.composer .slot parlance-mic { margin-left: 0; }
+.composer .slot vocaret-mic { margin-left: 0; }
 .snipline {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto;
   background: var(--code-bg); border-radius: 10px; padding: 8px 8px 8px 12px;

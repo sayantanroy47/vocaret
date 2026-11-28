@@ -28,11 +28,11 @@
 #include <mutex>
 #include <unordered_map>
 
-#if PARLANCE_HAVE_PARAKEET
+#if VOCARET_HAVE_PARAKEET
 #include "parakeet.h"
 #endif
 
-namespace parlance {
+namespace vocaret {
 
 // ------------------------------------------------------------- sniffing ----
 
@@ -54,7 +54,7 @@ ModelFamily sniff_model_family(const std::string &path) {
     return ModelFamily::Unknown;
 }
 
-#if PARLANCE_HAVE_PARAKEET
+#if VOCARET_HAVE_PARAKEET
 
 namespace {
 
@@ -119,11 +119,11 @@ bool abort_cb(void *user) {
 }
 bool encoder_begin_cb(parakeet_context *, parakeet_state *, void *user) { return !abort_cb(user); }
 
-// Threads for the per-token prediction/joint graphs (PARLANCE_PARAKEET_DECODE_THREADS
+// Threads for the per-token prediction/joint graphs (VOCARET_PARAKEET_DECODE_THREADS
 // overrides it for measurements). They are tiny: more threads mostly spin.
 int decode_threads(int n_threads) {
     static const int v = [] {
-        const char *e = std::getenv("PARLANCE_PARAKEET_DECODE_THREADS");
+        const char *e = std::getenv("VOCARET_PARAKEET_DECODE_THREADS");
         return e ? std::max(0, std::atoi(e)) : -1;
     }();
     if (v > 0) return std::min(v, n_threads);
@@ -133,14 +133,14 @@ int decode_threads(int n_threads) {
 
 int beam_width() {
     static const int v = [] {
-        const char *e = std::getenv("PARLANCE_PARAKEET_BEAM");
+        const char *e = std::getenv("VOCARET_PARAKEET_BEAM");
         return e ? std::max(1, std::min(8, std::atoi(e))) : kBeamWidth;
     }();
     return v;
 }
 float beam_margin() {
     static const float v = [] {
-        const char *e = std::getenv("PARLANCE_BEAM_MARGIN");
+        const char *e = std::getenv("VOCARET_BEAM_MARGIN");
         return e ? static_cast<float>(std::atof(e)) : kBeamMargin;
     }();
     return v;
@@ -248,11 +248,11 @@ void fusion_filter(parakeet_context *, parakeet_state *, const parakeet_token *t
         for (size_t i = p; i < tail.size() && node >= 0; ++i) node = fu.child(node, static_cast<unsigned char>(tail[i]));
         if (node > 0) {
             const Fusion::Node &fn = fu.nodes[static_cast<size_t>(node)];
-            // PARLANCE_VOCAB_DEPTH_SCALE (measurements): the boost grows with
+            // VOCARET_VOCAB_DEPTH_SCALE (measurements): the boost grows with
             // how much of the term is already matched, up to (1 + scale) at
             // 12 bytes. 0 = flat, the default.
             static const float depth_scale = [] {
-                const char *e = std::getenv("PARLANCE_VOCAB_DEPTH_SCALE");
+                const char *e = std::getenv("VOCARET_VOCAB_DEPTH_SCALE");
                 return e ? static_cast<float>(std::atof(e)) : 0.0f;
             }();
             const size_t matched = tail.size() - std::min(tail.size(), p + sl);
@@ -289,11 +289,11 @@ public:
 
     void load(const std::string &path, const LoadOptions &opt) {
         const int64_t size = file_size_utf8(path);
-        if (size < 0) fail(PARLANCE_ERR_MODEL_NOT_FOUND, "cannot open model file '" + path + "'");
+        if (size < 0) fail(VOCARET_ERR_MODEL_NOT_FOUND, "cannot open model file '" + path + "'");
         file_bytes_ = static_cast<uint64_t>(size);
         FileReader reader;
         reader.f = fopen_utf8(path, "rb");
-        if (!reader.f) fail(PARLANCE_ERR_MODEL_NOT_FOUND, "cannot open model file '" + path + "'");
+        if (!reader.f) fail(VOCARET_ERR_MODEL_NOT_FOUND, "cannot open model file '" + path + "'");
         reader.abort = opt.abort;
         parakeet_context_params cp = parakeet_context_default_params();
         cp.use_gpu = opt.use_gpu;
@@ -312,15 +312,15 @@ public:
         if (reader.aborted) {
             if (ctx_) parakeet_free(ctx_);
             ctx_ = nullptr;
-            fail(PARLANCE_ERR_SHUTDOWN, "model load aborted");
+            fail(VOCARET_ERR_SHUTDOWN, "model load aborted");
         }
         if (reader.truncated) {
             if (ctx_) parakeet_free(ctx_);
             ctx_ = nullptr;
-            fail(PARLANCE_ERR_MODEL_INVALID,
+            fail(VOCARET_ERR_MODEL_INVALID,
                  "'" + path + "' is incomplete: the file ends in the middle of the model data (download or copy it again)");
         }
-        if (!ctx_) fail(PARLANCE_ERR_MODEL_INVALID, "parakeet could not load '" + path + "'");
+        if (!ctx_) fail(VOCARET_ERR_MODEL_INVALID, "parakeet could not load '" + path + "'");
         weights_bytes_ = std::max<uint64_t>(file_bytes_, static_cast<uint64_t>(cap.model_mb * 1e6));
         for (int i = 0; i < std::max(1, opt.n_states); ++i) {
             MemCapture sc_cap;
@@ -329,7 +329,7 @@ public:
                 ScopedMemCapture sc(&sc_cap);
                 st = parakeet_init_state(ctx_);
             }
-            if (!st) fail(PARLANCE_ERR_OUT_OF_MEMORY, "parakeet_init_state failed");
+            if (!st) fail(VOCARET_ERR_OUT_OF_MEMORY, "parakeet_init_state failed");
             states_.push_back(st);
             free_.push_back(st);
             uint64_t bytes = static_cast<uint64_t>((sc_cap.kv_mb + sc_cap.compute_mb) * 1e6);
@@ -375,7 +375,7 @@ public:
         return false;
     }
 
-    void fill_info(parlance_model_info &info) const override {
+    void fill_info(vocaret_model_info &info) const override {
         info.multilingual = multilingual_ ? 1 : 0;
         info.file_bytes = file_bytes_;
         info.memory_bytes = memory_bytes();
@@ -419,7 +419,7 @@ public:
         if (fusion && !fusion->nodes.empty() && fusion->boost > 0) {
             wp.logits_filter_callback = fusion_filter;
             // TDT beam around vocabulary terms (vendored decoder; greedy
-            // otherwise). PARLANCE_PARAKEET_BEAM / PARLANCE_BEAM_MARGIN for
+            // otherwise). VOCARET_PARAKEET_BEAM / VOCARET_BEAM_MARGIN for
             // measurements.
             wp.beam_size = p.final_pass ? beam_width() : 1;
             wp.beam_margin = beam_margin();
@@ -428,8 +428,8 @@ public:
         out.audio_ctx = 0;
         out.encoder_passes = 1;
 
-        // PARLANCE_TIMINGS=1: where the time of each decode goes (stderr).
-        static const bool timings = std::getenv("PARLANCE_TIMINGS") != nullptr;
+        // VOCARET_TIMINGS=1: where the time of each decode goes (stderr).
+        static const bool timings = std::getenv("VOCARET_TIMINGS") != nullptr;
         parakeet_state_times tm0 = {}, tm1 = {};
         if (timings) parakeet_state_get_times(st, &tm0);
         const int rc = parakeet_full_with_state(ctx_, st, wp, p.samples, static_cast<int>(p.n_samples));
@@ -644,7 +644,7 @@ private:
 
     static float start_ratio() {
         static const float r = [] {
-            const char *e = std::getenv("PARLANCE_VOCAB_START_RATIO");
+            const char *e = std::getenv("VOCARET_VOCAB_START_RATIO");
             return e ? static_cast<float>(std::atof(e)) : 0.35f;
         }();
         return r;
@@ -705,15 +705,15 @@ uint64_t estimate_parakeet_model_bytes(uint64_t file_bytes, int n_states) {
 
 bool parakeet_backend_available() { return true; }
 
-#else // !PARLANCE_HAVE_PARAKEET
+#else // !VOCARET_HAVE_PARAKEET
 
 std::shared_ptr<BackendModel> load_parakeet_model(const std::string &path, const LoadOptions &) {
-    if (file_size_utf8(path) < 0) fail(PARLANCE_ERR_MODEL_NOT_FOUND, "cannot open model file '" + path + "'");
-    fail(PARLANCE_ERR_UNSUPPORTED, "this build has no Parakeet backend (PARLANCE_PARAKEET=OFF)");
+    if (file_size_utf8(path) < 0) fail(VOCARET_ERR_MODEL_NOT_FOUND, "cannot open model file '" + path + "'");
+    fail(VOCARET_ERR_UNSUPPORTED, "this build has no Parakeet backend (VOCARET_PARAKEET=OFF)");
 }
 uint64_t estimate_parakeet_model_bytes(uint64_t file_bytes, int) { return file_bytes; }
 bool parakeet_backend_available() { return false; }
 
 #endif
 
-} // namespace parlance
+} // namespace vocaret

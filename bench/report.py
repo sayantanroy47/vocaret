@@ -101,7 +101,7 @@ def main():
     L = ["# STT benchmark report: Parakeet Ultra product model vs references", ""]
     L.append("## Header")
     L.append("")
-    L.append(f"- Engine build (`parlance-cli info`): `{info.get('cli', 'n/a')}`")
+    L.append(f"- Engine build (`vocaret-cli info`): `{info.get('cli', 'n/a')}`")
     L.append("- Date: 2026-11-27 (run timestamps in the jsonl files).")
     L.append("- Hardware: Intel i7-9700K, 8 cores, 16 GB RAM, no GPU used (as stated in the run brief, not re-measured).")
     L.append("- Accuracy: default threads (no `--threads` flag; the engine default is all physical cores, 8 here). Built-in VAD (no `--vad-model`). Standard cells use `--cleanup off`; product cleanup-on cells use the default cleanup.")

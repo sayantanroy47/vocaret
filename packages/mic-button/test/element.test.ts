@@ -3,9 +3,9 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   MIC_DEFAULT_LABELS,
   MIC_PRESETS,
-  ParlanceMicElement,
+  VocaretMicElement,
   RibbonRenderer,
-  defineParlanceMic,
+  defineVocaretMic,
   type MicLevel,
   type MicState,
   type MicToggleEvent,
@@ -24,18 +24,18 @@ afterEach(() => {
 
 const button = (el: Element) => el.shadowRoot!.querySelector('button')!;
 
-describe('<parlance-mic>', () => {
+describe('<vocaret-mic>', () => {
   it('applies properties that were set before the element was defined', () => {
     // A framework can render the tag and assign properties before the import
     // that registers it has run: they land as plain own properties.
-    const el = document.createElement('parlance-mic') as ParlanceMicElement;
+    const el = document.createElement('vocaret-mic') as VocaretMicElement;
     el.state = 'listening';
     el.label = 'Speak';
     el.options = { visual: 'bars', barCount: 8 };
     el.level = LEVEL;
     document.body.append(el);
 
-    defineParlanceMic();
+    defineVocaretMic();
 
     expect(el.getAttribute('state')).toBe('listening');
     expect(el.state).toBe('listening');
@@ -47,8 +47,8 @@ describe('<parlance-mic>', () => {
   });
 
   it('reflects state and disabled to the inner button', () => {
-    defineParlanceMic();
-    const el = document.createElement('parlance-mic') as ParlanceMicElement;
+    defineVocaretMic();
+    const el = document.createElement('vocaret-mic') as VocaretMicElement;
     document.body.append(el);
     expect(button(el).getAttribute('aria-pressed')).toBe('false');
     el.state = 'speech';
@@ -65,8 +65,8 @@ describe('<parlance-mic>', () => {
   });
 
   it('survives being moved in the document', () => {
-    defineParlanceMic();
-    const el = document.createElement('parlance-mic') as ParlanceMicElement;
+    defineVocaretMic();
+    const el = document.createElement('vocaret-mic') as VocaretMicElement;
     el.setAttribute('visual', 'meter');
     document.body.append(el);
     const other = document.createElement('div');
@@ -90,8 +90,8 @@ describe('RibbonRenderer', () => {
 });
 
 const mount = (attrs: Record<string, string> = {}) => {
-  defineParlanceMic();
-  const el = document.createElement('parlance-mic');
+  defineVocaretMic();
+  const el = document.createElement('vocaret-mic');
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
   document.body.append(el);
   return el;
@@ -185,13 +185,13 @@ describe('diagnostics', () => {
   it('warns when the tag is already defined by another class', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     customElements.define('other-mic', class extends HTMLElement {});
-    defineParlanceMic('other-mic');
-    defineParlanceMic(); // same package: silent
-    defineParlanceMic('own-mic');
-    defineParlanceMic('own-mic');
+    defineVocaretMic('other-mic');
+    defineVocaretMic(); // same package: silent
+    defineVocaretMic('own-mic');
+    defineVocaretMic('own-mic');
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0][0])).toContain('<other-mic> is already defined by another class');
-    expect(customElements.get('own-mic')!.prototype).toBeInstanceOf(ParlanceMicElement);
+    expect(customElements.get('own-mic')!.prototype).toBeInstanceOf(VocaretMicElement);
     warn.mockRestore();
   });
 });

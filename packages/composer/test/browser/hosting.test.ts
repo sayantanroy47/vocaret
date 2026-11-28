@@ -27,10 +27,10 @@ describe('shadow DOM', () => {
     try {
       dictate(composer, finalWith(TEXT, { readies: {} }));
       await frames();
-      expect(document.querySelector('.parlance-layer')).toBeNull();
-      const ul = marks('.parlance-ul', root);
+      expect(document.querySelector('.vocaret-layer')).toBeNull();
+      const ul = marks('.vocaret-ul', root);
       expect(ul).toHaveLength(1);
-      expect(root.querySelector('style[data-parlance="composer"]')).not.toBeNull();
+      expect(root.querySelector('style[data-vocaret="composer"]')).not.toBeNull();
       // The stylesheet reached the shadow root: the underline is drawn.
       expect(getComputedStyle(ul[0]).backgroundImage).toContain('gradient');
 
@@ -61,7 +61,7 @@ describe('shadow DOM', () => {
       await frames();
       el.focus();
       el.setSelectionRange(3, 3);
-      const w = rectOf(marks('.parlance-ul', root)[0]);
+      const w = rectOf(marks('.vocaret-ul', root)[0]);
       await hoverAt(el, w.left + 4, w.top + w.height / 2);
       await expect.poll(() => popHost(root)).not.toBeNull();
       await userEvent.click(popHost(root)!.querySelector('button')!);
@@ -80,8 +80,8 @@ describe('two composers on one page', () => {
     dictate(a.composer, finalWith('Check readies.', { readies: {} }));
     dictate(b.composer, finalWith('Use post grace.', { grace: {} }));
     await frames();
-    expect(document.querySelectorAll('style[data-parlance="composer"]')).toHaveLength(1);
-    expect(document.querySelectorAll('.parlance-layer')).toHaveLength(2);
+    expect(document.querySelectorAll('style[data-vocaret="composer"]')).toHaveLength(1);
+    expect(document.querySelectorAll('.vocaret-layer')).toHaveLength(2);
     b.el.focus();
     b.el.setSelectionRange(b.el.value.length, b.el.value.length);
     await userEvent.keyboard('{Control>}.{/Control}');
@@ -91,7 +91,7 @@ describe('two composers on one page', () => {
     expect(document.activeElement).toBe(b.el);
     a.composer.destroy();
     await frames();
-    expect(document.querySelectorAll('.parlance-layer')).toHaveLength(1);
+    expect(document.querySelectorAll('.vocaret-layer')).toHaveLength(1);
     expect(marks()).toHaveLength(1);
     expect(b.composer.openSuggestions()).toBe(true);
   });
@@ -149,8 +149,8 @@ describe('destroy', () => {
     const leftover = [...live].filter(([, t]) => !(t instanceof Node) || t.isConnected).map(([k]) => k);
     expect(leftover).toEqual([]);
     expect(observing).toBe(0);
-    expect(document.querySelector('.parlance-layer')).toBeNull();
-    expect(document.querySelector('.parlance-pop-host')).toBeNull();
+    expect(document.querySelector('.vocaret-layer')).toBeNull();
+    expect(document.querySelector('.vocaret-pop-host')).toBeNull();
     expect(document.body.querySelectorAll('*').length).toBe(nodesBefore + 1); // just the textarea
     // Inert afterwards; the draft still works.
     el.value = 'typed later';
@@ -196,7 +196,7 @@ describe('injectStyles: false', () => {
       dictate(composer, finalWith(TEXT, { readies: {} }));
       await frames();
       expect(root.querySelector('style')).toBeNull();
-      const ul = marks('.parlance-ul', root)[0];
+      const ul = marks('.vocaret-ul', root)[0];
       const cs = getComputedStyle(ul);
       expect(cs.position).toBe('absolute');
       expect(cs.backgroundImage).toBe('none');
@@ -208,7 +208,7 @@ describe('injectStyles: false', () => {
       const host = popHost(root)!;
       expect(getComputedStyle(host).position).toBe('fixed');
       expect(rectOf(host).top).toBeGreaterThanOrEqual(rectOf(ul).bottom);
-      const pop = host.querySelector<HTMLElement>('.parlance-pop')!;
+      const pop = host.querySelector<HTMLElement>('.vocaret-pop')!;
       expect(getComputedStyle(pop).boxShadow).toBe('none');
       expect(getComputedStyle(pop).backgroundColor).toBe('rgba(0, 0, 0, 0)');
       expect(getComputedStyle(host).borderTopStyle).toBe('none'); // no UA popover border either

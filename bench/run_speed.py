@@ -1,4 +1,4 @@
-"""Speed, batch-decode and memory runner for parlance-cli (stdlib + numpy/soundfile from the venv).
+"""Speed, batch-decode and memory runner for vocaret-cli (stdlib + numpy/soundfile from the venv).
 
 Run 3. Refuses to start while cl, ninja, cmake, cargo, rustc or link runs, or while
 bench/out/HOLD_SPEED exists.
@@ -8,7 +8,7 @@ mixed with each file's .vocab). Clips are the ORIGINAL clips with 1.5 s of digit
 appended, written under bench/data/rt/ (originals untouched). Each file is one invocation:
 --realtime --json --lang en,de --cleanup off, partials on, built-in VAD (no --vad-model).
 One discarded warm-up per configuration. Configurations: each of the 5 models at default threads,
-each of the 5 at --threads 4, and the product model with PARLANCE_SPEC_FINAL=0 (default threads).
+each of the 5 at --threads 4, and the product model with VOCARET_SPEC_FINAL=0 (default threads).
 
 BATCH (bench/out/batch.jsonl): one 10.7 s EN clip (fleurs-en-01660) passed 4 times in one
 invocation with --no-partials --vad off --cleanup off, for each model at 4 and 8 threads.
@@ -254,7 +254,7 @@ def main():
         for m in MODEL_LIST:
             configs.append((m, m, None, None))
             configs.append((m + "@4threads", m, THREADS, None))
-        configs.append((PRODUCT + "@spec-final-off", PRODUCT, None, {"PARLANCE_SPEC_FINAL": "0"}))
+        configs.append((PRODUCT + "@spec-final-off", PRODUCT, None, {"VOCARET_SPEC_FINAL": "0"}))
         for label, model, threads, env_extra in configs:
             if label in done:
                 print(f"skip (resume): {label}", file=sys.stderr)

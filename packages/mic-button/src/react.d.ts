@@ -1,9 +1,9 @@
 /**
- * JSX typings for `<parlance-mic>` against `@types/react` (19, and 18.3 which has
+ * JSX typings for `<vocaret-mic>` against `@types/react` (19, and 18.3 which has
  * the same `React.JSX` namespace). Types only: the module has no runtime code.
  * Import it once, anywhere in a TSX project:
  *
- *   import type {} from '@parlance/mic-button/react';
+ *   import type {} from '@vocaret/mic-button/react';
  *
  * Attributes are typed from the option table (`bar-count`, `accent`, ...).
  * `options`, `labels` and `level` are properties: React 19 sets them as such;
@@ -14,7 +14,7 @@
  * through a ref.
  */
 import type * as React from 'react';
-import type { MicLabels, MicLevel, MicPresetName, MicState, MicStyle, MicVariant, ParlanceMicElement } from './index';
+import type { MicLabels, MicLevel, MicPresetName, MicState, MicStyle, MicVariant, VocaretMicElement } from './index';
 
 type Digit = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
 /** `barCount` -> `bar-count`, `accent2` -> `accent-2` (the same rule as `attributeName`). */
@@ -36,12 +36,12 @@ type AttributeValue<T> = [T] extends [string]
     : T;
 
 /** Every option as an HTML attribute (React stringifies the value). */
-export type ParlanceMicAttributes = {
+export type VocaretMicAttributes = {
   [K in keyof MicStyle as Kebab<K & string>]?: AttributeValue<NonNullable<MicStyle[K]>>;
 };
 
-/** `<parlance-mic>`'s own attributes and properties, on top of the standard HTML ones. */
-export interface ParlanceMicProps extends ParlanceMicAttributes {
+/** `<vocaret-mic>`'s own attributes and properties, on top of the standard HTML ones. */
+export interface VocaretMicProps extends VocaretMicAttributes {
   state?: MicState;
   preset?: MicPresetName;
   /** Accessible name (default "Dictate"). */
@@ -57,19 +57,19 @@ export interface ParlanceMicProps extends ParlanceMicAttributes {
 }
 
 /**
- * The JSX entry for `<parlance-mic>`: the standard element props with `ref`
+ * The JSX entry for `<vocaret-mic>`: the standard element props with `ref`
  * typed as the element class, minus `onToggle` (inherited from `HTMLAttributes`
- * as a DOM `ToggleEvent` handler, which `<parlance-mic>` never fires).
+ * as a DOM `ToggleEvent` handler, which `<vocaret-mic>` never fires).
  */
-export type ParlanceMicJSX = Omit<React.ClassAttributes<ParlanceMicElement> & React.HTMLAttributes<ParlanceMicElement>, 'onToggle' | keyof ParlanceMicProps> &
-  ParlanceMicProps;
+export type VocaretMicJSX = Omit<React.ClassAttributes<VocaretMicElement> & React.HTMLAttributes<VocaretMicElement>, 'onToggle' | keyof VocaretMicProps> &
+  VocaretMicProps;
 
 declare module 'react' {
   // `React.JSX` (18.3+ and 19): the namespace the JSX runtime reads in both
   // the automatic and the classic mode.
   namespace JSX {
     interface IntrinsicElements {
-      'parlance-mic': ParlanceMicJSX;
+      'vocaret-mic': VocaretMicJSX;
     }
   }
 }

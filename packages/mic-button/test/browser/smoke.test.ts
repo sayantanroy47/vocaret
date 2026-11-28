@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { defineParlanceMic, type ParlanceMicElement } from '../../src';
+import { defineVocaretMic, type VocaretMicElement } from '../../src';
 
 const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
-describe('<parlance-mic> in a real browser', () => {
+describe('<vocaret-mic> in a real browser', () => {
   it('paints the button and fires toggle on click', async () => {
-    defineParlanceMic();
-    const el = document.createElement('parlance-mic') as ParlanceMicElement;
+    defineVocaretMic();
+    const el = document.createElement('vocaret-mic') as VocaretMicElement;
     document.body.append(el);
     await frame();
     await frame();

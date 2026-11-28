@@ -37,7 +37,7 @@ export function buildManifest(api) {
       if (d !== undefined) p.default = d.replace(/^"|"$/g, '');
       return p;
     }),
-    { name: '--parlance-mic-focus', description: 'Focus ring colour. Default: the accent.', syntax: '<color>' },
+    { name: '--vocaret-mic-focus', description: 'Focus ring colour. Default: the accent.', syntax: '<color>' },
   ];
   const field = (name, type, description, extra = {}) => ({ kind: 'field', name, type: { text: type }, description, ...extra });
   const method = (name, params, description, ret = 'void') => ({
@@ -58,8 +58,8 @@ export function buildManifest(api) {
         declarations: [
           {
             kind: 'class',
-            name: 'ParlanceMicElement',
-            tagName: 'parlance-mic',
+            name: 'VocaretMicElement',
+            tagName: 'vocaret-mic',
             customElement: true,
             description:
               'Audio-reactive dictation toggle. Feed it `state` and `setLevel()` from the speech engine; it fires `toggle` when the user asks to start or stop.',
@@ -86,7 +86,7 @@ export function buildManifest(api) {
               field('variant', "'ribbon'", "Always 'ribbon'."),
               method('setLevel', [['level', 'MicLevel']], 'Per-frame level update; values are copied.'),
               method('setOptions', [['options', 'MicStyle']], 'Merge into the JS options layer; undefined removes a key.'),
-              method('refreshTheme', [], 'Re-read --parlance-mic-* custom properties.'),
+              method('refreshTheme', [], 'Re-read --vocaret-mic-* custom properties.'),
             ],
             events: [
               {
@@ -100,13 +100,13 @@ export function buildManifest(api) {
             cssParts: [{ name: 'button', description: 'The inner native button (hit area and focus ring).' }],
           },
         ],
-        exports: [{ kind: 'js', name: 'ParlanceMicElement', declaration: { name: 'ParlanceMicElement', module: 'dist/index.js' } }],
+        exports: [{ kind: 'js', name: 'VocaretMicElement', declaration: { name: 'VocaretMicElement', module: 'dist/index.js' } }],
       },
       {
         kind: 'javascript-module',
         path: 'dist/define.js',
         declarations: [],
-        exports: [{ kind: 'custom-element-definition', name: 'parlance-mic', declaration: { name: 'ParlanceMicElement', module: 'dist/index.js' } }],
+        exports: [{ kind: 'custom-element-definition', name: 'vocaret-mic', declaration: { name: 'VocaretMicElement', module: 'dist/index.js' } }],
       },
     ],
   };

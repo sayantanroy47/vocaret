@@ -1,6 +1,6 @@
-# Parlance native core
+# Vocaret native core
 
-Streaming speech-to-text for chat composers: a C ABI (`include/parlance.h`)
+Streaming speech-to-text for chat composers: a C ABI (`include/vocaret.h`)
 over a C++17 implementation built on whisper.cpp v1.9.6 (commit `96ec4d98`),
 with two real backends behind it: Whisper and NVIDIA Parakeet TDT 0.6B v3.
 The host pushes PCM it captured itself and pulls events: partial text while
@@ -9,12 +9,12 @@ audio device, has no async runtime and never blocks the caller on inference.
 
 ```
 native/
-  include/parlance.h        the ABI contract (source of truth)
-  CMakeLists.txt            builds libparlance + whisper.cpp/ggml (static)
+  include/vocaret.h        the ABI contract (source of truth)
+  CMakeLists.txt            builds libvocaret + whisper.cpp/ggml (static)
   cmake/                    link-manifest generator, TSan compat header
   src/                      implementation (see "Layout" below)
-  tools/parlance-cli/       WAV-driven CLI for the benchmark harness
-  tools/link-check/         plain-C consumer built only from parlance-link.txt
+  tools/vocaret-cli/       WAV-driven CLI for the benchmark harness
+  tools/link-check/         plain-C consumer built only from vocaret-link.txt
   tools/linux-check.sh      g++ builds: release, TSan, ASan+UBSan
   tests/                    CTest executables (fake backend + real models)
   third_party_src/parakeet/ Parakeet TDT runtime vendored from whisper.cpp (MIT)
@@ -36,7 +36,7 @@ an f32 conversion). q6_k is as accurate as q8_0 within noise and 28% faster
 (table under "Pass 5/6"); q8_0 stays usable. Whisper remains an optional
 backend for other languages and for comparison.
 
-`parlance_engine_load_model` picks the backend from the file's header (not
+`vocaret_engine_load_model` picks the backend from the file's header (not
 its name); a file that is neither -> `MODEL_INVALID`.
 
 | family | model files | runtime | languages | `capabilities` |
@@ -45,8 +45,8 @@ its name); a file that is neither -> `MODEL_INVALID`.
 | `parakeet` | `ggml-parakeet-ultra-{q6_k,q8_0,q5_k,q4_k,f16}.bin` (product: q6_k), `ggml-parakeet-tdt-0.6b-v3-*.bin` | Parakeet code of the same whisper.cpp tree, vendored | bg cs da de el en es et fi fr hr hu it lt lv mt nl pl pt ro ru sk sl sv uk | VOCAB_BIAS |
 | `fake` | `fake:...` | FakeBackend | any | as whisper; `transducer=1`: as parakeet |
 
-`parlance_model_info.family` names the backend and `.capabilities` holds
-`PARLANCE_MODEL_CAP_*` (both appended in pass 4; `type` is e.g.
+`vocaret_model_info.family` names the backend and `.capabilities` holds
+`VOCARET_MODEL_CAP_*` (both appended in pass 4; `type` is e.g.
 `parakeet-tdt-0.6b-v3`). The engine branches on these capabilities, not on
 the family, so the session API is the same for both: languages, vocabulary,
 partials, commits, word details, guard, cancel. What differs for Parakeet:
@@ -97,7 +97,7 @@ path. (b) After decoding, word n-grams (1..3) spelled
 close to a term (edit-distance similarity >= 0.72 / 0.82 / 0.92 for mean
 word confidence < 0.6 / < 0.85 / higher; terms under 5 letters only exactly)
 are replaced by the term (`src/vocabfix.cpp`); replaced and matching words
-get `PARLANCE_WORD_FLAG_VOCABULARY`. `vocabulary_boost < 0` (whisper:
+get `VOCARET_WORD_FLAG_VOCABULARY`. `vocabulary_boost < 0` (whisper:
 "prompt only") means correction only. Measurements under "Pass 4".
 
 **Threads.** The encoder runs with `num_threads`; the per-token prediction
@@ -112,13 +112,13 @@ CC-BY-4.0: an application that ships or downloads them must give
 attribution (e.g. "Speech recognition: NVIDIA Parakeet TDT 0.6B v3,
 CC-BY-4.0") and indicate changes (the ggml conversion/quantisation). The
 vendored runtime (`third_party_src/parakeet`, from whisper.cpp) is MIT; its
-LICENSE file sits next to it. Local changes are marked `PARLANCE:` (logits
+LICENSE file sits next to it. Local changes are marked `VOCARET:` (logits
 filter callback, `n_threads_decode`, abortable encoder graph); nothing in
 `third_party/whisper.cpp` is patched.
 
 ## Building
 
-whisper.cpp is taken from `-DPARLANCE_WHISPER_DIR=...`, else
+whisper.cpp is taken from `-DVOCARET_WHISPER_DIR=...`, else
 `third_party/whisper.cpp` if present, else fetched with FetchContent at the
 pinned commit. CMake >= 3.16 (3.22 tested on Ubuntu 22.04, 4.4 on Windows).
 
@@ -139,10 +139,10 @@ From Git Bash wrap each line as `cmd //c ".tools\\dev.cmd cmake ..."`.
 cmake -S native -B build -DCMAKE_BUILD_TYPE=Release   # any generator
 cmake --build build -j && (cd build && ctest --output-on-failure)
 cmake --install build --prefix dist
-native/tools/linux-check.sh all     # release + TSan + ASan/UBSan into ~/parlance-build
+native/tools/linux-check.sh all     # release + TSan + ASan/UBSan into ~/vocaret-build
 ```
 
-**macOS:** same as Linux. On Apple arm64 `PARLANCE_GPU` defaults to `metal`;
+**macOS:** same as Linux. On Apple arm64 `VOCARET_GPU` defaults to `metal`;
 ggml then also links Accelerate/Metal frameworks (listed in the manifest).
 Not tested on this machine.
 
@@ -150,15 +150,15 @@ Not tested on this machine.
 
 | option | default | meaning |
 |---|---|---|
-| `PARLANCE_WHISPER` | `ON` | `OFF` builds the FakeBackend only (no whisper.cpp sources needed; no Parakeet either) |
-| `PARLANCE_PARAKEET` | `ON` | `OFF` leaves out the Parakeet backend (`static:parlance_parakeet` disappears from the manifest; Parakeet files then fail to load with `UNSUPPORTED`) |
-| `PARLANCE_BUILD_TESTS` | `ON` (top level) | build `tests/` |
-| `PARLANCE_BUILD_CLI` | `ON` (top level) | build `parlance-cli` |
-| `PARLANCE_MSVC_STATIC_CRT` | `OFF` | `OFF` = `/MD`, `ON` = `/MT`; applied to whisper/ggml too. The non-debug CRT is used in every configuration (Rust never links the debug CRT) |
-| `PARLANCE_X86_BASELINE` | `avx2` | `avx2` (AVX2+FMA+F16C), `avx` (AVX), `sse4` (SSE4.2). `GGML_NATIVE` is forced off |
-| `PARLANCE_GPU` | `off` (`metal` on Apple arm64) | `off`, `vulkan`, `cuda`, `metal`: compiles that ggml backend in. Only `off` is tested |
-| `PARLANCE_WHISPER_DIR` | empty | external whisper.cpp tree |
-| `PARLANCE_SANITIZE` | empty | `thread` or `address` (address+undefined) for our targets (gcc/clang) |
+| `VOCARET_WHISPER` | `ON` | `OFF` builds the FakeBackend only (no whisper.cpp sources needed; no Parakeet either) |
+| `VOCARET_PARAKEET` | `ON` | `OFF` leaves out the Parakeet backend (`static:vocaret_parakeet` disappears from the manifest; Parakeet files then fail to load with `UNSUPPORTED`) |
+| `VOCARET_BUILD_TESTS` | `ON` (top level) | build `tests/` |
+| `VOCARET_BUILD_CLI` | `ON` (top level) | build `vocaret-cli` |
+| `VOCARET_MSVC_STATIC_CRT` | `OFF` | `OFF` = `/MD`, `ON` = `/MT`; applied to whisper/ggml too. The non-debug CRT is used in every configuration (Rust never links the debug CRT) |
+| `VOCARET_X86_BASELINE` | `avx2` | `avx2` (AVX2+FMA+F16C), `avx` (AVX), `sse4` (SSE4.2). `GGML_NATIVE` is forced off |
+| `VOCARET_GPU` | `off` (`metal` on Apple arm64) | `off`, `vulkan`, `cuda`, `metal`: compiles that ggml backend in. Only `off` is tested |
+| `VOCARET_WHISPER_DIR` | empty | external whisper.cpp tree |
+| `VOCARET_SANITIZE` | empty | `thread` or `address` (address+undefined) for our targets (gcc/clang) |
 | `CMAKE_INSTALL_LIBDIR` / `INCLUDEDIR` | `lib` / `include` | install layout |
 
 Forced for whisper/ggml: `BUILD_SHARED_LIBS=OFF`, examples/tests/server off,
@@ -169,23 +169,23 @@ are suppressed so the install tree holds exactly what the manifest names.
 ## Install tree and link manifest
 
 ```
-dist/include/parlance.h
-dist/lib/parlance.lib parlance_parakeet.lib whisper.lib ggml.lib ggml-cpu.lib ggml-base.lib   (lib*.a on Unix)
-dist/lib/parlance-link.txt
-dist/bin/parlance-cli(.exe)                                    (with PARLANCE_BUILD_CLI)
-dist/share/licenses/parlance/LICENSE NOTICE THIRD_PARTY_NOTICES.md
+dist/include/vocaret.h
+dist/lib/vocaret.lib vocaret_parakeet.lib whisper.lib ggml.lib ggml-cpu.lib ggml-base.lib   (lib*.a on Unix)
+dist/lib/vocaret-link.txt
+dist/bin/vocaret-cli(.exe)                                    (with VOCARET_BUILD_CLI)
+dist/share/licenses/vocaret/LICENSE NOTICE THIRD_PARTY_NOTICES.md
 ```
 
-Ship `share/licenses/parlance/` with anything that contains the library: the
+Ship `share/licenses/vocaret/` with anything that contains the library: the
 archives include whisper.cpp/ggml, the Parakeet runtime and the Silero VAD
 model, whose MIT licences require their notices to be kept.
 
 **Which CPUs a build runs on.** The whisper.cpp/ggml objects are compiled for
-`PARLANCE_X86_BASELINE` and use those instructions unconditionally. The
+`VOCARET_X86_BASELINE` and use those instructions unconditionally. The
 default, `avx2`, needs AVX2, FMA and F16C (Intel Haswell 2013 or later, AMD
 Zen or later; many Pentium, Celeron and Atom laptop CPUs up to about 2020
-lack AVX altogether). On a CPU without them `parlance_engine_create` returns
-`PARLANCE_ERR_UNSUPPORTED` and the last error names the missing instruction
+lack AVX altogether). On a CPU without them `vocaret_engine_create` returns
+`VOCARET_ERR_UNSUPPORTED` and the last error names the missing instruction
 sets, instead of the process dying on an illegal instruction. For one
 distribution that starts everywhere, use the dispatch build below.
 
@@ -203,32 +203,32 @@ cmake --install native/build-dispatch --prefix native/dist-dispatch
 ```
 
 ```
-dist-dispatch/include/parlance.h
-dist-dispatch/lib/parlance.lib          the loader: plain C, about 50 KB (libparlance.a on Unix)
-dist-dispatch/lib/parlance-link.txt     static:parlance (plus pthread and dl on Linux)
-dist-dispatch/bin/parlance-avx2.dll     the engine for AVX2 + FMA + F16C   (Unix: lib/libparlance-avx2.so)
-dist-dispatch/bin/parlance-sse4.dll     the engine for SSE4.2              (Unix: lib/libparlance-sse4.so)
-dist-dispatch/bin/parlance-cli(.exe)    linked against the loader (no `langid`)
-dist-dispatch/share/licenses/parlance/
+dist-dispatch/include/vocaret.h
+dist-dispatch/lib/vocaret.lib          the loader: plain C, about 50 KB (libvocaret.a on Unix)
+dist-dispatch/lib/vocaret-link.txt     static:vocaret (plus pthread and dl on Linux)
+dist-dispatch/bin/vocaret-avx2.dll     the engine for AVX2 + FMA + F16C   (Unix: lib/libvocaret-avx2.so)
+dist-dispatch/bin/vocaret-sse4.dll     the engine for SSE4.2              (Unix: lib/libvocaret-sse4.so)
+dist-dispatch/bin/vocaret-cli(.exe)    linked against the loader (no `langid`)
+dist-dispatch/share/licenses/vocaret/
 ```
 
-The loader (`dispatch/parlance_dispatch.c`) implements every function of
-`parlance.h`. On the first call it reads the CPU's features, loads
-`parlance-avx2` if the CPU and the operating system support it and
-`parlance-sse4` otherwise, and from then on forwards each call through one
+The loader (`dispatch/vocaret_dispatch.c`) implements every function of
+`vocaret.h`. On the first call it reads the CPU's features, loads
+`vocaret-avx2` if the CPU and the operating system support it and
+`vocaret-sse4` otherwise, and from then on forwards each call through one
 table of function pointers. A host changes nothing in its code: it links the
 loader exactly as it would link the static engine (the Rust crates work
-unchanged with `PARLANCE_LIB_DIR=dist-dispatch`) and ships the two engine
+unchanged with `VOCARET_LIB_DIR=dist-dispatch`) and ships the two engine
 libraries.
 
 Where the engine libraries are looked for, in order: the directory in the
-environment variable `PARLANCE_LIBRARY_DIR` (a host can set it in its own
+environment variable `VOCARET_LIBRARY_DIR` (a host can set it in its own
 process before the first call); the directory of the executable or shared
 library that contains the loader, and its sibling `../lib`; the system's own
-search path. `PARLANCE_DISPATCH_BASELINE=avx2|sse4` forces one (support,
-tests). `parlance_build_info()` reports the library in use ("x86 baseline
-avx2"). If none can be loaded nothing crashes: `parlance_engine_create`
-returns `PARLANCE_ERR_UNSUPPORTED` and `parlance_last_error_message()` lists
+search path. `VOCARET_DISPATCH_BASELINE=avx2|sse4` forces one (support,
+tests). `vocaret_build_info()` reports the library in use ("x86 baseline
+avx2"). If none can be loaded nothing crashes: `vocaret_engine_create`
+returns `VOCARET_ERR_UNSUPPORTED` and `vocaret_last_error_message()` lists
 each file tried and why it failed.
 
 Why shared libraries and not one binary with both code paths: ggml has no
@@ -236,19 +236,19 @@ symbol namespace, and C++ template code compiled with AVX2 in one variant
 would be merged by the linker with the same template compiled without it in
 the other, so an old CPU could still run into AVX2 instructions. A shared
 library keeps each variant's copy private (each exports exactly one symbol,
-`parlance_variant_get`).
+`vocaret_variant_get`).
 
 **What the SSE4.2 library is for.** It makes the product start and work on
 CPUs without AVX2; it does not make them fast. Measured on the same machine
 with the recommended model (i7-9700K, 4 threads): a 7.2 s utterance decodes
 in 0.65 s with AVX2 and in 11.5 s with SSE4.2 (the quantised matrix kernels
 have no SSE path and run as scalar code), with identical text. On such a CPU
-live dictation will lag; a host can read `parlance_build_info()` and say so.
+live dictation will lag; a host can read `vocaret_build_info()` and say so.
 
 x86-64 only: Apple Silicon and other Arm targets have one instruction set and
 use the static tree.
 
-`lib/parlance-link.txt`, one directive per line, in link order:
+`lib/vocaret-link.txt`, one directive per line, in link order:
 
 ```
 cxx:<libstdc++|libc++|msvc>   first line: the C++ runtime the archives need
@@ -261,13 +261,13 @@ framework:<name>              Apple framework
 
 A consumer must reject a manifest whose `crt:` does not match its own C
 runtime (Rust's MSVC target uses `md` unless `+crt-static`, which needs
-`PARLANCE_MSVC_STATIC_CRT=ON`). `search:` appears when a dependency is an
+`VOCARET_MSVC_STATIC_CRT=ON`). `search:` appears when a dependency is an
 absolute library path (Vulkan SDK, CUDA, Homebrew) or an imported target; for
 imported targets the location for the active configuration
 (`IMPORTED_LOCATION_<CONFIG>`) is preferred over the generic one.
 
 It is generated at configure time by walking the real `LINK_LIBRARIES` /
-`INTERFACE_LINK_LIBRARIES` of the `parlance` target (cmake/ParlanceLinkManifest.cmake),
+`INTERFACE_LINK_LIBRARIES` of the `vocaret` target (cmake/VocaretLinkManifest.cmake),
 so GPU options, Threads, `m`, `dl`, Accelerate etc. appear automatically.
 Two platform facts are added explicitly because no target declares them:
 `system:pthread` on non-Apple Unix (glibc >= 2.34 folds it into libc, so
@@ -277,8 +277,8 @@ reads the CPU name from the registry). Windows/MSVC today:
 ```
 cxx:msvc
 crt:md
-static:parlance
-static:parlance_parakeet
+static:vocaret
+static:vocaret_parakeet
 static:whisper
 static:ggml
 static:ggml-cpu
@@ -291,8 +291,8 @@ Linux/g++ 11 (Ubuntu 22.04):
 ```
 cxx:libstdc++
 crt:none
-static:parlance
-static:parlance_parakeet
+static:vocaret
+static:vocaret_parakeet
 static:whisper
 static:ggml
 static:ggml-cpu
@@ -327,7 +327,7 @@ stabilizer.*     agreement-gated partials
 text.*           words, normalisation, CJK-aware segmentation
 hallucinations.* known hallucination lines (one table) + repetition-loop cutter
 log.*            log routing (whisper/ggml trampoline), memory capture
-events.*         single-allocation parlance_event objects
+events.*         single-allocation vocaret_event objects
 ```
 
 ## Guarantees as implemented
@@ -359,7 +359,7 @@ with a timeout, `load_model`, and `engine_destroy` block.
 copies the pointer at entry, so the objects it touches outlive the call.
 `close` must not run concurrently with any other call on the same handle (it
 frees the handle). A host with a polling thread stops it with
-`parlance_session_wake` (sticky: every parked and every later `poll` returns
+`vocaret_session_wake` (sticky: every parked and every later `poll` returns
 `CANCELLED` with `*out_event == NULL`, the notify hook fires once, nothing is
 freed), joins the thread, then closes. `close` marks the session closed, also
 wakes a poll that is already parked (best effort, not a contract), removes
@@ -552,7 +552,7 @@ order, are never dropped (a failed commit keeps its provisional partial text
 and reports an ERROR event), and do not end the utterance: still one
 SPEECH_END and one FINAL. The `max_utterance_ms` cut is a commit too, with or
 without pause commits. Pause commits are opt-in: `commit_pause_ms` 0 (the
-default) and `PARLANCE_COMMIT_OFF` both mean off; an explicit 100 ..
+default) and `VOCARET_COMMIT_OFF` both mean off; an explicit 100 ..
 `endpoint_silence_ms` - 1 enables them for any model. They shorten the time
 to the FINAL of long utterances on large models, but on full FLEURS sets
 (40 clips each, language pinned, as fast as possible, Silero, 4 threads) they
@@ -562,7 +562,7 @@ cost far more accuracy than the small realtime sample below suggested:
 |---|---|---|---|
 | large-v3-turbo-q8_0 | no pause commits | 7.8% | 5.6% |
 | large-v3-turbo-q8_0 | commits 300 ms, seam context 1000 ms (pass-2 default) | 9.9% | 8.2% |
-| large-v3-turbo-q8_0 | commits 300 ms, `PARLANCE_SEAM_CONTEXT_MS=0` | 8.3% | 7.3% |
+| large-v3-turbo-q8_0 | commits 300 ms, `VOCARET_SEAM_CONTEXT_MS=0` | 8.3% | 7.3% |
 | medium-q5_0 | no pause commits | 6.8% | 6.8% |
 | medium-q5_0 | commits 300 ms, seam context 1000 ms | 7.1% | 8.2% |
 
@@ -673,7 +673,7 @@ by 0.35 x that. Stateless (safe for beam search's parallel callbacks).
 `vocabulary_boost < 0` = prompt only. Measured on the demo samples (base):
 "Readies" -> "Redis", "Qubekla" -> "kubectl" (prompt), tiny "use state" ->
 "useState" (needs the trie). Words matching a term get
-`PARLANCE_WORD_FLAG_VOCABULARY`.
+`VOCARET_WORD_FLAG_VOCABULARY`.
 
 **Hallucination guard** (`suppress_hallucinations`, default on):
 windows the VAD did not call speech are never decoded (finals with < 80 ms of
@@ -706,11 +706,11 @@ INFO log line when it had >= 1 s of speech).
 
 **Word details** (`word_details`): FINAL events carry words with start/end ms
 on the session clock and confidence = mean token probability;
-`PARLANCE_WORD_FLAG_UNCERTAIN` below 0.45. Text never contains U+FFFD: when
+`VOCARET_WORD_FLAG_UNCERTAIN` below 0.45. Text never contains U+FFFD: when
 whisper emits a broken multi-byte sequence (or a literal replacement
 character; turbo f16 on fleurs-en-01660 wrote "Schl�gel") the bad bytes
 are dropped from the word and the word is flagged
-`PARLANCE_WORD_FLAG_UNCERTAIN`.
+`VOCARET_WORD_FLAG_UNCERTAIN`.
 
 **Events.** Text never has leading/trailing whitespace; `sequence` is strictly
 increasing per session (a replaced PARTIAL is removed and the new one appended
@@ -732,7 +732,7 @@ off.
 | `max_parallel_decodes` | 0 | 1; <= 8 |
 | `max_sessions` | 0 | 16; <= 4096 |
 | `memory_budget_bytes` | 0 | unlimited |
-| `gpu` | `PARLANCE_GPU_AUTO` | uses a GPU backend only if one is compiled in |
+| `gpu` | `VOCARET_GPU_AUTO` | uses a GPU backend only if one is compiled in |
 | `gpu_device` | 0 | |
 | `vad_model_path` | NULL | the built-in Silero v6.2.0 (`assets/`, MIT, compiled in; 885 KB counted in accounted memory); builds without whisper.cpp: energy VAD only |
 | `log_fn` / `log_level` | NULL / `WARN` | |
@@ -746,7 +746,7 @@ off.
 | `partials` | 1 | 0 = finals only |
 | `partial_interval_ms` | 0 | 300; 50..10000 |
 | `endpoint_silence_ms` | 0 | 650; 100..10000 |
-| `endpoint_open_silence_ms` | 0 | 1000 (at least `endpoint_silence_ms`): endpoint while the latest decode does not end a sentence; `PARLANCE_ENDPOINT_OPEN_OFF` = always `endpoint_silence_ms`; ..10000 |
+| `endpoint_open_silence_ms` | 0 | 1000 (at least `endpoint_silence_ms`): endpoint while the latest decode does not end a sentence; `VOCARET_ENDPOINT_OPEN_OFF` = always `endpoint_silence_ms`; ..10000 |
 | `min_speech_ms` | 0 | 160; 20..5000 |
 | `pre_roll_ms` | 0 | 240; ..2000 |
 | `max_utterance_ms` | 0 | 24000; 2000..28000. Longest phrase decoded at once (reaching it commits) |
@@ -762,12 +762,12 @@ off.
 | `context.preceding_text` | NULL | last 2 KiB kept |
 | `context.vocabulary_boost` | 0 | 2.0; < 0 = prompt only (Parakeet: correction only); <= 20 |
 | `partial_model_id` | NULL | NULL/"" = `model_id`; must be loaded and support `languages` |
-| `commit_pause_ms` | 0 | no pause commits (`PARLANCE_COMMIT_OFF` is the same); explicit 100..`endpoint_silence_ms`-1 enables them (300 is a good start) |
+| `commit_pause_ms` | 0 | no pause commits (`VOCARET_COMMIT_OFF` is the same); explicit 100..`endpoint_silence_ms`-1 enables them (300 is a good start) |
 | `commit_min_speech_ms` | 0 | 2000; 500..20000 |
-| `cleanup` | 0 | FILLERS, REPEATS, HYGIENE; `PARLANCE_CLEANUP_OFF` = none; unknown bits -> `INVALID_CONFIG` |
+| `cleanup` | 0 | FILLERS, REPEATS, HYGIENE; `VOCARET_CLEANUP_OFF` = none; unknown bits -> `INVALID_CONFIG` |
 
-Struct versioning: ABI version 1 (`PARLANCE_ABI_VERSION`) is the first
-released layout; hosts compare `parlance_abi_version()` with the macro at
+Struct versioning: ABI version 1 (`VOCARET_ABI_VERSION`) is the first
+released layout; hosts compare `vocaret_abi_version()` with the macro at
 startup. Public structs have no implicit padding (`static_assert`s in
 `c_api.cpp` check every size and the end of every last field) and only ever
 grow at the end; each release that appends fields adds its size to the
@@ -775,10 +775,10 @@ library's table of released sizes. A struct's `struct_size` must be a released
 size (today exactly `sizeof` in this header) or larger than the newest one (a
 newer caller: unknown fields are ignored); anything else, including 0 and
 sizes that end inside a field, is `INVALID_ARGUMENT` naming the struct. The
-`parlance_*_init` functions are inline wrappers around exported
-`parlance_*_init_sized(ptr, sizeof(*ptr))`, which write at most that many
+`vocaret_*_init` functions are inline wrappers around exported
+`vocaret_*_init_sized(ptr, sizeof(*ptr))`, which write at most that many
 bytes, so an older caller's smaller struct is never overrun. Out-structs
-(`parlance_model_info`, `parlance_level`, `parlance_engine_stats`) follow the
+(`vocaret_model_info`, `vocaret_level`, `vocaret_engine_stats`) follow the
 same size rule (set `struct_size = sizeof`); the library writes its own size.
 A nested `context` with `struct_size 0` is empty.
 
@@ -797,7 +797,7 @@ fake:[key=value:]...[script words]
   multilingual=0|1  0 = behaves as an English-only model (default 1)
   fail=<n>          every n-th backend call fails (default 0). With fail=1 every
                     decode fails: a FINAL becomes an ERROR event plus an empty
-                    FINAL (join PARLANCE_JOIN_NONE). With n >= 2 the engine's
+                    FINAL (join VOCARET_JOIN_NONE). With n >= 2 the engine's
                     retries usually absorb the failure and no ERROR appears;
                     use fail=1 to provoke one
   only_lang=<code>  decodes in any other language return no text (tests the
@@ -824,11 +824,11 @@ Note that a script shorter than the utterance repeats, and the repetition
 guard cuts verbatim repeats of 8+ words (use a longer script or
 `suppress_hallucinations = 0` if a test needs long cycling output).
 
-## parlance-cli
+## vocaret-cli
 
 ```
-parlance-cli info
-parlance-cli transcribe --model <path|fake:...> [options] file.wav...
+vocaret-cli info
+vocaret-cli transcribe --model <path|fake:...> [options] file.wav...
   --partial-model <path>   --vad-model <path>   --lang en,de   --initial-lang <code>
   --threads N   --parallel N   --chunk-ms 100   --realtime | --speed X
   --quality fast|balanced|accurate   --vad auto|energy|silero|off   --vad-threshold p
@@ -836,7 +836,7 @@ parlance-cli transcribe --model <path|fake:...> [options] file.wav...
   --commit-pause ms   --commit-min-speech ms   --no-commits
   --vocab a,b,c | --vocab-file f   --boost x   --context "text"
   --no-partials   --words   --no-guard   --warmup   --json   --log-level off|error|warn|info|debug
-parlance-cli langid --model <path> [--lang en,de] [--slice-ms 3000] [--ctx N] [--threads N] file.wav...
+vocaret-cli langid --model <path> [--lang en,de] [--slice-ms 3000] [--ctx N] [--threads N] file.wav...
 ```
 
 `--partial-model` loads a second model for PARTIALs (two-model session);
@@ -866,7 +866,7 @@ carries only JSON lines (logs go to stderr):
 `decode_ms_total` counts every backend call for the file (partials too), from
 the engine's stats. The summary also carries `"backend"` (`whisper`,
 `parakeet`, `fake`) and `"model_type"`; without `--json` the model line on
-stderr names the backend. `info` prints `parlance_build_info()`, one
+stderr names the backend. `info` prints `vocaret_build_info()`, one
 `backend ...;` entry per compiled-in backend. The CLI waits at most 60 s for
 FINISHED per file.
 
@@ -889,8 +889,8 @@ the other tests (a few seconds):
 | `sessions` | random session configurations and call sequences on the FakeBackend, hostile strings and samples | every call returns a known status; `finish()` leads to `FINISHED`; nothing leaks (debug counters) |
 
 ```sh
-PARLANCE_FUZZ_ITERS=200000 PARLANCE_FUZZ_SEED=7 tests/test_fuzz     # search longer, another seed
-PARLANCE_FUZZ_ONLY=cleanup tests/test_fuzz                          # one target
+VOCARET_FUZZ_ITERS=200000 VOCARET_FUZZ_SEED=7 tests/test_fuzz     # search longer, another seed
+VOCARET_FUZZ_ONLY=cleanup tests/test_fuzz                          # one target
 ```
 
 A failure prints the target, the iteration, the seed and the input, so it can
@@ -917,7 +917,7 @@ long utterance with commits, languages), `test_notify` (edge trigger,
 immediate call, never after `set_notify(NULL)`/`close`, once on destroy),
 `test_stress` (8 threads x every call on 4 shared sessions + session and model
 churn + hook swapping, live-object counters must return to 0;
-`PARLANCE_STRESS_SECONDS`, default 4), `test_cleanup` (153 table cases of the
+`VOCARET_STRESS_SECONDS`, default 4), `test_cleanup` (153 table cases of the
 cleanup stage in English and German, event-level verbatim text and removed
 words), `test_pass2` (two-model routing,
 refcounts and `MODEL_IN_USE` for both models, unsupported partial model;
@@ -925,8 +925,8 @@ phrase commits with one and two models: commits ordered, FINAL = every word
 once across seams, one FINAL, partials between commits; pass 8: no byte of
 `transcript` reported stable ever changes later (the reviewer's "I I think"
 case), PARTIAL `stable_bytes` on UTF-8 boundaries after cleanup,
-`parlance_session_wake` (parked poll, later polls, queued events, twice,
-after finish, hook once), `PARLANCE_JOIN_NONE` on an empty FINAL, the level
+`vocaret_session_wake` (parked poll, later polls, queued events, twice,
+after finish, hook once), `VOCARET_JOIN_NONE` on an empty FINAL, the level
 decaying to silence without audio and cleared on finish, zero-length push
 after finish/cancel, init_sized never writing past the size given, rejected
 struct sizes; word details across
@@ -959,31 +959,31 @@ live-object counters live in `src/debug.h` (not part of the ABI).
 ## Diagnostics
 
 Environment variables read by the whisper backend (tuning/measurement only,
-not API): `PARLANCE_ELASTIC_CTX=0` disables the elastic audio context,
-`PARLANCE_ELASTIC_MIN=<n>` / `PARLANCE_ELASTIC_MARGIN=<n>` override the floor
+not API): `VOCARET_ELASTIC_CTX=0` disables the elastic audio context,
+`VOCARET_ELASTIC_MIN=<n>` / `VOCARET_ELASTIC_MARGIN=<n>` override the floor
 and margin (encoder positions of 20 ms). `src/debug.h` has the equivalent
-`parlance_debug_set_elastic()`. `PARLANCE_SEAM_CONTEXT_MS` (default 1000) and
-`PARLANCE_SEAM_LEFT_MS` (default 0) override the commit seam context,
-`PARLANCE_VOCAB_START_RATIO` the term-start boost ratio (both backends).
-Parakeet: `PARLANCE_PARAKEET_DECODE_THREADS=<n>` sets the threads of the
+`vocaret_debug_set_elastic()`. `VOCARET_SEAM_CONTEXT_MS` (default 1000) and
+`VOCARET_SEAM_LEFT_MS` (default 0) override the commit seam context,
+`VOCARET_VOCAB_START_RATIO` the term-start boost ratio (both backends).
+Parakeet: `VOCARET_PARAKEET_DECODE_THREADS=<n>` sets the threads of the
 per-token graphs (0 = `num_threads`; default `min(num_threads, 2)`),
-`PARLANCE_VOCAB_FIX=0` turns the post-hoc vocabulary correction off,
-`PARLANCE_CONTEXT_MS=<ms>` sets the utterance context carried into the next
-decode (default 3000, 0 = off), `PARLANCE_SPEC_FINAL=0` turns speculative
+`VOCARET_VOCAB_FIX=0` turns the post-hoc vocabulary correction off,
+`VOCARET_CONTEXT_MS=<ms>` sets the utterance context carried into the next
+decode (default 3000, 0 = off), `VOCARET_SPEC_FINAL=0` turns speculative
 finals off. The debug decode line also says how many words the loop / echo /
 crammed-tail cutters removed and why a result was rejected. `src/debug.h` also
-has `parlance_debug_inject_fault()` (allocation-failure injection for tests)
-and `parlance_debug_detect_language()` (the pre-pass alone, used by
-`parlance-cli langid`). `--log-level debug` logs one line per decode
+has `vocaret_debug_inject_fault()` (allocation-failure injection for tests)
+and `vocaret_debug_detect_language()` (the pre-pass alone, used by
+`vocaret-cli langid`). `--log-level debug` logs one line per decode
 (window, language, mean p, avg log-prob, no-speech, audio_ctx, passes, ms).
 
-`PARLANCE_TIMINGS=1` prints, for every Parakeet decode, where the time went
+`VOCARET_TIMINGS=1` prints, for every Parakeet decode, where the time went
 (stderr): mel, encoder, joint network, predictor (graph build, allocation,
-compute) and token selection. `PARLANCE_PARAKEET_THREADPOOL=0` restores
-ggml's per-graph worker threads, `PARLANCE_PARAKEET_POLL=<0..100>` makes idle
+compute) and token selection. `VOCARET_PARAKEET_THREADPOOL=0` restores
+ggml's per-graph worker threads, `VOCARET_PARAKEET_POLL=<0..100>` makes idle
 pool workers spin before they sleep (0, the default, is the measured best:
 spinning workers slowed decodes down as soon as other work competed for the
-cores), `PARLANCE_VOCAB_DEPTH_SCALE=<x>` scales the vocabulary boost with
+cores), `VOCARET_VOCAB_DEPTH_SCALE=<x>` scales the vocabulary boost with
 how much of a term is already matched (0 = flat, the default). Measured on
 the 36 developer sentences with scales 0.5 to 4: between 72 and 74 of 83
 terms and 9.3% to 10.3% word errors against 72 and 10.1% flat, in no order,
@@ -1146,7 +1146,7 @@ gives "Pull-Reck fest" from boost 2 on - the TTS voice says "Reck-fest" and
 the acoustics win over the term's continuation even at 5. "reviewen" is not
 in that clip's vocabulary (only "Pull Request", "Kubernetes", "Cluster"), so
 no biasing applies; whisper writes "reviven" in every setting. The
-start-of-term boost (0.35 x boost, `PARLANCE_VOCAB_START_RATIO`) was not
+start-of-term boost (0.35 x boost, `VOCARET_VOCAB_START_RATIO`) was not
 changed.
 
 ### Pass 2: phrase commits
@@ -1177,7 +1177,7 @@ small-q5_1 partials.
 
 ### Pass 4: Parakeet TDT 0.6B v3
 
-Through the engine and `parlance-cli` (`--threads 4`, Silero, as fast as
+Through the engine and `vocaret-cli` (`--threads 4`, Silero, as fast as
 possible, no partials, one worker, idle machine). FLEURS en/de: 40 clips
 each (413.6 s / 461.2 s); switch: 20 clips (an English and a German FLEURS
 sentence with a pause); mixed: the 36 synthetic dev clips, per-file
@@ -1290,7 +1290,7 @@ carry the committed text), for 0.3-0.7 s of latency that is already low
 without them. Recommendation: keep pause commits off for Parakeet too (the
 default is unchanged).
 
-Peak memory of `parlance-cli` (one session, Silero, `en,de`, 4 threads,
+Peak memory of `vocaret-cli` (one session, Silero, `en,de`, 4 threads,
 fleurs-en-01936 at 4x speed with partials; Windows peak working set / peak
 commit, and the engine's accounted model memory):
 
@@ -1323,7 +1323,7 @@ with the energy VAD or none it is decoded.
 
 ### Pass 5/6: Parakeet Ultra, the engine around one model
 
-All through the engine and `parlance-cli` on the i7-9700K (8 cores), idle
+All through the engine and `vocaret-cli` on the i7-9700K (8 cores), idle
 machine, Silero, unless stated. The tables below were measured at 4 threads
 during passes 5 and 6; the final numbers of the released engine (Ultra q6_k,
 default threads: en 6.4%, de 5.0%, switch 6.5%) are in `bench/out/report.md`.
@@ -1418,7 +1418,7 @@ ratio 1 are not biasing but a side effect of boosting many common word starts
 **Vocabulary search (pass 7).** Greedy TDT takes the best token at every
 step, so a term whose first piece loses by a small margin is gone before the
 fusion bonus of its continuation can count. With a vocabulary, COMMIT/FINAL
-decodes now run a small beam in the vendored decoder (`PARLANCE:` hunks):
+decodes now run a small beam in the vendored decoder (`VOCARET:` hunks):
 hypotheses carry their own predictor state (LSTM h/c and prediction, copied
 per hypothesis; the encoder output is shared) and are bucketed by the encoder
 frame they read next, so only paths that consumed the same audio compete
@@ -1487,7 +1487,7 @@ fillers come out as "E", "Ö", "Öm", "eben", and Ultra wrote German "um" for
 - Hosts that never poll pause their sessions (by design); with DROP_OLDEST a
   host that pushes much faster than real time can lose most of its audio before
   the ingest thread sees it.
-- GPU builds (`PARLANCE_GPU=vulkan|cuda|metal`) are wired but untested.
+- GPU builds (`VOCARET_GPU=vulkan|cuda|metal`) are wired but untested.
 - The energy VAD rejects whispered (unvoiced) speech when the guard is on.
 - In `VAD_OFF` mode a DROP_OLDEST gap is not reflected in utterance times.
 - Phrase commits (opt-in) cost 2-3 WER points on turbo/medium: a phrase is

@@ -51,6 +51,6 @@ export {
 } from './options';
 export { MicRenderer } from './renderer';
 export { RibbonRenderer, createRenderer } from './variants/index';
-export { MIC_DEFAULT_LABELS, ParlanceMicElement, defineParlanceMic, type ParlanceMicEventMap } from './element';
+export { MIC_DEFAULT_LABELS, VocaretMicElement, defineVocaretMic, type VocaretMicEventMap } from './element';
 export { MIC_GLYPH, MIC_GLYPH_SVG } from './glyph';
 export { LIGHT as DEFAULT_LIGHT_PALETTE, DARK as DEFAULT_DARK_PALETTE } from './color';

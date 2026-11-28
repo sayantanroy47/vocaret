@@ -1,6 +1,6 @@
-// Side-effect entry: `import '@parlance/mic-button/define'` registers <parlance-mic>.
-import { defineParlanceMic } from './element';
+// Side-effect entry: `import '@vocaret/mic-button/define'` registers <vocaret-mic>.
+import { defineVocaretMic } from './element';
 
-defineParlanceMic();
+defineVocaretMic();
 
 export * from './index';

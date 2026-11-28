@@ -5,18 +5,18 @@
 // threads with no binding, e.g. ggml's transient compute threads, are dropped).
 #pragma once
 
-#include "parlance.h"
+#include "vocaret.h"
 
 #include <atomic>
 #include <cstdarg>
 #include <mutex>
 #include <string>
 
-namespace parlance {
+namespace vocaret {
 
 class LogSink {
 public:
-    LogSink(parlance_log_fn fn, void *user, int level);
+    LogSink(vocaret_log_fn fn, void *user, int level);
     bool enabled(int level) const {
         return active_.load(std::memory_order_relaxed) && level > 0 && level <= level_;
     }
@@ -33,7 +33,7 @@ public:
 private:
     std::atomic<bool> active_;
     std::atomic<int> inflight_{0};
-    const parlance_log_fn fn_;
+    const vocaret_log_fn fn_;
     void *const user_;
     const int level_;
 };
@@ -96,9 +96,9 @@ private:
 // called before the first whisper/ggml call.
 void install_backend_log_hook();
 
-#define PL_LOG(sink, lvl, ...)                                  \
-    do {                                                        \
+#define PL_LOG(sink, lvl, ...)                                              \
+    do {                                                                    \
         if ((sink) && (sink)->enabled(lvl)) (sink)->logf(lvl, __VA_ARGS__); \
     } while (0)
 
-} // namespace parlance
+} // namespace vocaret

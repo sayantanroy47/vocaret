@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { MIC_STATES, MIC_VISUALS, defineParlanceMic, type MicToggleEvent, type ParlanceMicElement } from '../../src';
+import { MIC_STATES, MIC_VISUALS, defineVocaretMic, type MicToggleEvent, type VocaretMicElement } from '../../src';
 import {
   LOUD,
   SILENT,
@@ -231,7 +231,7 @@ describe('canvas pixels', () => {
     s.style.display = 'grid';
     s.style.gridTemplateColumns = 'repeat(6, 140px)';
     s.style.padding = '10px 60px';
-    const all: ParlanceMicElement[] = [];
+    const all: VocaretMicElement[] = [];
     for (const visual of MIC_VISUALS) for (const state of MIC_STATES) all.push(mic({ visual, state, expand: 'end' }, s));
     const stops = all.map((m) => feed(m, LOUD));
     await wait(400);
@@ -281,7 +281,7 @@ describe('colour inputs', () => {
     const byAttr = mic({ preset: 'flat', accent: 'var(--brand)', state: 'listening' }, s);
     const byCurrent = mic({ preset: 'flat', accent: 'currentColor', state: 'listening' }, s);
     const byCss = mic({ preset: 'flat', state: 'listening' }, s);
-    byCss.style.setProperty('--parlance-mic-accent', 'var(--brand-2)');
+    byCss.style.setProperty('--vocaret-mic-accent', 'var(--brand-2)');
     byCss.refreshTheme();
     await wait(1000);
     expect(near(pixelAt(byAttr, 20, 32), [255, 0, 0], 4), String(pixelAt(byAttr, 20, 32))).toBe(true);
@@ -326,7 +326,7 @@ describe('direction', () => {
     });
 
     // Painted pixels left and right of the element's own box.
-    const sides = (el: ParlanceMicElement) => {
+    const sides = (el: VocaretMicElement) => {
       const { c, data } = pixels(el);
       const cr = c.getBoundingClientRect();
       const hr = el.getBoundingClientRect();
@@ -371,13 +371,13 @@ describe('direction', () => {
 
 describe('lifecycle', () => {
   it('applies properties set before define', async () => {
-    const el = document.createElement('late-mic') as ParlanceMicElement;
+    const el = document.createElement('late-mic') as VocaretMicElement;
     el.state = 'listening';
     el.labels = { listening: 'Écoute' };
     el.options = { visual: 'meter' };
     el.level = LOUD;
     stage().append(el);
-    defineParlanceMic('late-mic');
+    defineVocaretMic('late-mic');
     await frames(2);
     expect(buttonOf(el).getAttribute('aria-pressed')).toBe('true');
     expect(el.shadowRoot!.getElementById('status')!.textContent).toBe('Écoute');

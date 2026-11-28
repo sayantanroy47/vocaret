@@ -24,7 +24,7 @@ describe('underlines', () => {
     dictate(composer, finalWith(TEXT, { readies: {}, Postgres: { heard: 'post grace' } }));
     await frames();
     const ul = marks();
-    expect(ul.map((m) => m.className)).toEqual(['parlance-ul corrected', 'parlance-ul uncertain']);
+    expect(ul.map((m) => m.className)).toEqual(['vocaret-ul corrected', 'vocaret-ul uncertain']);
     expect(edges(ul[0])).toEqual([TEXT.indexOf('Postgres'), TEXT.indexOf('Postgres') + 8]);
     expect(edges(ul[1])).toEqual([TEXT.indexOf('readies'), TEXT.indexOf('readies') + 7]);
     // The box covers the glyphs: its bottom is within a few px of the line's text bottom.
@@ -66,7 +66,7 @@ describe('underlines', () => {
     await frames();
     ul = marks();
     if (ul.length) expect(edges(ul[0])).toEqual([at, at + 7]);
-    const layer = document.querySelector<HTMLElement>('.parlance-layer')!;
+    const layer = document.querySelector<HTMLElement>('.vocaret-layer')!;
     expect(layer.style.clipPath).toMatch(/^inset\(/);
   });
 
@@ -137,14 +137,14 @@ describe('live tail', () => {
     composer.startTake();
     composer.handle(partial('Move the sessions über to', 'Move the sessions '));
     await frames();
-    const tail = marks('.parlance-live');
+    const tail = marks('.vocaret-live');
     expect(tail).toHaveLength(1);
     const v = composer.draft.value;
     expect(edges(tail[0])).toEqual([v.indexOf('über'), v.length]);
     expect(composer.draft.liveRange()).toEqual({ start: 6, settled: v.indexOf('über'), end: v.length });
     composer.handle({ kind: 'final', text: 'Move the sessions over to Postgres.', transcript: 'Move the sessions over to Postgres.' });
     await frames();
-    expect(marks('.parlance-live')).toHaveLength(0);
+    expect(marks('.vocaret-live')).toHaveLength(0);
     composer.handle({ kind: 'finished' });
   });
 
@@ -153,7 +153,7 @@ describe('live tail', () => {
     composer.startTake();
     composer.handle(partial('Move the sessions', ''));
     await frames();
-    expect(marks('.parlance-live')).toHaveLength(0);
+    expect(marks('.vocaret-live')).toHaveLength(0);
   });
 
   it('wraps with the text', async () => {
@@ -161,7 +161,7 @@ describe('live tail', () => {
     composer.startTake();
     composer.handle(partial('First words then a long unsettled tail of several words', 'First words '));
     await frames();
-    const tail = marks('.parlance-live');
+    const tail = marks('.vocaret-live');
     expect(tail.length).toBeGreaterThanOrEqual(2);
     await page.viewport(414, 896);
   });
@@ -199,7 +199,7 @@ describe('something covering the textarea', () => {
     const readies = marks().find((m) => m.className.includes('uncertain'))!;
     const d = cover(readies.getBoundingClientRect(), 4);
     try {
-      await vi.waitFor(() => expect(marks().map((m) => m.className)).toEqual(['parlance-ul corrected']), { timeout: 3000 });
+      await vi.waitFor(() => expect(marks().map((m) => m.className)).toEqual(['vocaret-ul corrected']), { timeout: 3000 });
       d.style.pointerEvents = 'none'; // decoration, not something on top of the field
       await vi.waitFor(() => expect(marks().length).toBe(2), { timeout: 3000 });
     } finally {

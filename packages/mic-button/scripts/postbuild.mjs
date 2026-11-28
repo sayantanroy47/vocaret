@@ -7,7 +7,7 @@ import { buildManifest } from './manifest.mjs';
 
 const pkg = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-// `@parlance/mic-button/react`: src/react.d.ts imports './index', which is dist/index.d.ts here.
+// `@vocaret/mic-button/react`: src/react.d.ts imports './index', which is dist/index.d.ts here.
 copyFileSync(join(pkg, 'src/react.d.ts'), join(pkg, 'dist/react.d.ts'));
 writeFileSync(join(pkg, 'dist/react.js'), '// Types only: see react.d.ts.\nexport {};\n');
 

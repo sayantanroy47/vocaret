@@ -202,7 +202,7 @@ export abstract class MicRenderer {
     this.applyStyle();
   }
 
-  /** Re-read `--parlance-mic-*` custom properties (e.g. after an ancestor's class changes). */
+  /** Re-read `--vocaret-mic-*` custom properties (e.g. after an ancestor's class changes). */
   refresh(): void {
     this.applyStyle();
   }

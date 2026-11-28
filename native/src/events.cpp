@@ -8,17 +8,17 @@
 #include <cstring>
 #include <new>
 
-namespace parlance {
+namespace vocaret {
 
 namespace {
 inline size_t align8(size_t n) { return (n + 7) & ~size_t(7); }
 } // namespace
 
-parlance_event *make_event(const EventSpec &spec, uint64_t sequence, uint32_t generation) {
+vocaret_event *make_event(const EventSpec &spec, uint64_t sequence, uint32_t generation) {
     const size_t n_words = spec.with_words ? spec.words.size() : 0;
-    size_t size = align8(sizeof(parlance_event));
+    size_t size = align8(sizeof(vocaret_event));
     const size_t words_off = size;
-    size += align8(n_words * sizeof(parlance_word));
+    size += align8(n_words * sizeof(vocaret_word));
     const size_t originals_off = size;
     size += align8(n_words * sizeof(const char *));
     const size_t strings_off = size;
@@ -32,8 +32,8 @@ parlance_event *make_event(const EventSpec &spec, uint64_t sequence, uint32_t ge
     if (!mem) throw std::bad_alloc();
     std::memset(mem, 0, size);
     char *base = static_cast<char *>(mem);
-    auto *ev = reinterpret_cast<parlance_event *>(base);
-    auto *words = reinterpret_cast<parlance_word *>(base + words_off);
+    auto *ev = reinterpret_cast<vocaret_event *>(base);
+    auto *words = reinterpret_cast<vocaret_word *>(base + words_off);
     auto *originals = reinterpret_cast<const char **>(base + originals_off);
     char *str = base + strings_off;
 
@@ -45,7 +45,7 @@ parlance_event *make_event(const EventSpec &spec, uint64_t sequence, uint32_t ge
         return p;
     };
 
-    ev->struct_size = static_cast<uint32_t>(sizeof(parlance_event));
+    ev->struct_size = static_cast<uint32_t>(sizeof(vocaret_event));
     ev->kind = spec.kind;
     ev->sequence = sequence;
     ev->generation = generation;
@@ -86,10 +86,10 @@ parlance_event *make_event(const EventSpec &spec, uint64_t sequence, uint32_t ge
     return ev;
 }
 
-void free_event(parlance_event *ev) {
+void free_event(vocaret_event *ev) {
     if (!ev) return;
     live_counters().events--;
     std::free(ev);
 }
 
-} // namespace parlance
+} // namespace vocaret

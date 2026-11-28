@@ -1,21 +1,21 @@
 // Type test (checked by `npm run typecheck`, never run) against the real @types/react.
 // The same file is checked twice: test/types/tsconfig.json (automatic runtime,
 // "jsx": "react-jsx") and test/types/tsconfig.classic.json ("jsx": "react").
-// Only `@parlance/mic-button/react` is imported for the JSX typings, no
+// Only `@vocaret/mic-button/react` is imported for the JSX typings, no
 // hand-written IntrinsicElements.
 import type {} from '../../src/react';
 import * as React from 'react';
-import type { MicToggleEvent, ParlanceMicElement } from '../../src/index';
+import type { MicToggleEvent, VocaretMicElement } from '../../src/index';
 
 export function Ok() {
-  const ref = React.useRef<ParlanceMicElement>(null);
+  const ref = React.useRef<VocaretMicElement>(null);
   React.useEffect(() => {
     ref.current?.addEventListener('toggle', (e: MicToggleEvent) => e.detail.on);
   }, []);
   return (
     <div>
-      <parlance-mic ref={ref} preset="glass" visual="bars" bar-count={8} accent="var(--brand)" size={40} state="speech" label="Dictate" />
-      <parlance-mic
+      <vocaret-mic ref={ref} preset="glass" visual="bars" bar-count={8} accent="var(--brand)" size={40} state="speech" label="Dictate" />
+      <vocaret-mic
         key="second"
         className="mic"
         style={{ marginTop: 4 }}
@@ -30,7 +30,7 @@ export function Ok() {
         level={null}
       >
         <span>Diktieren</span>
-      </parlance-mic>
+      </vocaret-mic>
     </div>
   );
 }
@@ -40,21 +40,21 @@ export function Bad() {
   return (
     <div>
       {/* @ts-expect-error unknown state */}
-      <parlance-mic state="recording" />
+      <vocaret-mic state="recording" />
       {/* @ts-expect-error unknown preset */}
-      <parlance-mic preset="loud" />
+      <vocaret-mic preset="loud" />
       {/* @ts-expect-error unknown visual (a literal union, not a string) */}
-      <parlance-mic visual="loud" />
+      <vocaret-mic visual="loud" />
       {/* @ts-expect-error wrong value type */}
-      <parlance-mic bar-count={{ n: 3 }} />
+      <vocaret-mic bar-count={{ n: 3 }} />
       {/* @ts-expect-error non-numeric text for a number option */}
-      <parlance-mic bar-count="many" />
+      <vocaret-mic bar-count="many" />
       {/* @ts-expect-error unknown attribute */}
-      <parlance-mic colour="red" />
+      <vocaret-mic colour="red" />
       {/* @ts-expect-error ref is typed as the element class */}
-      <parlance-mic ref={divRef} />
+      <vocaret-mic ref={divRef} />
       {/* @ts-expect-error toggle is not a JSX prop: listen with addEventListener through a ref */}
-      <parlance-mic onToggle={(e: MicToggleEvent) => e.detail.on} />
+      <vocaret-mic onToggle={(e: MicToggleEvent) => e.detail.on} />
     </div>
   );
 }

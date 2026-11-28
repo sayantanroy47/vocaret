@@ -11,13 +11,13 @@ export interface ComposerOptions extends DraftOptions {
   suggestions?: boolean;
   /**
    * Mark the live take's unsettled tail (the words the engine may still
-   * change) with `.parlance-live` boxes. Default true.
+   * change) with `.vocaret-live` boxes. Default true.
    */
   liveTail?: boolean;
   /**
    * Add the built-in stylesheet. Default true. Set false to style
-   * `.parlance-ul` (`.uncertain`, `.corrected`, `.active`), `.parlance-live`
-   * and `.parlance-pop` entirely yourself; layout and placement stay.
+   * `.vocaret-ul` (`.uncertain`, `.corrected`, `.active`), `.vocaret-live`
+   * and `.vocaret-pop` entirely yourself; layout and placement stay.
    */
   injectStyles?: boolean;
   /**
@@ -86,100 +86,100 @@ const MIRROR_PROPS = [
   'textAlign', 'textTransform', 'textIndent', 'letterSpacing', 'wordSpacing', 'tabSize', 'wordBreak', 'overflowWrap', 'hyphens',
 ] as const;
 
-const CSS = `@layer parlance {
-.parlance-layer {
-  --_uncertain: var(--parlance-uncertain, oklch(0.66 0.15 62));
-  --_corrected: var(--parlance-corrected, color-mix(in oklab, currentColor 36%, transparent));
-  --_live: var(--parlance-live, color-mix(in oklab, currentColor 9%, transparent));
-  --_ul: var(--parlance-underline-offset, 0px);
+const CSS = `@layer vocaret {
+.vocaret-layer {
+  --_uncertain: var(--vocaret-uncertain, oklch(0.66 0.15 62));
+  --_corrected: var(--vocaret-corrected, color-mix(in oklab, currentColor 36%, transparent));
+  --_live: var(--vocaret-live, color-mix(in oklab, currentColor 9%, transparent));
+  --_ul: var(--vocaret-underline-offset, 0px);
 }
-.parlance-layer[data-scheme="dark"] { --_uncertain: var(--parlance-uncertain, oklch(0.80 0.13 78)); }
+.vocaret-layer[data-scheme="dark"] { --_uncertain: var(--vocaret-uncertain, oklch(0.80 0.13 78)); }
 @media (prefers-color-scheme: dark) {
-  .parlance-layer:not([data-scheme]) { --_uncertain: var(--parlance-uncertain, oklch(0.80 0.13 78)); }
+  .vocaret-layer:not([data-scheme]) { --_uncertain: var(--vocaret-uncertain, oklch(0.80 0.13 78)); }
 }
-.parlance-ul { border-radius: 3px; animation: parlance-in .18s ease-out; transition: background-color .12s ease-out; }
-.parlance-ul.uncertain {
+.vocaret-ul { border-radius: 3px; animation: vocaret-in .18s ease-out; transition: background-color .12s ease-out; }
+.vocaret-ul.uncertain {
   background: linear-gradient(90deg, var(--_uncertain) 50%, transparent 0) left 0 bottom var(--_ul) / 4px 2px repeat-x;
 }
-.parlance-ul.corrected {
+.vocaret-ul.corrected {
   background: linear-gradient(var(--_corrected), var(--_corrected)) left 0 bottom var(--_ul) / 100% 1px no-repeat;
 }
 @media (min-resolution: 2dppx) {
-  .parlance-ul.uncertain {
+  .vocaret-ul.uncertain {
     background: radial-gradient(circle closest-side, var(--_uncertain) 85%, transparent) left 0 bottom var(--_ul) / 4px 2px repeat-x;
   }
-  .parlance-ul.corrected {
+  .vocaret-ul.corrected {
     background: linear-gradient(var(--_corrected), var(--_corrected)) left 0 bottom var(--_ul) / 100% 1.5px no-repeat;
   }
 }
-.parlance-ul.uncertain.active { background-color: color-mix(in oklab, var(--_uncertain) 18%, transparent); }
-.parlance-ul.corrected.active { background-color: color-mix(in oklab, currentColor 9%, transparent); }
-.parlance-live { border-radius: 3px; background: var(--_live); animation: parlance-in .24s ease-out; }
+.vocaret-ul.uncertain.active { background-color: color-mix(in oklab, var(--_uncertain) 18%, transparent); }
+.vocaret-ul.corrected.active { background-color: color-mix(in oklab, currentColor 9%, transparent); }
+.vocaret-live { border-radius: 3px; background: var(--_live); animation: vocaret-in .24s ease-out; }
 
-.parlance-pop {
-  --_bg: var(--parlance-pop-bg, oklch(0.995 0.001 265));
-  --_ink: var(--parlance-pop-ink, oklch(0.26 0.008 265));
-  --_muted: var(--parlance-pop-muted, color-mix(in oklab, var(--_ink) 64%, var(--_bg)));
-  --_line: var(--parlance-pop-line, color-mix(in oklab, var(--_ink) 14%, var(--_bg)));
-  --_chip: var(--parlance-pop-chip, color-mix(in oklab, var(--_ink) 6%, var(--_bg)));
-  --_chip-hover: var(--parlance-pop-chip-hover, color-mix(in oklab, var(--_ink) 11%, var(--_bg)));
-  --_focus: var(--parlance-focus, color-mix(in oklab, var(--_ink) 72%, var(--_bg)));
-  --_shadow: var(--parlance-pop-shadow, 0 1px 2px oklch(0 0 0 / .06), 0 8px 24px -8px oklch(0 0 0 / .22));
+.vocaret-pop {
+  --_bg: var(--vocaret-pop-bg, oklch(0.995 0.001 265));
+  --_ink: var(--vocaret-pop-ink, oklch(0.26 0.008 265));
+  --_muted: var(--vocaret-pop-muted, color-mix(in oklab, var(--_ink) 64%, var(--_bg)));
+  --_line: var(--vocaret-pop-line, color-mix(in oklab, var(--_ink) 14%, var(--_bg)));
+  --_chip: var(--vocaret-pop-chip, color-mix(in oklab, var(--_ink) 6%, var(--_bg)));
+  --_chip-hover: var(--vocaret-pop-chip-hover, color-mix(in oklab, var(--_ink) 11%, var(--_bg)));
+  --_focus: var(--vocaret-focus, color-mix(in oklab, var(--_ink) 72%, var(--_bg)));
+  --_shadow: var(--vocaret-pop-shadow, 0 1px 2px oklch(0 0 0 / .06), 0 8px 24px -8px oklch(0 0 0 / .22));
   box-sizing: border-box; display: flex; flex-direction: column; gap: 6px;
   min-width: 9rem; max-width: 22rem; padding: 6px;
-  border: 1px solid var(--_line); border-radius: var(--parlance-pop-radius, 8px);
+  border: 1px solid var(--_line); border-radius: var(--vocaret-pop-radius, 8px);
   background: var(--_bg); color: var(--_ink); box-shadow: var(--_shadow);
-  font: 400 13px/1.35 var(--parlance-font, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  font: 400 13px/1.35 var(--vocaret-font, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
   text-align: start; -webkit-font-smoothing: antialiased;
-  animation: parlance-pop-in .16s cubic-bezier(.16, 1, .3, 1);
+  animation: vocaret-pop-in .16s cubic-bezier(.16, 1, .3, 1);
 }
-[data-scheme="dark"] .parlance-pop, .parlance-pop[data-scheme="dark"] {
-  --_bg: var(--parlance-pop-bg, oklch(0.255 0.006 265));
-  --_ink: var(--parlance-pop-ink, oklch(0.94 0.004 265));
-  --_shadow: var(--parlance-pop-shadow, 0 1px 2px oklch(0 0 0 / .3), 0 10px 28px -8px oklch(0 0 0 / .6));
+[data-scheme="dark"] .vocaret-pop, .vocaret-pop[data-scheme="dark"] {
+  --_bg: var(--vocaret-pop-bg, oklch(0.255 0.006 265));
+  --_ink: var(--vocaret-pop-ink, oklch(0.94 0.004 265));
+  --_shadow: var(--vocaret-pop-shadow, 0 1px 2px oklch(0 0 0 / .3), 0 10px 28px -8px oklch(0 0 0 / .6));
 }
 @media (prefers-color-scheme: dark) {
-  :not([data-scheme]) > .parlance-pop:not([data-scheme]) {
-    --_bg: var(--parlance-pop-bg, oklch(0.255 0.006 265));
-    --_ink: var(--parlance-pop-ink, oklch(0.94 0.004 265));
-    --_shadow: var(--parlance-pop-shadow, 0 1px 2px oklch(0 0 0 / .3), 0 10px 28px -8px oklch(0 0 0 / .6));
+  :not([data-scheme]) > .vocaret-pop:not([data-scheme]) {
+    --_bg: var(--vocaret-pop-bg, oklch(0.255 0.006 265));
+    --_ink: var(--vocaret-pop-ink, oklch(0.94 0.004 265));
+    --_shadow: var(--vocaret-pop-shadow, 0 1px 2px oklch(0 0 0 / .3), 0 10px 28px -8px oklch(0 0 0 / .6));
   }
 }
-.parlance-pop[data-placement="above"] { --_shift: 4px; }
-.parlance-pop .why { display: flex; align-items: baseline; gap: 16px; padding: 1px 4px 0; font-size: 12px; color: var(--_muted); }
-.parlance-pop .hint { margin-inline-start: auto; font: inherit; font-size: 11px; letter-spacing: .02em; white-space: nowrap; }
-.parlance-pop .alts { display: flex; flex-wrap: wrap; gap: 4px; }
-.parlance-pop button {
+.vocaret-pop[data-placement="above"] { --_shift: 4px; }
+.vocaret-pop .why { display: flex; align-items: baseline; gap: 16px; padding: 1px 4px 0; font-size: 12px; color: var(--_muted); }
+.vocaret-pop .hint { margin-inline-start: auto; font: inherit; font-size: 11px; letter-spacing: .02em; white-space: nowrap; }
+.vocaret-pop .alts { display: flex; flex-wrap: wrap; gap: 4px; }
+.vocaret-pop button {
   appearance: none; box-sizing: border-box; margin: 0; border: 0; min-height: 26px; padding: 3px 8px; border-radius: 5px;
   background: var(--_chip); color: inherit; font: inherit;
-  font-family: var(--parlance-word-font, var(--parlance-textarea-font, var(--parlance-font, system-ui, sans-serif)));
+  font-family: var(--vocaret-word-font, var(--vocaret-textarea-font, var(--vocaret-font, system-ui, sans-serif)));
   text-align: start; overflow-wrap: anywhere; cursor: pointer;
   transition: background-color .12s ease-out, color .12s ease-out;
 }
-.parlance-pop button:hover { background: var(--_chip-hover); }
-.parlance-pop button:active { background: color-mix(in oklab, var(--_ink) 17%, var(--_bg)); }
-.parlance-pop button:focus { outline: none; }
-.parlance-pop button:focus-visible { outline: 2px solid var(--_focus); outline-offset: 1px; }
-.parlance-pop button.keep { background: transparent; color: var(--_muted); font-family: inherit; }
-.parlance-pop button.keep:hover { background: var(--_chip); color: var(--_ink); }
-.parlance-pop-host[data-state="closing"] .parlance-pop { animation: parlance-pop-out .1s cubic-bezier(.4, 0, 1, 1) forwards; }
+.vocaret-pop button:hover { background: var(--_chip-hover); }
+.vocaret-pop button:active { background: color-mix(in oklab, var(--_ink) 17%, var(--_bg)); }
+.vocaret-pop button:focus { outline: none; }
+.vocaret-pop button:focus-visible { outline: 2px solid var(--_focus); outline-offset: 1px; }
+.vocaret-pop button.keep { background: transparent; color: var(--_muted); font-family: inherit; }
+.vocaret-pop button.keep:hover { background: var(--_chip); color: var(--_ink); }
+.vocaret-pop-host[data-state="closing"] .vocaret-pop { animation: vocaret-pop-out .1s cubic-bezier(.4, 0, 1, 1) forwards; }
 
-@keyframes parlance-in { from { opacity: 0; } }
-@keyframes parlance-pop-in { from { opacity: 0; transform: translateY(var(--_shift, -4px)); } }
-@keyframes parlance-pop-out { to { opacity: 0; transform: translateY(var(--_shift, -4px)); } }
+@keyframes vocaret-in { from { opacity: 0; } }
+@keyframes vocaret-pop-in { from { opacity: 0; transform: translateY(var(--_shift, -4px)); } }
+@keyframes vocaret-pop-out { to { opacity: 0; transform: translateY(var(--_shift, -4px)); } }
 @media (prefers-reduced-motion: reduce) {
-  .parlance-ul, .parlance-live, .parlance-pop, .parlance-pop-host[data-state="closing"] .parlance-pop { animation: none; }
-  .parlance-ul, .parlance-pop button { transition: none; }
+  .vocaret-ul, .vocaret-live, .vocaret-pop, .vocaret-pop-host[data-state="closing"] .vocaret-pop { animation: none; }
+  .vocaret-ul, .vocaret-pop button { transition: none; }
 }
 @media (forced-colors: active) {
-  .parlance-layer .parlance-ul, .parlance-layer .parlance-live { forced-color-adjust: none; background: none; }
-  .parlance-layer .parlance-ul.uncertain { border-bottom: 2px dotted CanvasText; }
-  .parlance-layer .parlance-ul.corrected { border-bottom: 1px solid GrayText; }
-  .parlance-layer .parlance-ul.active { outline: 2px solid Highlight; outline-offset: 1px; }
-  .parlance-layer .parlance-live { border-bottom: 1px dashed GrayText; border-radius: 0; }
-  .parlance-pop { border-color: CanvasText; box-shadow: none; }
-  .parlance-pop button, .parlance-pop button.keep { border: 1px solid ButtonText; }
-  .parlance-pop button:focus-visible { outline-color: Highlight; }
+  .vocaret-layer .vocaret-ul, .vocaret-layer .vocaret-live { forced-color-adjust: none; background: none; }
+  .vocaret-layer .vocaret-ul.uncertain { border-bottom: 2px dotted CanvasText; }
+  .vocaret-layer .vocaret-ul.corrected { border-bottom: 1px solid GrayText; }
+  .vocaret-layer .vocaret-ul.active { outline: 2px solid Highlight; outline-offset: 1px; }
+  .vocaret-layer .vocaret-live { border-bottom: 1px dashed GrayText; border-radius: 0; }
+  .vocaret-pop { border-color: CanvasText; box-shadow: none; }
+  .vocaret-pop button, .vocaret-pop button.keep { border: 1px solid ButtonText; }
+  .vocaret-pop button:focus-visible { outline-color: Highlight; }
 }
 }`;
 
@@ -199,9 +199,9 @@ function injectCss(root: Root) {
   injected.add(root);
   const doc = isShadow(root) ? root.ownerDocument : root;
   // Another copy of the package may have added it already.
-  if (root.querySelector('style[data-parlance="composer"]')) return;
+  if (root.querySelector('style[data-vocaret="composer"]')) return;
   const style = doc.createElement('style');
-  style.dataset.parlance = 'composer';
+  style.dataset.vocaret = 'composer';
   style.textContent = CSS;
   // First, so the host's own layers come after ours.
   if (isShadow(root)) root.prepend(style);
@@ -305,7 +305,7 @@ export class Composer {
     if (opts.suggestions !== false || opts.liveTail !== false) {
       const doc = textarea.ownerDocument;
       const layer = doc.createElement('div');
-      layer.className = 'parlance-layer';
+      layer.className = 'vocaret-layer';
       layer.setAttribute('aria-hidden', 'true');
       // Layout is inline so it works without the stylesheet; the look is in CSS.
       Object.assign(layer.style, {
@@ -319,7 +319,7 @@ export class Composer {
         border: '0',
         pointerEvents: 'none',
         overflow: 'hidden',
-        zIndex: 'var(--parlance-layer-z, 2147483000)',
+        zIndex: 'var(--vocaret-layer-z, 2147483000)',
       });
       const mirror = doc.createElement('div');
       Object.assign(mirror.style, { position: 'absolute', left: '0', top: '0', margin: '0', visibility: 'hidden', pointerEvents: 'none' });
@@ -736,7 +736,7 @@ export class Composer {
         const rects = this.measure(s.start, s.end).filter((q) => this.visible(q));
         if (!rects.length) continue;
         this.hits.push({ span: s, rects });
-        const cls = `parlance-ul ${s.kind}${this.pop?.span.id === s.id ? ' active' : ''}`;
+        const cls = `vocaret-ul ${s.kind}${this.pop?.span.id === s.id ? ' active' : ''}`;
         rects.forEach((q, i) => put(`s${s.id}.${i}`, cls, q));
       }
     }
@@ -750,7 +750,7 @@ export class Composer {
       while (b > a && /\s/.test(v[b - 1])) b--;
       this.measure(a, b)
         .filter((q) => this.visible(q))
-        .forEach((q, i) => put(`l${i}`, 'parlance-live', q));
+        .forEach((q, i) => put(`l${i}`, 'vocaret-live', q));
     }
     for (const [k, m] of this.marks) if (!next.has(k)) m.remove();
     this.marks = next;
@@ -834,7 +834,7 @@ export class Composer {
     }
     const doc = this.el.ownerDocument;
     const host = doc.createElement('div');
-    host.className = 'parlance-pop-host';
+    host.className = 'vocaret-pop-host';
     // Layout only, inline: the look belongs to the content.
     Object.assign(host.style, {
       position: 'fixed',
@@ -851,11 +851,11 @@ export class Composer {
       height: 'auto',
       maxWidth: 'calc(100vw - 16px)',
       pointerEvents: 'auto',
-      zIndex: 'var(--parlance-pop-z, 2147483001)',
+      zIndex: 'var(--vocaret-pop-z, 2147483001)',
     });
     const cs = this.cs ?? getComputedStyle(this.el);
     host.dir = cs.direction === 'rtl' ? 'rtl' : 'ltr';
-    host.style.setProperty('--parlance-textarea-font', cs.fontFamily);
+    host.style.setProperty('--vocaret-textarea-font', cs.fontFamily);
     if (this.scheme) host.dataset.scheme = this.scheme;
     host.append(content);
     const root = rootOf(this.el);
@@ -1075,11 +1075,11 @@ export class Composer {
 function defaultPopover(ctx: SuggestionContext, labels: SuggestionLabels, hint: string): HTMLElement {
   const { span: s } = ctx;
   const pop = document.createElement('div');
-  pop.className = 'parlance-pop';
+  pop.className = 'vocaret-pop';
   pop.dataset.kind = s.kind;
   const why = document.createElement('div');
   why.className = 'why';
-  why.id = `parlance-why-${++popoverIds}`;
+  why.id = `vocaret-why-${++popoverIds}`;
   const reason = document.createElement('span');
   reason.textContent = labels.reason(s);
   reason.dir = 'auto';

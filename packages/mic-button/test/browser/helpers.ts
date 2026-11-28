@@ -1,5 +1,5 @@
 import { cdp } from 'vitest/browser';
-import { defineParlanceMic, type MicLevel, type ParlanceMicElement } from '../../src';
+import { defineVocaretMic, type MicLevel, type VocaretMicElement } from '../../src';
 
 export const LOUD: MicLevel = { rms: 0.8, peak: 0.9, speechProb: 0.95, bands: [0.5, 0.8, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4] };
 export const SILENT: MicLevel = { rms: 0, peak: 0, speechProb: 0, bands: [0, 0, 0, 0, 0, 0, 0, 0] };
@@ -33,24 +33,24 @@ export function stage(): HTMLDivElement {
   return s;
 }
 
-export function mic(attrs: Record<string, string> = {}, parent: HTMLElement = stage()): ParlanceMicElement {
-  defineParlanceMic();
-  const el = document.createElement('parlance-mic');
+export function mic(attrs: Record<string, string> = {}, parent: HTMLElement = stage()): VocaretMicElement {
+  defineVocaretMic();
+  const el = document.createElement('vocaret-mic');
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
   parent.append(el);
   return el;
 }
 
-export const canvasOf = (el: ParlanceMicElement) => el.shadowRoot!.querySelector('canvas')!;
-export const buttonOf = (el: ParlanceMicElement) => el.shadowRoot!.querySelector('button')!;
+export const canvasOf = (el: VocaretMicElement) => el.shadowRoot!.querySelector('canvas')!;
+export const buttonOf = (el: VocaretMicElement) => el.shadowRoot!.querySelector('button')!;
 
-export function pixels(el: ParlanceMicElement) {
+export function pixels(el: VocaretMicElement) {
   const c = canvasOf(el);
   return { c, data: c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data };
 }
 
 /** Number of painted (alpha > 8) device pixels. */
-export function painted(el: ParlanceMicElement): number {
+export function painted(el: VocaretMicElement): number {
   const { data } = pixels(el);
   let n = 0;
   for (let i = 3; i < data.length; i += 4) if (data[i] > 8) n++;
@@ -58,7 +58,7 @@ export function painted(el: ParlanceMicElement): number {
 }
 
 /** RGBA of the device pixel at CSS offset (x, y) from the host's top-left corner. */
-export function pixelAt(el: ParlanceMicElement, x: number, y: number): [number, number, number, number] {
+export function pixelAt(el: VocaretMicElement, x: number, y: number): [number, number, number, number] {
   const c = canvasOf(el);
   const hr = el.getBoundingClientRect();
   const cr = c.getBoundingClientRect();
@@ -95,7 +95,7 @@ export const near = (a: ArrayLike<number>, b: ArrayLike<number>, tol = 6) =>
   Math.abs(a[0] - b[0]) <= tol && Math.abs(a[1] - b[1]) <= tol && Math.abs(a[2] - b[2]) <= tol;
 
 /** Feed a level every frame (as a host does) until stopped. */
-export function feed(el: ParlanceMicElement, level: MicLevel) {
+export function feed(el: VocaretMicElement, level: MicLevel) {
   let on = true;
   const loop = () => {
     if (!on) return;

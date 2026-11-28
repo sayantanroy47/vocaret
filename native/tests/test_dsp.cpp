@@ -10,7 +10,7 @@
 #include "text.h"
 #include "vad.h"
 
-using namespace parlance;
+using namespace vocaret;
 
 namespace {
 
@@ -130,7 +130,7 @@ void test_level() {
     CHECK(m.peak > 0.9f);
     // Band 4 is centred on ~1075 Hz and dominates.
     int best = 0;
-    for (int k = 1; k < PARLANCE_LEVEL_BANDS; ++k)
+    for (int k = 1; k < VOCARET_LEVEL_BANDS; ++k)
         if (m.bands[k] > m.bands[best]) best = k;
     CHECK(best == 4);
     // Peak releases slowly, RMS faster.
@@ -138,7 +138,7 @@ void test_level() {
     CHECK(m.peak > 0.7f && m.peak < 0.95f);
     LevelSnapshot snap;
     snap.publish(m);
-    float r, p, b[PARLANCE_LEVEL_BANDS];
+    float r, p, b[VOCARET_LEVEL_BANDS];
     snap.read(&r, &p, b);
     CHECK(r == m.rms && p == m.peak);
 }

@@ -4,7 +4,7 @@
 // <repo>/artifacts/ui-review/mic-button/ (git-ignored).
 import { afterAll, beforeAll, describe, it } from 'vitest';
 import { cdp, page } from 'vitest/browser';
-import { MIC_PRESET_NAMES, MIC_STATES, MIC_VISUALS, defineParlanceMic, type MicLevel, type ParlanceMicElement } from '../../src';
+import { MIC_PRESET_NAMES, MIC_STATES, MIC_VISUALS, defineVocaretMic, type MicLevel, type VocaretMicElement } from '../../src';
 
 const TAG = (import.meta.env.VITE_MIC_CAPTURE_TAG as string | undefined) ?? 'after';
 const OUT = '../../../../artifacts/ui-review/mic-button';
@@ -13,10 +13,10 @@ const LEVEL: MicLevel = { rms: 0.55, peak: 0.75, speechProb: 0.95, bands: [0.35,
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 let feeder = 0;
-const mics: ParlanceMicElement[] = [];
+const mics: VocaretMicElement[] = [];
 
 beforeAll(() => {
-  defineParlanceMic();
+  defineVocaretMic();
   document.body.style.margin = '0';
   document.body.style.font = '12px system-ui, sans-serif';
   const loop = () => {
@@ -44,7 +44,7 @@ function grid(dark: boolean, rows: { label: string; attrs: Record<string, string
     for (const c of cols) {
       const cell = document.createElement('div');
       cell.style.cssText = 'width:170px;height:64px;display:flex;align-items:center;justify-content:center';
-      const m = document.createElement('parlance-mic') as ParlanceMicElement;
+      const m = document.createElement('vocaret-mic') as VocaretMicElement;
       for (const [k, v] of Object.entries(r.attrs)) m.setAttribute(k, v);
       m.setAttribute('theme', dark ? 'dark' : 'light');
       m.setAttribute('expand', 'center');
@@ -91,7 +91,7 @@ describe('capture', () => {
       const rows = (['start', 'end'] as const).map((e) => ({ label: `expand ${e}`, attrs: { visual: 'bars', size: '40' } as Record<string, string>, e }));
       const g = grid(false, rows, ['idle', 'listening', 'speech', 'finalizing'], dir);
       // grid() forces expand=center; override per row.
-      const ms = [...g.querySelectorAll('parlance-mic')];
+      const ms = [...g.querySelectorAll('vocaret-mic')];
       ms.forEach((m, i) => m.setAttribute('expand', i < 4 ? 'start' : 'end'));
       await shot(g, `direction-${dir}-2x`);
     }
@@ -102,7 +102,7 @@ describe('capture', () => {
     g.style.cssText = 'display:flex;gap:28px;padding:24px;align-items:center;background:#fff;width:max-content';
     for (const size of [24, 32, 40, 56, 72]) {
       for (const state of ['idle', 'speech']) {
-        const m = document.createElement('parlance-mic') as ParlanceMicElement;
+        const m = document.createElement('vocaret-mic') as VocaretMicElement;
         m.setAttribute('size', String(size));
         m.setAttribute('theme', 'light');
         m.setAttribute('expand', 'end');
@@ -132,7 +132,7 @@ describe('capture', () => {
     for (const dark of [false, true]) {
       const rows: { label: string; attrs: Record<string, string> }[] = [{ label: 'default', attrs: {} }, { label: 'outline', attrs: { preset: 'outline' } }];
       const g = grid(dark, rows, ['idle', 'hover', 'press', 'listening', 'hover rec']);
-      const ms = [...g.querySelectorAll('parlance-mic')] as ParlanceMicElement[];
+      const ms = [...g.querySelectorAll('vocaret-mic')] as VocaretMicElement[];
       ms.forEach((m, i) => {
         const col = i % 5;
         const r = (m as unknown as { renderer: { setHover(v: boolean): void; setPressed(v: boolean): void } }).renderer;

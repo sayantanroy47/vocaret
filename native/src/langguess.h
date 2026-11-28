@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace parlance {
+namespace vocaret {
 
 struct LanguageGuess {
     bool decided = false; // false: too few or ambiguous cues
@@ -19,4 +19,4 @@ struct LanguageGuess {
 
 LanguageGuess guess_language(const std::vector<Word> &words, const std::vector<std::string> &allowed);
 
-} // namespace parlance
+} // namespace vocaret

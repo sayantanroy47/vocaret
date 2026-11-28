@@ -36,6 +36,6 @@ bench/*.log
 __pycache__/
 *.pyc
 
-# copy of native/ made for `cargo package` (crates/parlance-sys/scripts/package-native.sh)
-crates/parlance-sys/native/
-crates/parlance-sys/THIRD_PARTY_NOTICES.md
+# copy of native/ made for `cargo package` (crates/vocaret-sys/scripts/package-native.sh)
+crates/vocaret-sys/native/
+crates/vocaret-sys/THIRD_PARTY_NOTICES.md

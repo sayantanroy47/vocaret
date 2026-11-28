@@ -17,7 +17,7 @@
 #endif
 
 #if defined(_M_X64) || defined(__x86_64__) || defined(_M_IX86) || defined(__i386__)
-#define PARLANCE_X86 1
+#define VOCARET_X86 1
 #if defined(_MSC_VER)
 #include <immintrin.h>
 #include <intrin.h>
@@ -25,12 +25,12 @@
 #include <cpuid.h>
 #endif
 #else
-#define PARLANCE_X86 0
+#define VOCARET_X86 0
 #endif
 
-namespace parlance {
+namespace vocaret {
 
-#if PARLANCE_X86
+#if VOCARET_X86
 namespace {
 
 void cpuid(unsigned leaf, unsigned sub, unsigned r[4]) {
@@ -64,7 +64,7 @@ uint64_t xcr0() {
 #endif
 
 std::string missing_cpu_features(const char *baseline) {
-#if PARLANCE_X86
+#if VOCARET_X86
     const std::string b = baseline ? baseline : "";
     const int level = b == "avx2" ? 2 : b == "avx" ? 1 : b == "sse4" ? 0 : -1;
     if (level < 0) return "";
@@ -298,4 +298,4 @@ int64_t file_size_utf8(const std::string &path) {
     return size;
 }
 
-} // namespace parlance
+} // namespace vocaret

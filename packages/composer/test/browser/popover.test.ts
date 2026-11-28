@@ -18,7 +18,7 @@ async function setup(css = '', opts = {}) {
   return m;
 }
 
-const wordMark = (cls: 'uncertain' | 'corrected') => marks(`.parlance-ul.${cls}`)[0];
+const wordMark = (cls: 'uncertain' | 'corrected') => marks(`.vocaret-ul.${cls}`)[0];
 /** Visible text, without the bidi isolates around the word. */
 const plain = (t: string | null | undefined) => (t ?? '').replace(/[⁦-⁩]/g, '');
 const active = () => document.activeElement as HTMLElement | null;
@@ -181,7 +181,7 @@ describe('keyboard', () => {
     await userEvent.keyboard('{End}');
     await userEvent.keyboard(' ');
     expect(el.value).toBe(TEXT);
-    expect(marks('.parlance-ul.uncertain')).toHaveLength(0);
+    expect(marks('.vocaret-ul.uncertain')).toHaveLength(0);
     expect(active()).toBe(el);
     expect(el.selectionStart).toBe(TEXT.indexOf('readies') + 2);
   });

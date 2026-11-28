@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <string>
 
-namespace parlance {
+namespace vocaret {
 
 // Physical CPU cores (falls back to logical cores, then 4).
 int physical_cores();
@@ -22,7 +22,7 @@ int performance_cores();
 // most threads ever used (8).
 int default_compute_threads(int physical, int performance, int cap);
 
-// The x86 instruction sets a build with PARLANCE_X86_BASELINE = `baseline`
+// The x86 instruction sets a build with VOCARET_X86_BASELINE = `baseline`
 // ("avx2", "avx" or "sse4") needs and this CPU (or the OS, for the AVX
 // register state) does not provide, e.g. "AVX2, FMA". Empty when the CPU can
 // run the build, for an unknown baseline name, and on other architectures.
@@ -33,4 +33,4 @@ std::FILE *fopen_utf8(const std::string &path, const char *mode);
 // File size in bytes, or -1 when the file cannot be opened.
 int64_t file_size_utf8(const std::string &path);
 
-} // namespace parlance
+} // namespace vocaret

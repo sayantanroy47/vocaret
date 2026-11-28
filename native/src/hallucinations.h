@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace parlance {
+namespace vocaret {
 
 enum class HallucinationTier {
     None = 0,
@@ -41,4 +41,4 @@ bool cut_echo_tail(std::vector<Word> &words);
 // something was dropped.
 bool cut_crammed_tail(std::vector<Word> &words);
 
-} // namespace parlance
+} // namespace vocaret

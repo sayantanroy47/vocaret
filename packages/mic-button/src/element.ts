@@ -44,11 +44,11 @@ button.end { left: auto; right: 0; }
 button.center { left: 50%; transform: translateX(-50%); }
 button:disabled { cursor: default; }
 button:focus-visible {
-  outline: 2px solid var(--parlance-mic-focus, var(--parlance-mic-accent, #4b55f2));
+  outline: 2px solid var(--vocaret-mic-focus, var(--vocaret-mic-accent, #4b55f2));
   outline-offset: 3px;
 }
 button.dark:focus-visible {
-  outline-color: var(--parlance-mic-focus, var(--parlance-mic-accent, #6f7bff));
+  outline-color: var(--vocaret-mic-focus, var(--vocaret-mic-accent, #6f7bff));
 }
 .sr {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
@@ -83,21 +83,21 @@ const Base = (typeof HTMLElement !== 'undefined' ? HTMLElement : class {}) as ty
 /** Accessor properties a page may have set before the element was defined. */
 const UPGRADE_PROPS = ['options', 'labels', 'state', 'level', 'disabled', 'label', 'preset', 'variant', 'size', 'theme'] as const;
 
-/** Events of `<parlance-mic>`: the element's own `toggle` replaces the native ToggleEvent. */
-export type ParlanceMicEventMap = Omit<HTMLElementEventMap, 'toggle'> & { toggle: MicToggleEvent };
+/** Events of `<vocaret-mic>`: the element's own `toggle` replaces the native ToggleEvent. */
+export type VocaretMicEventMap = Omit<HTMLElementEventMap, 'toggle'> & { toggle: MicToggleEvent };
 
 /**
- * `<parlance-mic>`: an audio-reactive dictation toggle.
+ * `<vocaret-mic>`: an audio-reactive dictation toggle.
  *
  * Every visual option is settable three ways, highest precedence first:
  * the `options` JS property (or `setOptions()`), HTML attributes (`accent`,
- * `bar-count`, ...), then CSS custom properties (`--parlance-mic-accent`, ...)
+ * `bar-count`, ...), then CSS custom properties (`--vocaret-mic-accent`, ...)
  * inherited from ancestors. `preset` sits below all three. See `OPTION_KEYS`.
  *
  * Also: `state`, `label`, `labels`, `disabled`, `level`. Fires `toggle`
  * (`MicToggleEvent`, does not bubble) on click / Space / Enter.
  */
-export class ParlanceMicElement extends Base {
+export class VocaretMicElement extends Base {
   static observedAttributes = ['variant', 'preset', 'state', 'disabled', 'label', 'dir', ...OPTION_KEYS.map(attributeName)];
 
   private root: ShadowRoot;
@@ -274,7 +274,7 @@ export class ParlanceMicElement extends Base {
     this.renderer?.setLevel(level);
   }
 
-  /** Re-read `--parlance-mic-*` custom properties, e.g. after an ancestor's class changes. */
+  /** Re-read `--vocaret-mic-*` custom properties, e.g. after an ancestor's class changes. */
   refreshTheme(): void {
     this.restyle();
   }
@@ -289,7 +289,7 @@ export class ParlanceMicElement extends Base {
 
   /**
    * A value assigned before the element was defined (a framework rendering
-   * `<parlance-mic>` before the import ran) is an own property that hides the
+   * `<vocaret-mic>` before the import ran) is an own property that hides the
    * accessor, so it never reached the renderer. Re-assign it through the
    * setter. Done here, not in the constructor: the setters write attributes.
    */
@@ -457,16 +457,16 @@ export class ParlanceMicElement extends Base {
 }
 
 // Typed listeners: `el.addEventListener('toggle', (e) => e.detail.on)`.
-export interface ParlanceMicElement {
-  addEventListener<K extends keyof ParlanceMicEventMap>(
+export interface VocaretMicElement {
+  addEventListener<K extends keyof VocaretMicEventMap>(
     type: K,
-    listener: (this: ParlanceMicElement, ev: ParlanceMicEventMap[K]) => unknown,
+    listener: (this: VocaretMicElement, ev: VocaretMicEventMap[K]) => unknown,
     options?: boolean | AddEventListenerOptions,
   ): void;
   addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
-  removeEventListener<K extends keyof ParlanceMicEventMap>(
+  removeEventListener<K extends keyof VocaretMicEventMap>(
     type: K,
-    listener: (this: ParlanceMicElement, ev: ParlanceMicEventMap[K]) => unknown,
+    listener: (this: VocaretMicElement, ev: VocaretMicEventMap[K]) => unknown,
     options?: boolean | EventListenerOptions,
   ): void;
   removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
@@ -474,7 +474,7 @@ export interface ParlanceMicElement {
 
 declare global {
   interface HTMLElementTagNameMap {
-    'parlance-mic': ParlanceMicElement;
+    'vocaret-mic': VocaretMicElement;
   }
 }
 
@@ -482,17 +482,17 @@ declare global {
  * Register the element (idempotent). Warns when the tag is already taken by
  * another class, typically a second copy of this package on the page.
  */
-export function defineParlanceMic(tag = 'parlance-mic'): void {
+export function defineVocaretMic(tag = 'vocaret-mic'): void {
   if (typeof customElements === 'undefined') return;
   const existing = customElements.get(tag);
   if (!existing) {
-    customElements.define(tag, class extends ParlanceMicElement {});
+    customElements.define(tag, class extends VocaretMicElement {});
     return;
   }
-  if (existing !== ParlanceMicElement && !(existing.prototype instanceof ParlanceMicElement)) {
+  if (existing !== VocaretMicElement && !(existing.prototype instanceof VocaretMicElement)) {
     warnOnce(
       `define:${tag}`,
-      `<${tag}> is already defined by another class (two copies of @parlance/mic-button?). ` +
+      `<${tag}> is already defined by another class (two copies of @vocaret/mic-button?). ` +
         'Elements use the first definition; dedupe the package so one copy registers the tag.',
     );
   }

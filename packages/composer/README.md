@@ -1,13 +1,13 @@
-# @parlance/composer
+# @vocaret/composer
 
-Binds a `<textarea>` to the Parlance engine. Zero runtime dependencies, ESM.
+Binds a `<textarea>` to the Vocaret engine. Zero runtime dependencies, ESM.
 
 - **Live dictation at the caret.** Each take's running transcript is rendered
   where the caret was when the mic turned on, including a correction that
   replaced an earlier utterance (`join` "replace"). The tail the engine may
   still change gets a faint wash until it settles.
 - **Voice commands.** The engine reports a command spoken as a sentence of its
-  own (`parlance_event.command`); the composer applies it to the draft:
+  own (`vocaret_event.command`); the composer applies it to the draft:
   "Replace X with Y." (finds `useState` for "use state" and keeps the
   identifier style), "Delete X.", "Delete the last word / sentence.", "New
   line.", "New paragraph.", "Make that a (numbered) list.", "Scratch that."
@@ -21,7 +21,7 @@ Binds a `<textarea>` to the Parlance engine. Zero runtime dependencies, ESM.
   vocabulary terms, or keep. Typing into a word drops its underline.
 
 ```ts
-import { Composer } from '@parlance/composer';
+import { Composer } from '@vocaret/composer';
 
 const composer = new Composer(textarea, {
   vocabulary: () => harnessTerms,      // sound-alike suggestions for unsure words
@@ -43,7 +43,7 @@ engine.onEvent = (e) => composer.handle(e);                   // partial / final
 ```
 
 Events are the engine's events with the C API's field names (as
-`parlance-cli stream` prints them): `kind`, `text`, `transcript`,
+`vocaret-cli stream` prints them): `kind`, `text`, `transcript`,
 `transcript_stable_bytes`, `join`, `command`, `command_target`,
 `command_replacement`, `command_said`, and `words` (`text`, `confidence`,
 `flags`, `original`). Turn on `word_details` in the session config for
@@ -60,7 +60,7 @@ underlines.
 | `onSend` | none | "Send it." was said |
 | `onEffect` | none | `(effect: Effect) => void` after a command (applied or dictated) or a send |
 | `suggestions` | `true` | underlines, the popover and the shortcut; `false` keeps dictation and commands only |
-| `liveTail` | `true` | mark the live take's unsettled tail (`.parlance-live`) |
+| `liveTail` | `true` | mark the live take's unsettled tail (`.vocaret-live`) |
 | `injectStyles` | `true` | add the built-in stylesheet; `false`: style the classes below yourself |
 | `shortcut` | `'Mod+.'` | key that opens the suggestion for the underlined word at or before the caret: a string such as `'Ctrl+Shift+K'` (`Mod` is Cmd on macOS, Ctrl elsewhere; also `Alt`/`Option`, `Shift`, `Meta`/`Cmd`), a `(e: KeyboardEvent) => boolean`, or `false` |
 | `labels` | English | `Partial<SuggestionLabels>`: `menu(span)` (the menu's accessible name), `reason(span)` (the line saying why the word is marked), `keep(span)` |
@@ -86,14 +86,14 @@ of the `commands` option.
 ## Voice commands: engine switch and host filter
 
 There are two switches. The engine-side one is the session's cleanup mask:
-with the `COMMANDS` bit (`PARLANCE_CLEANUP_COMMANDS`, on in the default
+with the `COMMANDS` bit (`VOCARET_CLEANUP_COMMANDS`, on in the default
 cleanup) the engine reports a command sentence in `command` instead of
 dictating it; with the bit off it never reports commands and every sentence is
 plain text. The `commands` option is the per-command filter on top, for a host
 that wants, say, "new line" but not "send it":
 
 ```ts
-import { Command, Composer } from '@parlance/composer';
+import { Command, Composer } from '@vocaret/composer';
 
 new Composer(textarea, { commands: [Command.NewLine, Command.NewParagraph, Command.Undo] });
 composer.draft.commands = false; // can change at any time
@@ -166,14 +166,14 @@ new Composer(textarea, {
 unsure, or `'corrected'`, a stage rewrote it and `alternatives[0]` is what was
 heard), `rect` (the word on screen), `via` (`'pointer'` or `'keyboard'`),
 `choose(text)`, `dismiss()` and `close()`. The composer wraps the element in a
-`.parlance-pop-host`, places it, and gives it the same dismissal as the
+`.vocaret-pop-host`, places it, and gives it the same dismissal as the
 built-in one: Escape, Tab, an outside click, the word scrolling out of view.
 Opened from the keyboard, focus goes to its first `[role="menuitem"]`,
 `[role="option"]` or button, and the arrow keys move between those.
 
 ## Styling
 
-The stylesheet goes in a cascade layer, `@layer parlance`, inserted first, so
+The stylesheet goes in a cascade layer, `@layer vocaret`, inserted first, so
 any rule of yours wins without `!important`. Set the custom properties on
 `:root` (or on the shadow host when the textarea is in a shadow root): the
 layer and the popover live in `<body>` (or in the shadow root), not inside
@@ -181,21 +181,21 @@ your composer's markup.
 
 | custom property | default | |
 |---|---|---|
-| `--parlance-uncertain` | amber (lighter in a dark theme) | dotted underline of unsure words |
-| `--parlance-corrected` | the textarea's text colour at 36% | underline of rewritten words |
-| `--parlance-live` | the textarea's text colour at 9% | wash behind the unsettled tail |
-| `--parlance-underline-offset` | `0px` | raise the underlines (positive) from the bottom of the glyph box |
-| `--parlance-layer-z` | `2147483000` | z-index of the underline layer. It sits above the page so that no stacking context of yours can hide it; where something else is on top of the textarea (a dialog, a menu) the marks under it are left out, checked a few times a second |
-| `--parlance-pop-z` | `2147483001` | z-index of the popover where the top layer is not available |
-| `--parlance-pop-bg`, `--parlance-pop-ink` | near-white / near-black (dark: the reverse) | popover background and text; the rest derive from these two |
-| `--parlance-pop-muted` | ink at 64% | reason line, "keep", shortcut hint |
-| `--parlance-pop-line` | ink at 14% | popover border |
-| `--parlance-pop-chip`, `--parlance-pop-chip-hover` | ink at 6% / 11% | alternative buttons |
-| `--parlance-focus` | ink at 72% | focus ring |
-| `--parlance-pop-shadow` | two soft layers | popover shadow |
-| `--parlance-pop-radius` | `8px` | popover corner radius |
-| `--parlance-font` | `system-ui` | popover text |
-| `--parlance-word-font` | the textarea's font | alternatives, so `useState` looks as it will in the draft |
+| `--vocaret-uncertain` | amber (lighter in a dark theme) | dotted underline of unsure words |
+| `--vocaret-corrected` | the textarea's text colour at 36% | underline of rewritten words |
+| `--vocaret-live` | the textarea's text colour at 9% | wash behind the unsettled tail |
+| `--vocaret-underline-offset` | `0px` | raise the underlines (positive) from the bottom of the glyph box |
+| `--vocaret-layer-z` | `2147483000` | z-index of the underline layer. It sits above the page so that no stacking context of yours can hide it; where something else is on top of the textarea (a dialog, a menu) the marks under it are left out, checked a few times a second |
+| `--vocaret-pop-z` | `2147483001` | z-index of the popover where the top layer is not available |
+| `--vocaret-pop-bg`, `--vocaret-pop-ink` | near-white / near-black (dark: the reverse) | popover background and text; the rest derive from these two |
+| `--vocaret-pop-muted` | ink at 64% | reason line, "keep", shortcut hint |
+| `--vocaret-pop-line` | ink at 14% | popover border |
+| `--vocaret-pop-chip`, `--vocaret-pop-chip-hover` | ink at 6% / 11% | alternative buttons |
+| `--vocaret-focus` | ink at 72% | focus ring |
+| `--vocaret-pop-shadow` | two soft layers | popover shadow |
+| `--vocaret-pop-radius` | `8px` | popover corner radius |
+| `--vocaret-font` | `system-ui` | popover text |
+| `--vocaret-word-font` | the textarea's font | alternatives, so `useState` looks as it will in the draft |
 
 Light or dark follows the textarea itself: the composer reads its text colour
 and sets `data-scheme="light"` or `"dark"` on the layer and the popover host,
@@ -207,14 +207,14 @@ dashed for the tail, a `Highlight` outline on the open word).
 
 | class / attribute | what |
 |---|---|
-| `.parlance-layer` | fixed layer over the textarea, clipped to its text area; `[data-scheme]` |
-| `.parlance-ul.uncertain`, `.parlance-ul.corrected` | one box per line of a marked word, covering the glyphs; the underline is drawn at its bottom |
-| `.parlance-ul.active` | the word whose popover is open |
-| `.parlance-live` | one box per line of the unsettled tail |
-| `.parlance-pop-host` | positioned wrapper (layout only, inline); `[data-placement="below"\|"above"]`, `[data-scheme]`, `[data-state="closing"]` during the exit animation, `dir` from the textarea |
-| `.parlance-pop` | the built-in popover; `[data-kind]`, `[data-placement]` |
-| `.parlance-pop .why`, `.hint` | reason line; the shortcut hint (shown when opened by hovering) |
-| `.parlance-pop .alts` | the `role="menu"` row; `button.alt`, `button.keep` |
+| `.vocaret-layer` | fixed layer over the textarea, clipped to its text area; `[data-scheme]` |
+| `.vocaret-ul.uncertain`, `.vocaret-ul.corrected` | one box per line of a marked word, covering the glyphs; the underline is drawn at its bottom |
+| `.vocaret-ul.active` | the word whose popover is open |
+| `.vocaret-live` | one box per line of the unsettled tail |
+| `.vocaret-pop-host` | positioned wrapper (layout only, inline); `[data-placement="below"\|"above"]`, `[data-scheme]`, `[data-state="closing"]` during the exit animation, `dir` from the textarea |
+| `.vocaret-pop` | the built-in popover; `[data-kind]`, `[data-placement]` |
+| `.vocaret-pop .why`, `.hint` | reason line; the shortcut hint (shown when opened by hovering) |
+| `.vocaret-pop .alts` | the `role="menu"` row; `button.alt`, `button.keep` |
 
 With `injectStyles: false` the boxes, the layer and the popover host keep
 their inline layout (positions, sizes, clipping, z-index) and nothing else:

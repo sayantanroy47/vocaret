@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace parlance {
+namespace vocaret {
 
 class Resampler {
 public:
@@ -41,4 +41,4 @@ private:
     int64_t frac_ = 0;       // fractional part, in units of 1/out_rate
 };
 
-} // namespace parlance
+} // namespace vocaret

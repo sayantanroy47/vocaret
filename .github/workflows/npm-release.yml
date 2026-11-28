@@ -1,4 +1,4 @@
-# Publishes the npm packages (@parlance/mic-button, @parlance/composer).
+# Publishes the npm packages (@vocaret/mic-button, @vocaret/composer).
 #
 # MANUAL ONLY: runs when someone starts it from the Actions tab
 # (Actions -> npm release -> Run workflow). Nothing runs on push or tags.
@@ -10,7 +10,7 @@
 # Before the first real run:
 #   1. Bump "version" in packages/<name>/package.json and merge it to main.
 #      A version already on npm is refused before anything is published.
-#   2. Create an npm automation token with publish rights for the @parlance
+#   2. Create an npm automation token with publish rights for the @vocaret
 #      scope and store it as the repository secret NPM_TOKEN.
 #   3. Optional: create a GitHub environment named "npm" with required
 #      reviewers. The job waits for approval before it starts.

@@ -23,7 +23,7 @@
 //                    exposed. Nothing is ever lower-cased (German nouns, names).
 //
 // Removed words are not deleted: they come back in `all` (time order) with
-// PARLANCE_WORD_FLAG_REMOVED so a UI can restore them.
+// VOCARET_WORD_FLAG_REMOVED so a UI can restore them.
 #pragma once
 
 #include "text.h"
@@ -32,9 +32,9 @@
 #include <string>
 #include <vector>
 
-namespace parlance {
+namespace vocaret {
 
-// Same values as PARLANCE_CLEANUP_* in parlance.h.
+// Same values as VOCARET_CLEANUP_* in vocaret.h.
 constexpr uint32_t kCleanFillers = 0x1;
 constexpr uint32_t kCleanRepeats = 0x2;
 constexpr uint32_t kCleanHygiene = 0x4;
@@ -53,7 +53,7 @@ struct CleanupResult {
     std::vector<Word> kept; // the cleaned words (join_words gives the text)
     std::vector<Word> all;  // every input word in order; removed ones flagged
     bool changed = false;
-    // Voice command spoken as the last sentence (PARLANCE_COMMAND_*), its
+    // Voice command spoken as the last sentence (VOCARET_COMMAND_*), its
     // words removed from `kept`.
     uint32_t command = 0;
     std::string command_target, command_replacement, command_said;
@@ -71,4 +71,4 @@ bool starts_with_correction(const std::vector<Word> &words, const std::string &l
 // Convenience for tests: split, clean, join.
 std::string cleanup_text(const std::string &text, uint32_t mask, const std::string &lang);
 
-} // namespace parlance
+} // namespace vocaret

@@ -12,7 +12,7 @@ import {
 } from './text';
 
 /* ------------------------------------------------------------------ */
-/*  Engine events (as parlance-cli stream / the C API report them)     */
+/*  Engine events (as vocaret-cli stream / the C API report them)     */
 /* ------------------------------------------------------------------ */
 
 export const WORD_VOCABULARY = 1;
@@ -21,7 +21,7 @@ export const WORD_REMOVED = 4;
 
 export const JOIN_REPLACE = 4;
 
-/** `parlance_event.command` (PARLANCE_COMMAND_*). */
+/** `vocaret_event.command` (VOCARET_COMMAND_*). */
 export const Command = {
   NewLine: 1,
   NewParagraph: 2,

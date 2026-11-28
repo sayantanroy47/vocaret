@@ -1,5 +1,5 @@
 {
-  "schema": "parlance-models-v1",
+  "schema": "vocaret-models-v1",
   "generated": "2026-11-27",
   "hardware_of_measurements": "Intel i7-9700K, 8 cores, 16 GB RAM, CPU only",
   "voice_activity_model": "built into the library (Silero VAD v6.2.0, MIT); no file needed",

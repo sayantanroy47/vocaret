@@ -102,7 +102,7 @@ describe('IME composition', () => {
     });
     composer.handle({ kind: 'finished' });
     await frames();
-    const layer = document.querySelector<HTMLElement>('.parlance-layer')!;
+    const layer = document.querySelector<HTMLElement>('.vocaret-layer')!;
     expect(marks()).toHaveLength(1);
     el.focus();
     el.setSelectionRange(0, 0);
