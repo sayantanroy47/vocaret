@@ -90,10 +90,31 @@ describe('forced colours', () => {
     el.state = 'listening';
     // Recording: the disc below the glyph is Highlight, once the state has eased in.
     await until(() => near(pixelAt(el, 20, 32), hi, 10));
+    // What the platform does with the same colour in the places the renderer uses it.
+    const probeIn = (parent: Node) => {
+      const p = document.createElement('span');
+      p.style.cssText = 'display:none;forced-color-adjust:none';
+      p.style.backgroundColor = 'Highlight';
+      parent.appendChild(p);
+      const out = getComputedStyle(p).backgroundColor;
+      p.remove();
+      return out;
+    };
+    const scratch = (style: string) => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 4;
+      const x = c.getContext('2d')!;
+      x.fillStyle = style;
+      x.fillRect(0, 0, 4, 4);
+      return `${x.fillStyle}=>${Array.from(x.getImageData(1, 1, 1, 1).data)}`;
+    };
     const seen =
       `disc ${pixelAt(el, 20, 32)} vs Highlight ${hi}; samples (9,20) ${pixelAt(el, 9, 20)} (31,20) ${pixelAt(el, 31, 20)} ` +
       `(20,7) ${pixelAt(el, 20, 7)} (20,36) ${pixelAt(el, 20, 36)}; ButtonFace ${face} ButtonText ${systemColour('ButtonText')} ` +
-      `HighlightText ${systemColour('HighlightText')}; resolved ${JSON.stringify(el.resolvedStyle)}`;
+      `HighlightText ${systemColour('HighlightText')}; probe in canvas ${probeIn(canvasOf(el))}, in host ${probeIn(el)}, ` +
+      `in body ${probeIn(document.body)}; scratch ${scratch('rgb(5, 0, 73)')} | ${scratch('Highlight')}; ` +
+      `reduced-motion ${matchMedia('(prefers-reduced-motion: reduce)').matches} dark ${matchMedia('(prefers-color-scheme: dark)').matches} ` +
+      `dpr ${devicePixelRatio} canvas ${canvasOf(el).width}x${canvasOf(el).height}`;
     expect(near(pixelAt(el, 20, 32), hi, 10), seen).toBe(true);
     // The hit-area button never paints over the canvas.
     expect(getComputedStyle(buttonOf(el)).backgroundColor).toBe('rgba(0, 0, 0, 0)');
