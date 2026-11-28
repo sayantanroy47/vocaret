@@ -61,10 +61,21 @@
   "scripts": {
     "build": "tsup && node scripts/postbuild.mjs",
     "prepack": "npm run build",
-    "typecheck": "tsc -p tsconfig.json && tsc -p test/types/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p test/types/tsconfig.json && tsc -p test/types/tsconfig.classic.json",
     "test": "vitest run",
     "test:browser": "vitest run --config vitest.browser.config.ts",
     "demo": "vite --config vite.config.ts"
   },
-  "customElements": "custom-elements.json"
+  "customElements": "custom-elements.json",
+  "devDependencies": {
+    "@types/react": "^19.3.3"
+  },
+  "peerDependencies": {
+    "@types/react": "^18.2.0 || ^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@types/react": {
+      "optional": true
+    }
+  }
 }

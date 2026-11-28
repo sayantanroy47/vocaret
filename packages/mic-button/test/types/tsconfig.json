@@ -1,12 +1,7 @@
 {
   "extends": "../../../../tsconfig.base.json",
   "compilerOptions": {
-    "jsx": "react-jsx",
-    "jsxImportSource": "react",
-    "paths": {
-      "react": ["./react-stub/index.d.ts"],
-      "react/jsx-runtime": ["./react-stub/jsx-runtime.d.ts"]
-    }
+    "jsx": "react-jsx"
   },
   "include": ["jsx.tsx", "../../src/react.d.ts"]
 }

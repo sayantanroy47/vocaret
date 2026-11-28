@@ -6,7 +6,7 @@
     "demo",
     "vite.config.ts"
   ],
-  // The React typings need React's types: test/types/tsconfig.json checks them against a stub.
+  // src/react.d.ts is checked against the real @types/react by test/types/tsconfig*.json.
   "exclude": [
     "src/react.d.ts",
     "test/types"
