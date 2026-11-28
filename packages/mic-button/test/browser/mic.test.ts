@@ -94,7 +94,8 @@ describe('forced colours', () => {
     await until(() => near(pixelAt(el, 20, 32), hi, 10));
     expect(near(pixelAt(el, 20, 32), hi, 10), `disc ${pixelAt(el, 20, 32)} vs ${hi}`).toBe(true);
     // The hit-area button never paints over the canvas.
-    expect(getComputedStyle(buttonOf(el)).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    // (Fully transparent, whatever colour the platform reports under the zero alpha.)
+    expect(getComputedStyle(buttonOf(el)).backgroundColor).toMatch(/^rgba\(\d+, \d+, \d+, 0\)$/);
   });
 
   it('switches when the media feature changes on a mounted element', async () => {
