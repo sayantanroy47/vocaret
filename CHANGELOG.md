@@ -125,6 +125,24 @@ Changed
 - In dark mode the popover ignored `--parlance-pop-*` set on an ancestor.
 - The popover closes on Escape, scroll and resize.
 
+Added
+
+- `commands` option (`true`, `false`, or a list of `Command` values): a
+  command that is not enabled is dictated as text instead of applied.
+- Suggestions work from the keyboard: Ctrl+. (Cmd+. on macOS, configurable)
+  opens the menu for the underlined word at the caret; arrow keys, Enter,
+  Escape. The popover flips, clamps to the viewport and follows the word.
+- Nothing is written to the textarea during an IME composition; the user's
+  text and dictation are merged when it ends.
+- The not-yet-final tail of live text is marked (`liveTail`, on by default;
+  `Draft.liveRange()` for other editors).
+- Works inside a shadow root; underline measurement is cached; all strings
+  are localisable (`labels`); every class and custom property is documented.
+- "Scratch that" no longer restores text over a draft the host has cleared;
+  sentence commands know `。！？`; targets in scripts without letter case
+  can be found.
+- Real-browser tests (Chrome through Playwright), also in CI.
+
 ### @parlance/mic-button
 
 - Properties assigned before the element was defined (a framework rendering
@@ -133,6 +151,28 @@ Changed
 - `MIC_PRESETS` is frozen.
 - README: eight option rows showed the wrong default (unescaped `|` in the
   type column); `setStyle` replaces all three layers.
+
+Changed
+
+- `toggle` no longer bubbles (it shares its name with the native event of
+  `<details>` and popovers, so ancestor listeners fired on every click):
+  listen on the element. Its `detail` gains `on`, true when the click asks
+  to start; `MicToggleEvent` and typed listeners are exported.
+
+Added
+
+- State changes are announced to screen readers (start, transcribing, stop,
+  error; not every pause), and every string is localisable (`labels`).
+- Forced colours (high contrast) draw in system colours; reduced motion gets
+  a static pill and a sleeping animation loop.
+- Colour options accept `var(--x)`, `currentColor` and any CSS colour.
+- The canvas is sized to what is drawn (a closed button no longer holds the
+  open pill's backing store); visual buffers reset when a take starts.
+- JSX typings (`@parlance/mic-button/react`) and a `custom-elements.json`
+  manifest.
+- Bars and meter keep full-width segments in a centred pill (they collapsed
+  to hairlines); assorted visual polish.
+- Real-browser tests (Chrome through Playwright), also in CI.
 
 ### Platforms
 
