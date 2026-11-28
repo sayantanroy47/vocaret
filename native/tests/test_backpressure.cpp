@@ -51,6 +51,7 @@ void test_flood_reject() {
     size_t pos = 0, overruns = 0;
     const size_t chunk = 1600;
     std::vector<t::Ev> evs;
+    double progress_ms = t::now_ms(); // last accepted push or polled event
     while (pos < a.size()) {
         size_t n = std::min(chunk, a.size() - pos);
         parlance_status st = parlance_session_push_audio(s, a.data() + pos, n);
@@ -65,12 +66,22 @@ void test_flood_reject() {
                 ++burst;
             }
             CHECK(burst <= 8);
+            if (burst) progress_ms = t::now_ms();
+            // Regression: with the input buffer full, an ingest round that
+            // resumed blocked frames did not look at the buffer again; with
+            // nothing queued and no decode pending the session stopped for
+            // good (every push refused, nothing to poll).
+            const bool stalled = t::now_ms() - progress_ms > 15000;
+            CHECK(!stalled);
+            if (stalled) break;
             t::sleep_ms(5);
             continue;
         }
         CHECK_ST(st, PARLANCE_OK);
         pos += n;
+        progress_ms = t::now_ms();
     }
+    CHECK_EQ(pos, a.size());
     CHECK(overruns > 0);
     CHECK_ST(parlance_session_finish(s), PARLANCE_OK);
     auto rest = t::poll_until(s, [](const t::Ev &e) { return e.kind == PARLANCE_EVENT_FINISHED; }, 20000);

@@ -789,7 +789,10 @@ bool Engine::ingest_round(Session &s, const std::shared_ptr<Session> &sp) {
 
     bool input_left = false;
     uint64_t gap_in = 0;
-    if (is.frames_consumed >= is.frame_probs.size()) {
+    // Frames left from a round that was blocked (no event room, segment queue
+    // full): this round finishes them and does not look at the input buffer.
+    const bool resumed = is.frames_consumed < is.frame_probs.size();
+    if (!resumed) {
         is.frames.clear();
         is.frame_probs.clear();
         is.frame_voiced.clear();
@@ -938,7 +941,11 @@ bool Engine::ingest_round(Session &s, const std::shared_ptr<Session> &sp) {
         request_partial(s, *this, fx);
         if (!s.segq.empty()) fx.sched = true;
         s.update_state_locked();
-        more = !blocked && (input_left || is.frames_consumed < is.frame_probs.size() ||
+        // A resumed round runs again to look at the input buffer. Nothing
+        // else would start one when that buffer is full under REJECT (every
+        // push is refused, and a refused push kicks nothing) and no decode or
+        // event is pending: the session would stop for good.
+        more = !blocked && (input_left || resumed || is.frames_consumed < is.frame_probs.size() ||
                             (s.finishing && !s.ingest_drained));
     }
     if (fx.notify) s.fire_notify();

@@ -9,8 +9,10 @@
 //   langp=<0..1>      probability of that language. Default 0.95.
 //   multilingual=0|1  0 behaves like an English-only model. Default 1.
 //   fail=<n>          every n-th backend call fails. Default 0 (never). fail=1: every
-//                     decode fails (ERROR + empty FINAL); with n >= 2 the engine retries
-//                     usually hide it (no ERROR event).
+//                     decode fails (ERROR + empty FINAL). With n >= 2 a failure is
+//                     hidden when it hits a speculative final (the regular decode
+//                     that follows is another call) and reported when it hits a
+//                     regular decode; which one a call is depends on timing.
 //   transducer=0|1   1 = capabilities of the Parakeet backend (no language
 //                     selection or detection, no prompt, no beam; decodes
 //                     with the previous utterance as audio context). Default 0.

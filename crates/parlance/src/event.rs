@@ -711,6 +711,11 @@ pub struct TranscribeResponse {
     /// The session stays usable after them, so the other utterances are
     /// still in `utterances`; only SHUTDOWN (or the call failing) makes
     /// `transcribe` return `Err`.
+    ///
+    /// Not a count of failed utterances: ERROR events that have not been
+    /// collected yet coalesce in the library's queue and the latest is kept,
+    /// so several failures in quick succession can arrive as one. Empty
+    /// means nothing failed.
     pub errors: Vec<ErrorEvent>,
     /// Audio dropped under [`OverrunPolicy::DropOldest`](crate::OverrunPolicy::DropOldest),
     /// summed over the OVERRUN events (0 with the default `Reject` policy,

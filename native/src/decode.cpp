@@ -374,12 +374,17 @@ std::shared_ptr<Job> Engine::pick_job_locked(double now, double *wait_ms) {
     {
         std::lock_guard<std::mutex> lk(s.m);
         // The session lock was released after the scan: reset/cancel/close or
-        // the ingest thread may have changed what is pending. Re-validate.
+        // the ingest thread may have changed what is pending, and the ingest
+        // thread may have queued events into the room the scan saw (without
+        // this check the reservation below could exceed max_queued_events).
+        // Re-validate; the rescan marks the session as waiting for room.
         const bool still_ok =
             !s.closed.load() && !s.engine_gone &&
-            (is_seg ? (!s.segq.empty() && s.segq.front()->ready && !s.seg_inflight)
+            (is_seg ? (!s.segq.empty() && s.segq.front()->ready && !s.seg_inflight &&
+                       s.event_room() >= (s.segq.front()->final ? kFinalReserve : kCommitReserve))
                     : is_spec ? (s.spec_seg && !s.spec_inflight)
-                              : (s.live && s.live->partial_wanted && !s.part_inflight));
+                              : (s.live && s.live->partial_wanted && !s.part_inflight &&
+                                 (s.event_room() >= kPartialReserve || has_queued_partial(s))));
         if (!still_ok) {
             *wait_ms = 0; // rescan right away
             return nullptr;

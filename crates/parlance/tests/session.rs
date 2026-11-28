@@ -555,40 +555,53 @@ fn bad_configs_are_reported() {
     assert!(matches!(err, Error::ModelNotFound { .. }), "{err:?}");
 }
 
-/// Review F4: failed decodes are reported, not fatal. With `fail=n` (n >= 2)
-/// the core retries a failed decode and every final still succeeds (no ERROR
-/// event at all), so `fail=1` (every decode fails) is the only way to get
-/// ERROR events from the fake backend; the mixed case (some utterances fail,
-/// others are kept) is covered by the `Collector` unit test.
+/// Review F4: failed decodes are reported, not fatal.
+///
+/// What is asserted is what holds at any speed. The audio is pushed far
+/// faster than real time, so how the library's threads interleave with this
+/// one decides two things:
+/// - how many ERROR events arrive: undelivered ERRORs coalesce in the event
+///   queue and the latest is kept (header, `max_queued_events`), so three
+///   failed utterances give one to three events, the last for utterance 3;
+/// - with `fail=2` (every second backend call fails), which utterances fail:
+///   a failed speculative decode is hidden by the regular decode that
+///   follows it, a failed regular decode is not, and whether an utterance
+///   gets a speculative decode at all depends on a worker being free in time.
+/// The mixed case with exact counts is covered by the `Collector` unit test.
 #[test]
 fn transcribe_reports_failed_decodes_instead_of_failing() {
+    let three_utterances = || {
+        let mut audio = Vec::new();
+        for _ in 0..3 {
+            audio.extend(tone(1000));
+            audio.extend(silence(1600));
+        }
+        TranscribeRequest::from_f32(audio, RATE)
+    };
+
+    // Every decode fails.
     let (engine, model) = engine_with_model("fake:fail=1:");
-    let mut cfg = session_config(&model);
-    cfg.partials = false;
-    let session = engine.open_session(&cfg).expect("open");
-    let mut audio = Vec::new();
-    for _ in 0..3 {
-        audio.extend(tone(1000));
-        audio.extend(silence(1600));
-    }
-    let resp = session.transcribe(&TranscribeRequest::from_f32(audio, RATE)).expect("transcribe must not fail");
-    assert_eq!(resp.errors.len(), 3, "one ERROR per utterance: {resp:#?}");
+    let session = engine.open_session(&cfg_for(&model)).expect("open");
+    let resp = session.transcribe(&three_utterances()).expect("transcribe must not fail");
+    assert!((1..=3).contains(&resp.errors.len()), "at least the latest ERROR, at most one per utterance: {resp:#?}");
+    assert_eq!(resp.errors.last().map(|e| e.meta.utterance_id), Some(3), "the latest ERROR is kept: {resp:#?}");
     assert!(resp.errors.iter().all(|e| matches!(e.error, Error::Backend { .. })), "{resp:#?}");
     assert!(resp.utterances.is_empty() && resp.transcript.is_empty(), "{resp:#?}");
     // The session is still usable afterwards (header: ERROR != SHUTDOWN).
     session.reset().expect("reset");
     session.push_audio(&tone(100)).expect("push");
 
-    // Retried failures (fail=2) leave every utterance intact.
+    // Some decodes fail: what decoded is kept, what failed is reported.
     let (engine, model) = engine_with_model("fake:fail=2:");
     let session = engine.open_session(&cfg_for(&model)).expect("open");
-    let mut audio = Vec::new();
-    for _ in 0..3 {
-        audio.extend(tone(1000));
-        audio.extend(silence(1600));
-    }
-    let resp = session.transcribe(&TranscribeRequest::from_f32(audio, RATE)).expect("transcribe");
-    assert_eq!(resp.utterances.len(), 3, "{resp:#?}");
+    let resp = session.transcribe(&three_utterances()).expect("transcribe");
+    // The first backend call succeeds, so utterance 1 always decodes.
+    assert!((1..=3).contains(&resp.utterances.len()), "{resp:#?}");
+    assert_eq!(resp.utterances[0].meta.utterance_id, 1, "{resp:#?}");
+    assert!(resp.utterances.iter().all(|u| !u.text.is_empty()), "{resp:#?}");
+    assert_eq!(resp.errors.is_empty(), resp.utterances.len() == 3, "an utterance is missing exactly when an ERROR says so: {resp:#?}");
+    assert!(resp.errors.iter().all(|e| matches!(e.error, Error::Backend { .. })), "{resp:#?}");
+    assert_eq!(resp.text, resp.utterances.iter().map(|u| u.text.as_str()).collect::<Vec<_>>().join(" "));
 }
 
 fn cfg_for(model: &parlance::Model) -> parlance::SessionConfig {

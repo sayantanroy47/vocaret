@@ -33,6 +33,14 @@ Faster
 
 Fixed
 
+- A session could stop for good with `PARLANCE_OVERRUN_REJECT`: every push
+  refused with `PARLANCE_ERR_OVERRUN` and no event ever arriving. It needed
+  the input buffer to be full at the moment the ingest thread resumed after
+  waiting for event room or for a decode worker, with no decode pending; the
+  thread then never looked at the buffer again. Seen under CPU load with a
+  caller that pushes faster than real time (a file, `Session::transcribe`).
+- The event queue could exceed `max_queued_events` by up to three events when
+  a decode was scheduled at the moment the ingest thread queued events.
 - A model file that was cut short (an interrupted download) could load and
   run on partly zeroed weights when the cut fell inside the last tensor. Both
   backends now refuse it with `PARLANCE_ERR_MODEL_INVALID`.

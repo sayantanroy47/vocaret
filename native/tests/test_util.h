@@ -259,13 +259,18 @@ inline parlance_session *open(parlance_engine *e, const parlance_session_config 
     return s;
 }
 
+// Pushes everything, waiting while the input buffer is full. A session that
+// refuses pushes for a minute has stalled: that fails the test here instead of
+// at the ctest timeout.
 inline void push_all(parlance_session *s, const std::vector<float> &a, size_t chunk = 1600) {
     for (size_t p = 0; p < a.size(); p += chunk) {
         size_t n = std::min(chunk, a.size() - p);
+        const double t_end = now_ms() + 60000;
         while (true) {
             parlance_status st = parlance_session_push_audio(s, a.data() + p, n);
             if (st == PARLANCE_OK) break;
             REQUIRE(st == PARLANCE_ERR_OVERRUN);
+            REQUIRE(now_ms() < t_end);
             sleep_ms(2);
         }
     }

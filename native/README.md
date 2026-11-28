@@ -903,7 +903,8 @@ init defaults, errors, model registry, async load), `test_dsp` (resampler,
 VAD, level, text, stabiliser, guard incl. trailing echo vs a spoken repeat), `test_lifecycle` (flows, reset in every
 state, cancel mid-decode, close < 50 ms during a 2 s decode, destroy with live
 sessions, events after destroy), `test_backpressure` (push wall time under
-load, flood without polling under REJECT and DROP_OLDEST, all-or-nothing,
+load, flood without polling under REJECT and DROP_OLDEST (the session
+continues whenever the queue is drained), all-or-nothing,
 utterance cap = commits, one FINAL with every word once), `test_partials`
 (stable prefix monotonic, sequence, one undelivered partial, coalescing, a
 long utterance with commits, languages), `test_notify` (edge trigger,
