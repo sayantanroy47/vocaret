@@ -132,6 +132,7 @@ const char *kind_name(int k) {
     case PARLANCE_EVENT_CANCELLED: return "cancelled";
     case PARLANCE_EVENT_OVERRUN: return "overrun";
     case PARLANCE_EVENT_ERROR: return "error";
+    case PARLANCE_EVENT_FLUSHED: return "flushed";
     default: return "unknown";
     }
 }
@@ -891,6 +892,7 @@ int cmd_stream(const Options &opts) {
                 break;
             }
             case 'F': parlance_session_finish(s); break;
+            case 'U': parlance_session_flush(s); break; // end the utterance now, keep listening
             case 'R':
                 parlance_session_reset(s);
                 live = false;

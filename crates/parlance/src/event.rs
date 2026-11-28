@@ -313,6 +313,9 @@ pub enum Event {
     Final(Transcript),
     /// `finish()` fully drained.
     Finished { meta: EventMeta },
+    /// Answers one `flush()`: the final of every utterance in the audio
+    /// pushed before that call came before this event.
+    Flushed { meta: EventMeta },
     /// `cancel()` took effect.
     Cancelled { meta: EventMeta },
     /// Audio was dropped (`OverrunPolicy::DropOldest`).
@@ -329,6 +332,7 @@ impl Event {
             Event::SpeechStart { meta, .. }
             | Event::SpeechEnd { meta, .. }
             | Event::Finished { meta }
+            | Event::Flushed { meta }
             | Event::Cancelled { meta }
             | Event::Overrun { meta, .. }
             | Event::Unknown { meta, .. } => *meta,
@@ -433,6 +437,7 @@ impl Event {
                 })
             }
             k if k == sys::PARLANCE_EVENT_FINISHED as i32 => Event::Finished { meta },
+            k if k == sys::PARLANCE_EVENT_FLUSHED as i32 => Event::Flushed { meta },
             k if k == sys::PARLANCE_EVENT_CANCELLED as i32 => Event::Cancelled { meta },
             k if k == sys::PARLANCE_EVENT_OVERRUN as i32 => Event::Overrun { meta, dropped_ms: ev.dropped_ms },
             k if k == sys::PARLANCE_EVENT_ERROR as i32 => {

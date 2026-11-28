@@ -758,6 +758,9 @@ extern "C" {
     pub fn parlance_session_finish(session: *mut parlance_session) -> parlance_status;
 }
 extern "C" {
+    pub fn parlance_session_flush(session: *mut parlance_session) -> parlance_status;
+}
+extern "C" {
     pub fn parlance_session_reset(session: *mut parlance_session) -> parlance_status;
 }
 extern "C" {
@@ -777,6 +780,7 @@ pub const PARLANCE_EVENT_FINISHED: parlance_event_kind = 5;
 pub const PARLANCE_EVENT_CANCELLED: parlance_event_kind = 6;
 pub const PARLANCE_EVENT_OVERRUN: parlance_event_kind = 7;
 pub const PARLANCE_EVENT_ERROR: parlance_event_kind = 8;
+pub const PARLANCE_EVENT_FLUSHED: parlance_event_kind = 9;
 pub const PARLANCE_EVENT_KIND_FORCE_32: parlance_event_kind = 2147483647;
 pub type parlance_event_kind = ::core::ffi::c_int;
 #[repr(C)]

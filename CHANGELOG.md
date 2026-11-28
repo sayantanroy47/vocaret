@@ -20,6 +20,13 @@ Added
   resampler, every struct-size check and session call sequences. Part of
   ctest; CI repeats it under ASan and UBSan with a changing seed.
 - `PARLANCE_TIMINGS=1` prints where each Parakeet decode spends its time.
+- "Final now": `parlance_session_flush` (`Session::flush` in Rust, `U` in
+  `parlance-cli stream`). The utterance in progress ends at the audio pushed
+  so far and its FINAL comes without the endpoint wait, for a push-to-talk
+  release or a send button. Every call is answered by a new `FLUSHED` event
+  (`Event::Flushed`), also when nothing was being said. The session keeps
+  listening in the same generation, so the transcript, the utterance ids and
+  the language continue, which `finish` + `reset` would discard.
 
 Faster
 

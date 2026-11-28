@@ -140,6 +140,8 @@ void Session::clear_work_locked() {
     live.reset();
     segq.clear();
     outstanding_finals = 0;
+    finals_done = 0;
+    flush_waits.clear(); // reset/cancel discard pending flushes with everything else
     reserved = 0;
 }
 
@@ -274,6 +276,22 @@ parlance_status Session::finish() {
     return PARLANCE_OK;
 }
 
+// Marks a point in the input: everything pushed so far. The ingest thread
+// reads up to it, ends the utterance in progress there and later queues
+// FLUSHED (ingest.cpp). Only the input lock is taken: never waits on a decode.
+parlance_status Session::flush() {
+    if (engine->is_shutdown()) return PARLANCE_ERR_SHUTDOWN;
+    {
+        InLock lk(*this);
+        if (!accepting) return PARLANCE_ERR_INVALID_STATE;
+        if (flushes_pending.load() >= kMaxPendingFlushes) return PARLANCE_ERR_OVERRUN;
+        flushes_pending.fetch_add(1);
+        in_flushes.push_back(pushed_samples);
+    }
+    engine->kick_ingest(shared_from_this());
+    return PARLANCE_OK;
+}
+
 parlance_status Session::reset() {
     if (engine->is_shutdown()) return PARLANCE_ERR_SHUTDOWN;
     {
@@ -299,6 +317,8 @@ parlance_status Session::reset() {
             in_q.clear();
             in_reserved = 0;
             in_dropped = 0;
+            in_flushes.clear();
+            flushes_pending.store(0);
             accepting = true;
             in_finishing = false;
             in_epoch = epoch;
@@ -331,6 +351,8 @@ parlance_status Session::cancel() {
             in_q.clear();
             in_reserved = 0;
             in_dropped = 0;
+            in_flushes.clear();
+            flushes_pending.store(0);
             accepting = false;
             in_finishing = false;
             in_epoch = epoch;

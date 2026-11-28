@@ -497,6 +497,28 @@ impl Session {
         self.call("Session::finish", |raw| unsafe { sys::parlance_session_finish(raw) })
     }
 
+    /// "Final now": what has been pushed so far is all there is to the
+    /// utterance in progress. For a push-to-talk key release or a send
+    /// button, where waiting for the endpoint silence only adds delay.
+    ///
+    /// The audio pushed before the call is processed to its end and an
+    /// utterance in progress there ends at that point: [`Event::SpeechEnd`],
+    /// then its [`Event::Final`], without the endpoint wait. Every call is
+    /// answered by one [`Event::Flushed`], queued after the final of every
+    /// utterance in that audio; it also comes when nothing was being said.
+    ///
+    /// The session keeps listening: audio pushed afterwards starts a new
+    /// utterance in the same generation (transcript, utterance ids, language
+    /// and carried context continue), unlike `finish` + `reset`.
+    ///
+    /// **Non-blocking**. [`Error::InvalidState`] after `finish` or `cancel`;
+    /// [`Error::Overrun`] while 16 earlier calls are unanswered. `reset` and
+    /// `cancel` discard pending flushes.
+    pub fn flush(&self) -> Result<()> {
+        // SAFETY: the handle is live during the counted call.
+        self.call("Session::flush", |raw| unsafe { sys::parlance_session_flush(raw) })
+    }
+
     /// Starts over on the same session and config: buffered audio, in-flight
     /// work and queued events are discarded, `generation` increments, state
     /// returns to listening. Valid in every state. **Non-blocking**.

@@ -350,8 +350,10 @@ holding the session mutex). `get_level` takes no lock: a seqlock with a
 bounded retry over individually atomic fields (wait-free; a racing read is at
 worst one publish stale). `finish`, `reset`, `cancel`, `set_context`, `close`
 only flip state under the session mutex, which no thread holds across
-inference. Only `poll` with a timeout, `load_model`, and `engine_destroy`
-block.
+inference. `flush` records a point in the input under the input lock alone:
+the ingest thread reads up to it, ends the utterance there, and queues
+FLUSHED once the FINALs sealed before the point are published. Only `poll`
+with a timeout, `load_model`, and `engine_destroy` block.
 
 **Lifetime.** Public handles wrap `std::shared_ptr`s; every session call
 copies the pointer at entry, so the objects it touches outlive the call.
@@ -905,7 +907,11 @@ state, cancel mid-decode, close < 50 ms during a 2 s decode, destroy with live
 sessions, events after destroy), `test_backpressure` (push wall time under
 load, flood without polling under REJECT and DROP_OLDEST (the session
 continues whenever the queue is drained), all-or-nothing,
-utterance cap = commits, one FINAL with every word once), `test_partials`
+utterance cap = commits, one FINAL with every word once), `test_flush`
+("final now": FINAL without the endpoint wait, FLUSHED after it and also
+with nothing in progress, back-to-back takes never merged, VAD off, flush
+then finish, the limit of 16 pending, reset discards, ten takes unpolled
+within the event cap), `test_partials`
 (stable prefix monotonic, sequence, one undelivered partial, coalescing, a
 long utterance with commits, languages), `test_notify` (edge trigger,
 immediate call, never after `set_notify(NULL)`/`close`, once on destroy),

@@ -89,6 +89,7 @@ void reset_ingest(Session &s, IngestState &is, uint64_t epoch, Engine &eng) {
     is.frames_consumed = 0;
     is.clock = 0;
     is.flushed = false;
+    is.cut_due = false;
     is.ring.clear();
     is.ring_cap = ms_to_samples(cfg.pre_roll_ms + cfg.min_speech_ms + kOnsetGapMs + 100 + kOnsetLookbackMs);
     // Utterance context: the ring also keeps the audio before an onset that
@@ -791,7 +792,9 @@ bool Engine::ingest_round(Session &s, const std::shared_ptr<Session> &sp) {
     uint64_t gap_in = 0;
     // Frames left from a round that was blocked (no event room, segment queue
     // full): this round finishes them and does not look at the input buffer.
-    const bool resumed = is.frames_consumed < is.frame_probs.size();
+    // The same while a flush() point waits for its utterance to be ended:
+    // nothing pushed after the point may be read before that.
+    const bool resumed = is.frames_consumed < is.frame_probs.size() || is.cut_due;
     if (!resumed) {
         is.frames.clear();
         is.frame_probs.clear();
@@ -799,6 +802,7 @@ bool Engine::ingest_round(Session &s, const std::shared_ptr<Session> &sp) {
         is.frames_consumed = 0;
         std::vector<float> &raw = is.scratch;
         bool finishing_input = false;
+        bool cut = false; // a flush() point is reached: nothing is read this round
         {
             InLock lk(s);
             if (s.in_epoch != epoch) return true; // reset/cancel raced; the next round resyncs
@@ -807,11 +811,24 @@ bool Engine::ingest_round(Session &s, const std::shared_ptr<Session> &sp) {
             // Owed until the OVERRUN event is queued below: a round that
             // returns early (VAD fallback) must not lose the report.
             is.gap_unreported += gap_in;
-            const size_t max_n = size_t(cfg.input_rate) * kRoundMs / 1000;
+            size_t max_n = size_t(cfg.input_rate) * kRoundMs / 1000;
+            if (!s.in_flushes.empty()) {
+                // Read up to the flush point, not across it. `front` is the
+                // index of the oldest buffered sample (dropped input moved it).
+                const uint64_t front = s.pushed_samples - s.in_q.size();
+                const uint64_t at = s.in_flushes.front();
+                if (at <= front) {
+                    s.in_flushes.pop_front();
+                    cut = true;
+                    max_n = 0;
+                } else {
+                    max_n = static_cast<size_t>(std::min<uint64_t>(max_n, at - front));
+                }
+            }
             raw.resize(std::min(max_n, s.in_q.size()));
             s.in_q.pop(raw.data(), raw.size());
-            input_left = s.in_q.size() > 0;
-            finishing_input = s.in_finishing && !input_left;
+            input_left = s.in_q.size() > 0 || !s.in_flushes.empty();
+            finishing_input = s.in_finishing && !input_left && !cut;
         }
         if (gap_in > 0) {
             // Dropped input (DROP_OLDEST) is a discontinuity: finish the
@@ -828,12 +845,19 @@ bool Engine::ingest_round(Session &s, const std::shared_ptr<Session> &sp) {
             is.pending_skip += gap16 - fill;
         }
         is.rs.process(raw.data(), raw.size(), is.staging);
-        if (finishing_input && !is.flushed) {
+        if (cut || (finishing_input && !is.flushed)) {
             is.rs.flush(is.staging);
-            is.flushed = true;
             // Pad the last partial frame so no pushed audio is lost.
             const size_t rem = is.staging.size() % size_t(is.frame);
             if (rem) is.staging.insert(is.staging.end(), size_t(is.frame) - rem, 0.0f);
+            if (cut) {
+                // The stream goes on: what is pushed next is a new start for
+                // the resampler (it follows a stop, not this audio).
+                is.rs.reset();
+                is.cut_due = true;
+            } else {
+                is.flushed = true;
+            }
         }
         const size_t F = size_t(is.frame);
         const size_t n_frames = is.staging.size() / F;
@@ -917,25 +941,69 @@ bool Engine::ingest_round(Session &s, const std::shared_ptr<Session> &sp) {
                 is.pending_skip = 0; // push-to-talk: the utterance just continues
             }
         }
-        if (all_consumed && !blocked && is.flushed && s.finishing && !s.ingest_drained && is.staging.empty()) {
-            bool can_finish = true;
-            if (is.in_utt && s.live) {
-                if (!can_queue(s, s.live->audio.size())) {
-                    can_finish = false;
-                    blocked = true;
-                } else {
-                    seal_utterance(s, is, s.live->audio.size(), fx);
+        // flush(): everything pushed before the call is applied. The
+        // utterance in progress ends here, as at an endpoint but without the
+        // silence; the session keeps listening.
+        if (all_consumed && !blocked && is.cut_due) {
+            if (s.event_room() < kIngestReserve) {
+                s.waiting_room = true;
+                blocked = true;
+            } else if (is.in_utt && s.live && !can_queue(s, s.live->audio.size())) {
+                blocked = true; // a worker taking a segment starts the next round
+            } else {
+                if (is.in_utt && s.live) {
+                    const LiveWindow &w = *s.live;
+                    size_t len = w.audio.size();
+                    if (cfg.vad_mode != PARLANCE_VAD_OFF && is.silence_started && is.last_speech_end > w.start_sample) {
+                        // Trailing silence: the window ends where an endpoint
+                        // would end it (and a speculative final of it holds).
+                        const uint64_t end = std::min<uint64_t>(is.last_speech_end + ms_to_samples(kTailMs), is.clock);
+                        len = std::min(len, static_cast<size_t>(end - w.start_sample));
+                    }
+                    seal_utterance(s, is, len, fx);
                 }
+                // An onset that was still being confirmed ends here too: what
+                // follows the flush is not its continuation.
+                is.speech_run = is.gap_run = 0;
+                is.cut_due = false;
+                s.flush_waits.push_back(s.finals_done + s.outstanding_finals);
             }
-            if (can_finish) {
-                s.ingest_drained = true;
-                if (s.outstanding_finals == 0 && s.state != PARLANCE_STATE_FINISHED) {
-                    EventSpec ev;
-                    ev.kind = PARLANCE_EVENT_FINISHED;
-                    ev.utterance_id = s.last_utt_id;
-                    emit(s, std::move(ev), fx);
-                    s.state = PARLANCE_STATE_FINISHED;
-                }
+        }
+        if (all_consumed && !blocked && is.flushed && s.finishing && !s.ingest_drained && is.staging.empty()) {
+            if (is.in_utt && s.live) {
+                if (!can_queue(s, s.live->audio.size())) blocked = true;
+                else seal_utterance(s, is, s.live->audio.size(), fx);
+            }
+            if (!blocked) s.ingest_drained = true;
+        }
+        // FLUSHED: once every FINAL of the audio before the flush is queued
+        // (the decode thread counts them and starts a round). FINISHED comes
+        // after the last FLUSHED; the decode thread queues it itself when no
+        // flush is pending.
+        while (!s.flush_waits.empty() && s.flush_waits.front() <= s.finals_done) {
+            if (s.event_room() == 0) {
+                s.waiting_room = true;
+                blocked = true;
+                break;
+            }
+            s.flush_waits.pop_front();
+            s.flushes_pending.fetch_sub(1);
+            EventSpec ev;
+            ev.kind = PARLANCE_EVENT_FLUSHED;
+            ev.utterance_id = s.last_utt_id;
+            emit(s, std::move(ev), fx);
+        }
+        if (s.finishing && s.ingest_drained && s.outstanding_finals == 0 && s.flush_waits.empty() &&
+            s.state != PARLANCE_STATE_FINISHED) {
+            if (s.event_room() == 0) {
+                s.waiting_room = true;
+                blocked = true;
+            } else {
+                EventSpec ev;
+                ev.kind = PARLANCE_EVENT_FINISHED;
+                ev.utterance_id = s.last_utt_id;
+                emit(s, std::move(ev), fx);
+                s.state = PARLANCE_STATE_FINISHED;
             }
         }
         request_partial(s, *this, fx);

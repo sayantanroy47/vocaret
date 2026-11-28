@@ -10,6 +10,7 @@ set(PARLANCE_FAKE_TESTS
     test_dsp
     test_lifecycle
     test_backpressure
+    test_flush
     test_partials
     test_notify
     test_stress

@@ -336,8 +336,8 @@ typedef enum parlance_vad_mode {
     PARLANCE_VAD_AUTO = 0,   /* Silero (built in, or vad_model_path); energy only where no Silero exists */
     PARLANCE_VAD_ENERGY = 1,
     PARLANCE_VAD_SILERO = 2, /* error at open only in builds without a Silero model */
-    /* No endpointing: everything pushed until finish() is one utterance
-     * (push-to-talk). Still cut at max_utterance_ms. */
+    /* No endpointing: everything pushed until finish() or flush() is one
+     * utterance (push-to-talk). Still cut at max_utterance_ms. */
     PARLANCE_VAD_OFF = 3,
     PARLANCE_VAD_MODE_FORCE_32 = 0x7fffffff
 } parlance_vad_mode;
@@ -547,6 +547,28 @@ PARLANCE_API parlance_status parlance_session_push_audio_i16(parlance_session *s
  * Afterwards push_audio fails with PARLANCE_ERR_INVALID_STATE until reset. */
 PARLANCE_API parlance_status parlance_session_finish(parlance_session *session);
 
+/* "Final now": what has been pushed so far is all there is to the utterance
+ * in progress. For a push-to-talk key release or a send button, where waiting
+ * for the endpoint silence only adds delay.
+ *
+ * The audio pushed before the call is processed to its end, and an utterance
+ * in progress there ends at that point: SPEECH_END, then its FINAL, without
+ * the endpoint_silence_ms wait. Every call is answered by one FLUSHED event,
+ * queued after the FINAL of every utterance in that audio; it also comes
+ * when nothing was being said, so a host can always wait for it.
+ *
+ * The session keeps listening. Audio pushed after the call starts a new
+ * utterance in the same generation: the transcript, the utterance ids, the
+ * language and the context carried between utterances all continue, which
+ * finish followed by reset would discard.
+ *
+ * Non-blocking. PARLANCE_ERR_INVALID_STATE after finish or cancel (until
+ * reset). PARLANCE_ERR_OVERRUN while 16 earlier calls are unanswered (poll
+ * their FLUSHED events). reset and cancel discard pending flushes: no
+ * FLUSHED comes for them. Speech too short to have started an utterance
+ * (min_speech_ms) is dropped, as at finish. */
+PARLANCE_API parlance_status parlance_session_flush(parlance_session *session);
+
 /* Start over on the same session and config: buffered audio, in-flight work
  * and queued events are discarded, `generation` increments, state returns to
  * LISTENING. Valid in every state. Non-blocking. */
@@ -580,6 +602,9 @@ typedef enum parlance_event_kind {
     PARLANCE_EVENT_CANCELLED = 6,    /* cancel() took effect */
     PARLANCE_EVENT_OVERRUN = 7,      /* audio was dropped; dropped_ms says how much */
     PARLANCE_EVENT_ERROR = 8,        /* `status` + `message`; the session stays usable unless status is SHUTDOWN */
+    /* Answers one parlance_session_flush call: the FINAL of every utterance in
+     * the audio pushed before that call has been queued before this event. */
+    PARLANCE_EVENT_FLUSHED = 9,
     PARLANCE_EVENT_KIND_FORCE_32 = 0x7fffffff
 } parlance_event_kind;
 

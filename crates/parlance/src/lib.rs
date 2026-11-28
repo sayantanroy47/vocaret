@@ -367,8 +367,10 @@ mod tests {
                 Event::Cancelled { meta: meta() },
                 Event::Overrun { meta: meta(), dropped_ms: 300 },
                 Event::Error(ErrorEvent { meta: meta(), error: Error::from_status(40, "gpu lost") }),
+                Event::Flushed { meta: meta() },
                 Event::Unknown { meta: meta(), kind: 77 },
             ];
+            assert_eq!(serde_json::to_value(&events[8]).unwrap()["type"], "flushed");
             for e in &events {
                 round_trip(e);
             }

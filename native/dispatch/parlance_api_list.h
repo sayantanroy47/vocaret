@@ -73,7 +73,8 @@
     X(parlance_status, parlance_session_set_notify, (parlance_session * session, parlance_notify_fn fn, void *user),   \
       (session, fn, user), PARLANCE_ERR_UNSUPPORTED)                                                                   \
     X(parlance_status, parlance_session_get_level, (parlance_session * session, parlance_level *out_level),            \
-      (session, out_level), PARLANCE_ERR_UNSUPPORTED)
+      (session, out_level), PARLANCE_ERR_UNSUPPORTED)                                                                  \
+    X(parlance_status, parlance_session_flush, (parlance_session * session), (session), PARLANCE_ERR_UNSUPPORTED)
 
 /* What an engine library exports (one symbol, parlance_variant_get). */
 #define PARLANCE_VARIANT_X(ret, name, params, args, fallback) ret(*name) params;

@@ -656,10 +656,15 @@ void Engine::publish_failed(Job &job) noexcept {
         if (job.kind == JobKind::Final) {
             if (!job.text_applied) {
                 put(job.spare_final);
-                if (s.outstanding_finals > 0) s.outstanding_finals--;
+                if (s.outstanding_finals > 0) {
+                    s.outstanding_finals--;
+                    s.finals_done++;
+                }
                 job.text_applied = true;
             }
-            if (s.finishing && s.ingest_drained && s.outstanding_finals == 0 && s.state != PARLANCE_STATE_FINISHED) {
+            // (With a flush pending, the ingest thread queues FLUSHED, then FINISHED.)
+            if (s.finishing && s.ingest_drained && s.outstanding_finals == 0 && s.flush_waits.empty() &&
+                s.state != PARLANCE_STATE_FINISHED) {
                 put(job.spare_finished);
                 s.state = PARLANCE_STATE_FINISHED;
             }
@@ -1586,9 +1591,15 @@ void Engine::publish(Job &job, JobResult &r) {
                               r.empty_reason.empty() ? "no text" : r.empty_reason.c_str());
             notify = s.enqueue(std::move(ev)) || notify;
             audio_ms_total_ += (g.start_sample + g.audio.size() - g.core_from) / kSamplesPerMs;
-            if (s.outstanding_finals > 0) s.outstanding_finals--;
+            if (s.outstanding_finals > 0) {
+                s.outstanding_finals--;
+                s.finals_done++; // a pending flush() waits for this count (ingest.cpp queues FLUSHED)
+            }
             job.text_applied = true; // FINAL queued and counted: a throw after this must not repeat it
-            if (s.finishing && s.ingest_drained && s.outstanding_finals == 0 && s.state != PARLANCE_STATE_FINISHED) {
+            // With a flush pending, FLUSHED comes first: the ingest thread
+            // (kicked below) queues it, then FINISHED.
+            if (s.finishing && s.ingest_drained && s.outstanding_finals == 0 && s.flush_waits.empty() &&
+                s.state != PARLANCE_STATE_FINISHED) {
                 EventSpec fin;
                 fin.kind = PARLANCE_EVENT_FINISHED;
                 fin.utterance_id = s.last_utt_id;

@@ -5,7 +5,7 @@
 //   GET  /api/events    server-sent events: every JSON line the CLI prints
 //   POST /api/audio     raw int16 LE mono 16 kHz PCM, about 100 ms per request
 //   POST /api/context   {"context": "draft before caret", "vocab": ["Redis", ...]}
-//   POST /api/control   {"cmd": "finish" | "reset" | "cancel"}
+//   POST /api/control   {"cmd": "finish" | "flush" | "reset" | "cancel"}
 //   POST /api/settings  {"cleanup": "fillers,repeats,...", "lang": "en"} (restarts the engine)
 //   GET  /api/info      paths and current settings
 //   GET  /samples/*.wav native/tests/samples
@@ -161,7 +161,7 @@ export function enginePlugin(): Plugin {
           }
           if (url === '/api/control' && req.method === 'POST') {
             const { cmd } = JSON.parse(String(await body(req)) || '{}');
-            const t = ({ finish: 'F', reset: 'R', cancel: 'C' } as Record<string, string>)[cmd];
+            const t = ({ finish: 'F', flush: 'U', reset: 'R', cancel: 'C' } as Record<string, string>)[cmd];
             if (!t) throw new Error(`unknown cmd ${cmd}`);
             frame(t);
             res.writeHead(204).end();

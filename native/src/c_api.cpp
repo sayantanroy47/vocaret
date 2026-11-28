@@ -578,6 +578,16 @@ PARLANCE_API parlance_status parlance_session_finish(parlance_session *session) 
     });
 }
 
+PARLANCE_API parlance_status parlance_session_flush(parlance_session *session) {
+    return guarded([&]() -> parlance_status {
+        if (!session) return report(PARLANCE_ERR_INVALID_ARGUMENT, "session is NULL");
+        parlance_status rc = std::shared_ptr<Session>(session->impl)->flush();
+        if (rc == PARLANCE_ERR_INVALID_STATE) return report(rc, "session does not accept audio (finished or cancelled; call reset)");
+        if (rc == PARLANCE_ERR_OVERRUN) return report(rc, "too many flushes are pending; poll their FLUSHED events first");
+        return report_status(rc);
+    });
+}
+
 PARLANCE_API parlance_status parlance_session_reset(parlance_session *session) {
     return guarded([&]() -> parlance_status {
         if (!session) return report(PARLANCE_ERR_INVALID_ARGUMENT, "session is NULL");

@@ -229,9 +229,17 @@ started, and keep replacing that region until `Finished`.
 | User action | Call | What follows |
 |---|---|---|
 | Stops dictating (button, hotkey) | `session.finish()` | The remaining audio is decoded, the last `Final` arrives, then `Finished` |
+| Releases a push-to-talk key, or presses Send in mid-sentence | `session.flush()` | "Final now": the utterance in progress ends at the audio pushed so far, its `Final` arrives without the endpoint wait, then `Flushed`. The take goes on: the next audio starts a new utterance and the transcript continues |
 | Aborts (Esc) | `session.cancel()` | In-flight work stops, `Cancelled` arrives, nothing more |
 | Starts a new take with the same settings | `session.reset()` | A new take begins; the transcript starts empty |
 | Closes the composer | drop the last `Session` handle (or `session.close()`) | Non-blocking; in-flight work is aborted; any task or thread waiting on events ends at once |
+
+`flush()` is always answered by one `Flushed`, also when nothing was being
+said, so a host can wait for it without knowing whether speech had started.
+For push-to-talk, open the session with `vad_mode: Off` (everything between
+press and release is the utterance), push while the key is down, call
+`flush()` on release and insert the text when `Flushed` arrives. `finish()` is
+still what ends the take.
 
 All of these return immediately and can be called from any thread. The event
 stream does not keep the session alive: when your last `Session` handle is

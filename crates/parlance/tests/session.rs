@@ -104,6 +104,54 @@ fn reset_starts_a_new_generation() {
 }
 
 #[test]
+fn flush_ends_the_utterance_now_and_keeps_listening() {
+    let (engine, model) = engine_with_model("fake:");
+    let mut cfg = session_config(&model);
+    cfg.partials = false;
+    cfg.endpoint_silence_ms = 3000; // an endpoint would need 3 s of silence
+    let session = engine.open_session(&cfg).expect("open");
+    let is_flushed = |e: &Event| matches!(e, Event::Flushed { .. });
+
+    // Nothing said yet: the flush is still answered.
+    session.flush().expect("flush");
+    let events = collect_until(&session, Duration::from_secs(10), is_flushed);
+    assert!(matches!(events.as_slice(), [Event::Flushed { .. }]), "{events:#?}");
+
+    // Mid-utterance: the final arrives without the endpoint wait, then Flushed.
+    let mut events = Vec::new();
+    push_paced(&session, &tone(1000), 100, Duration::ZERO, &mut events);
+    let started = Instant::now();
+    session.flush().expect("flush");
+    events.extend(collect_until(&session, Duration::from_secs(10), is_flushed));
+    assert!(started.elapsed() < Duration::from_millis(2000), "waited {:?}: {events:#?}", started.elapsed());
+    let first = finals(&events);
+    assert_eq!(first.len(), 1, "{events:#?}");
+    assert!(first[0].starts_with("the quick"), "{first:?}");
+    let pos = |want: fn(&Event) -> bool| events.iter().position(want).expect("event present");
+    assert!(pos(|e| matches!(e, Event::SpeechEnd { .. })) < pos(|e| matches!(e, Event::Final(_))), "{events:#?}");
+    assert!(matches!(events.last(), Some(Event::Flushed { .. })), "{events:#?}");
+    assert_eq!(session.level().expect("level").state, SessionState::Listening);
+
+    // The take goes on: next utterance, same generation, the transcript continues.
+    let mut events = Vec::new();
+    push_paced(&session, &tone(1000), 100, Duration::ZERO, &mut events);
+    session.flush().expect("flush");
+    events.extend(collect_until(&session, Duration::from_secs(10), is_flushed));
+    let second: Vec<_> = events.iter().filter_map(|e| if let Event::Final(t) = e { Some(t) } else { None }).collect();
+    assert_eq!(second.len(), 1, "{events:#?}");
+    assert_eq!(second[0].meta.utterance_id, 2);
+    assert_eq!(second[0].meta.generation, 0);
+    assert!(second[0].transcript.starts_with(&first[0]) && second[0].transcript.len() > first[0].len(), "{:?}", second[0]);
+
+    // Refused once the session takes no more audio.
+    session.finish().expect("finish");
+    assert!(matches!(session.flush(), Err(Error::InvalidState { .. })));
+    collect_until(&session, Duration::from_secs(10), is_finished);
+    session.reset().expect("reset");
+    session.flush().expect("flush after reset");
+}
+
+#[test]
 fn cancel_yields_cancelled_and_refuses_audio() {
     let (engine, model) = engine_with_model("fake:delay=200:");
     let session = engine.open_session(&session_config(&model)).expect("open");

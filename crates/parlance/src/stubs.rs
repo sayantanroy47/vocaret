@@ -118,6 +118,10 @@ extern "C" fn parlance_session_finish(s: *mut parlance_session) -> parlance_stat
     fail()
 }
 #[no_mangle]
+extern "C" fn parlance_session_flush(s: *mut parlance_session) -> parlance_status {
+    fail()
+}
+#[no_mangle]
 extern "C" fn parlance_session_reset(s: *mut parlance_session) -> parlance_status {
     fail()
 }

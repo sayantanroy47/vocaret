@@ -47,6 +47,7 @@ class Engine;
 struct ModelEntry;
 
 constexpr size_t kMaxQueuedSegments = 4; // queued (not started) commit/final segments per session
+constexpr int kMaxPendingFlushes = 16;   // flush() calls not yet answered by FLUSHED, per session
 constexpr uint32_t kSeamContextMs = 1000; // audio on each side of a cut that a segment decode also sees
 // kSeamContextMs, or PARLANCE_SEAM_CONTEXT_MS (diagnostic override, read once).
 uint32_t seam_context_ms();
@@ -246,6 +247,9 @@ struct IngestState {
     int frame = 320;
     uint64_t clock = 0;               // 16 kHz samples applied (session clock)
     bool flushed = false;             // resampler flushed after finish()
+    // A flush() point was reached: once the frames up to it are applied, the
+    // utterance in progress ends there. Until then no later input is read.
+    bool cut_due = false;
     std::vector<float> ring;          // recent audio for pre-roll
     size_t ring_cap = 0;
     // Endpointer.
@@ -275,6 +279,7 @@ public:
     // ---- public operations (called from c_api) ----
     parlance_status push(const float *samples, size_t n, const int16_t *samples_i16);
     parlance_status finish();
+    parlance_status flush();
     parlance_status reset();
     parlance_status cancel();
     parlance_status set_context(std::shared_ptr<const ContextSnapshot> ctx);
@@ -307,6 +312,10 @@ public:
     uint64_t in_epoch = 0;
     uint64_t in_dropped = 0;          // input samples dropped (DROP_OLDEST), not yet reported
     uint64_t pushed_samples = 0;      // accepted this generation
+    // flush() points, oldest first: the value of pushed_samples when each call
+    // was made (the ingest thread reads up to it, then ends the utterance).
+    std::deque<uint64_t> in_flushes;
+    std::atomic<int> flushes_pending{0}; // flush() calls whose FLUSHED is not queued yet
     LevelMeter meter;
     std::vector<float> conv;          // conversion buffer, one slice (bounded)
     LevelSnapshot level;
@@ -334,6 +343,11 @@ public:
     std::shared_ptr<Job> seg_inflight;
     std::shared_ptr<Job> part_inflight;
     uint32_t outstanding_finals = 0;
+    // flush(): FINALs published this generation, and for each flush point the
+    // ingest thread has passed, the count that must be reached before its
+    // FLUSHED is queued (the utterances sealed before the point). In order.
+    uint64_t finals_done = 0;
+    std::deque<uint64_t> flush_waits;
     uint32_t next_utt_id = 1;
     uint32_t last_utt_id = 0;
     std::string last_lang;

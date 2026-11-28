@@ -693,7 +693,7 @@ void fuzz_sessions(Rng &r, uint64_t iters) {
             auto take_event = [&](parlance_event *ev) {
                 ++events;
                 if (ev->kind == PARLANCE_EVENT_FINAL) ++finals;
-                FUZZ_CHECK(ev->kind >= PARLANCE_EVENT_SPEECH_START && ev->kind <= PARLANCE_EVENT_ERROR, "event kind");
+                FUZZ_CHECK(ev->kind >= PARLANCE_EVENT_SPEECH_START && ev->kind <= PARLANCE_EVENT_FLUSHED, "event kind");
                 FUZZ_CHECK(ev->text && utf8_valid(ev->text, std::strlen(ev->text)), "event text");
                 FUZZ_CHECK(ev->stable_bytes <= std::strlen(ev->text), "event stable_bytes");
                 if (ev->kind == PARLANCE_EVENT_PARTIAL || ev->kind == PARLANCE_EVENT_FINAL) {
@@ -713,7 +713,8 @@ void fuzz_sessions(Rng &r, uint64_t iters) {
             std::vector<int16_t> pcm16;
             for (uint32_t k = 0; k < ops; ++k) {
                 parlance_status os = PARLANCE_OK;
-                switch (r.below(13)) {
+                switch (r.below(14)) {
+                case 13: os = parlance_session_flush(s); break; // answered by FLUSHED, or refused: never stuck
                 case 12: { // a whole utterance: speech, then enough silence to end it, then listen
                     pcm = t::speechlike(0.6 + r.unit() * 0.9, static_cast<int>(sc.input_sample_rate ? sc.input_sample_rate : 16000));
                     const std::vector<float> quiet = t::silence(1.2, static_cast<int>(sc.input_sample_rate ? sc.input_sample_rate : 16000));

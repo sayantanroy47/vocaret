@@ -100,8 +100,8 @@ pub enum VadMode {
     Energy,
     /// Error at open if the engine has no VAD model.
     Silero,
-    /// No endpointing: everything pushed until `finish` is one utterance
-    /// (push-to-talk). Still cut at `max_utterance_ms`.
+    /// No endpointing: everything pushed until `finish` or `flush` is one
+    /// utterance (push-to-talk). Still cut at `max_utterance_ms`.
     Off,
 }
 

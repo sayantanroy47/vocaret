@@ -15,7 +15,7 @@ interface EngineWord {
 }
 interface EngineEvent {
   type: 'event';
-  kind: 'speech_start' | 'partial' | 'speech_end' | 'final' | 'finished' | 'cancelled' | 'overrun' | 'error';
+  kind: 'speech_start' | 'partial' | 'speech_end' | 'final' | 'finished' | 'flushed' | 'cancelled' | 'overrun' | 'error';
   utterance: number;
   text: string;
   verbatim_text?: string;

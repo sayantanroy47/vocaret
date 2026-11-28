@@ -14,8 +14,10 @@ built into the library, so no VAD file is needed.
 
 - One `Engine` per process loads models once (by id) and shares them across sessions.
 - A `Session` is one dictation stream. You push audio and pull `Event`s
-  (`SpeechStart`, `Partial`, `SpeechEnd`, `Final`, `Finished`, `Cancelled`,
-  `Overrun`, `Error`), and you can `finish`, `reset`, `cancel` or `close` it.
+  (`SpeechStart`, `Partial`, `SpeechEnd`, `Final`, `Finished`, `Flushed`,
+  `Cancelled`, `Overrun`, `Error`), and you can `finish`, `flush`, `reset`,
+  `cancel` or `close` it. `flush` is "final now": the utterance in progress
+  ends at the audio pushed so far and the session keeps listening.
 - `Engine`, `Session` and `Events` are `Send + Sync`.
 - **No runtime of its own:** the crate starts no async runtime and spawns no
   threads. The async `Stream` is driven by the library's notify hook, so it
@@ -204,7 +206,7 @@ core's loader thread.
 
 | Call | Blocks? |
 |---|---|
-| `push_audio`, `push_audio_i16`, `finish`, `reset`, `cancel`, `set_context`, `close` | No (copies and returns; never waits on inference) |
+| `push_audio`, `push_audio_i16`, `finish`, `flush`, `reset`, `cancel`, `set_context`, `close` | No (copies and returns; never waits on inference) |
 | `level()` | No, wait-free: just read it every animation frame. It decays to zero within about 100 ms when no audio arrives and is cleared on `finish`/`cancel`, so no UI-side timeout is needed |
 | `try_next_event()`, the `events()` stream | No |
 | `open_session`, dropping a `Session` | No (closing aborts in-flight work) |
