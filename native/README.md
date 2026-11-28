@@ -970,6 +970,27 @@ and `parlance_debug_detect_language()` (the pre-pass alone, used by
 `parlance-cli langid`). `--log-level debug` logs one line per decode
 (window, language, mean p, avg log-prob, no-speech, audio_ctx, passes, ms).
 
+`PARLANCE_TIMINGS=1` prints, for every Parakeet decode, where the time went
+(stderr): mel, encoder, joint network, predictor (graph build, allocation,
+compute) and token selection. `PARLANCE_PARAKEET_THREADPOOL=0` restores
+ggml's per-graph worker threads, `PARLANCE_PARAKEET_POLL=<0..100>` makes idle
+pool workers spin before they sleep (0, the default, is the measured best:
+spinning workers slowed decodes down as soon as other work competed for the
+cores), `PARLANCE_VOCAB_DEPTH_SCALE=<x>` scales the vocabulary boost with
+how much of a term is already matched (0 = flat, the default). Measured on
+the 36 developer sentences with scales 0.5 to 4: between 72 and 74 of 83
+terms and 9.3% to 10.3% word errors against 72 and 10.1% flat, in no order,
+and no change on 80 FLEURS clips given the same terms as unrelated
+vocabulary (5.5%). That is within the noise of a set this small, so the
+default stays flat.
+
+**Where a Parakeet decode spends its time** (i7-9700K, recommended model,
+a 6.7 s utterance, 4 threads): the encoder about 75%, the per-token loop
+about 25%: two small graphs per emitted token, 2.2 ms per token together
+(2.65 ms before the persistent thread pool; building and allocating those
+graphs is under 0.05 ms, the rest is arithmetic on quantised weights), mel
+features 1%. More decode threads do not help the token loop.
+
 ## Measurements
 
 i7-9700K (8 cores, no SMT), Windows 11, MSVC 19.40 Release, AVX2 baseline,

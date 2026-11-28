@@ -11,6 +11,7 @@ artifacts/
 .tools/
 target/
 native/build*/
+native/dist*/
 native/third_party/whisper.cpp/
 native/third_party/parakeet.cpp/
 native/third_party/transcribe.cpp/
