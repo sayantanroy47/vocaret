@@ -20,6 +20,20 @@ the three pieces you integrate and how they connect:
 The engine never opens an audio device, starts no async runtime and never
 blocks the caller on inference. You capture audio; it turns PCM into text.
 
+### What you need, by kind of host
+
+| Your application | Engine | UI |
+|---|---|---|
+| Rust (Tauri, a native Rust app) | the `parlance` crate, linked against a prebuilt install tree (`PARLANCE_LIB_DIR`) | optional: the npm packages in your webview |
+| C, C++, Swift, C#, anything with a C FFI | `include/parlance.h` and the libraries named in `lib/parlance-link.txt` | your own, or the npm packages in a webview |
+| Electron or another Node host | the C library behind an addon or a helper process you write (no Node binding ships here; `apps/demo` drives `parlance-cli stream` over stdin/stdout as an example) | the npm packages |
+| Web UI only, engine elsewhere | whatever runs the engine and forwards its events | the npm packages |
+
+The two halves are independent. The npm packages (`@parlance/mic-button`,
+`@parlance/composer`) contain no speech engine: they take the engine's state,
+level and events and render them. The crate and the C library contain no UI.
+Neither needs the other, and the model file is separate from both.
+
 Reference documentation, when you need more than this page:
 [crates/parlance/README.md](crates/parlance/README.md) (Rust API),
 [native/include/parlance.h](native/include/parlance.h) (the C contract),

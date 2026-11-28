@@ -208,10 +208,15 @@ extern "C" {
     struct parakeet_state_times {
         int64_t mel_us;
         int64_t encode_us;
-        int64_t decode_us; // prediction + joint graphs
+        int64_t decode_us; // joint network calls (build, allocate, compute, read logits)
         int64_t sample_us; // token selection
         int32_t n_encode;
         int32_t n_decode;
+        int64_t predict_us;         // prediction network calls, of which:
+        int64_t predict_build_us;   //   building the graph
+        int64_t predict_alloc_us;   //   allocating it in the scheduler
+        int64_t predict_compute_us; //   computing it
+        int32_t n_predict;
     };
     PARAKEET_API void parakeet_state_get_times(struct parakeet_state * state, struct parakeet_state_times * out);
     PARAKEET_API void parakeet_print_timings(struct parakeet_context * ctx);

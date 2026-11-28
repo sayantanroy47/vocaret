@@ -248,7 +248,16 @@ void fusion_filter(parakeet_context *, parakeet_state *, const parakeet_token *t
         for (size_t i = p; i < tail.size() && node >= 0; ++i) node = fu.child(node, static_cast<unsigned char>(tail[i]));
         if (node > 0) {
             const Fusion::Node &fn = fu.nodes[static_cast<size_t>(node)];
-            for (int32_t id : fn.pieces) boost(id, fu.boost);
+            // PARLANCE_VOCAB_DEPTH_SCALE (measurements): the boost grows with
+            // how much of the term is already matched, up to (1 + scale) at
+            // 12 bytes. 0 = flat, the default.
+            static const float depth_scale = [] {
+                const char *e = std::getenv("PARLANCE_VOCAB_DEPTH_SCALE");
+                return e ? static_cast<float>(std::atof(e)) : 0.0f;
+            }();
+            const size_t matched = tail.size() - std::min(tail.size(), p + sl);
+            const float depth = 1.0f + depth_scale * static_cast<float>(std::min<size_t>(matched, 12)) / 12.0f;
+            for (int32_t id : fn.pieces) boost(id, fu.boost * depth);
             for (int32_t id : fn.overflow)
                 if (id < n_vocab) logits[id] -= fu.boost; // "Dockerfil" + "er"
             if (fn.term_end) ended = node;
@@ -421,17 +430,22 @@ public:
 
         // PARLANCE_TIMINGS=1: where the time of each decode goes (stderr).
         static const bool timings = std::getenv("PARLANCE_TIMINGS") != nullptr;
-        parakeet_state_times tm0 = {0, 0, 0, 0, 0, 0}, tm1 = {0, 0, 0, 0, 0, 0};
+        parakeet_state_times tm0 = {}, tm1 = {};
         if (timings) parakeet_state_get_times(st, &tm0);
         const int rc = parakeet_full_with_state(ctx_, st, wp, p.samples, static_cast<int>(p.n_samples));
         if (timings) {
             parakeet_state_get_times(st, &tm1);
             std::fprintf(stderr,
                          "parakeet: %.2f s audio, %d threads (%d decode): mel %.1f ms, encode %.1f ms, "
-                         "predict+joint %.1f ms in %d steps, sampling %.1f ms, total %.1f ms%s\n",
+                         "joint %.1f ms in %d steps, predict %.1f ms in %d steps (build %.1f, alloc %.1f, compute %.1f), "
+                         "sampling %.1f ms, total %.1f ms%s\n",
                          double(p.n_samples) / 16000.0, wp.n_threads, wp.n_threads_decode,
                          double(tm1.mel_us - tm0.mel_us) / 1000.0, double(tm1.encode_us - tm0.encode_us) / 1000.0,
                          double(tm1.decode_us - tm0.decode_us) / 1000.0, int(tm1.n_decode - tm0.n_decode),
+                         double(tm1.predict_us - tm0.predict_us) / 1000.0, int(tm1.n_predict - tm0.n_predict),
+                         double(tm1.predict_build_us - tm0.predict_build_us) / 1000.0,
+                         double(tm1.predict_alloc_us - tm0.predict_alloc_us) / 1000.0,
+                         double(tm1.predict_compute_us - tm0.predict_compute_us) / 1000.0,
                          double(tm1.sample_us - tm0.sample_us) / 1000.0, now_ms() - t0,
                          wp.beam_size > 1 ? " (beam)" : "");
         }

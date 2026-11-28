@@ -8,6 +8,29 @@ release.
 
 ### Native engine
 
+Added
+
+- Run-time SIMD dispatch (`native/dispatch`): the engine built for AVX2 and
+  for SSE4.2 as self-contained shared libraries, and a loader a host links in
+  place of the engine. The loader picks a library from the CPU on the first
+  call, so one distribution starts on every x86-64 machine. The Rust crates
+  work through it unchanged.
+- A fuzzer (`native/tests/test_fuzz.cpp`): seeded random input for the text
+  helpers, the cleanup rules, vocabulary correction, the stabiliser, the
+  resampler, every struct-size check and session call sequences. Part of
+  ctest; CI repeats it under ASan and UBSan with a changing seed.
+- `PARLANCE_TIMINGS=1` prints where each Parakeet decode spends its time.
+
+Faster
+
+- Parakeet decodes reuse their thread pool and encoder scheduler instead of
+  creating threads for every graph and a scheduler for every new audio length
+  (the token loop is about 16% cheaper; a final decode about 5%).
+- On CPUs with performance and efficiency cores the default thread count uses
+  the performance cores when they are at least half of what all cores would
+  give (6P+8E: 6 threads instead of 8). Unchanged on other CPUs. Not yet
+  measured on hybrid hardware.
+
 Fixed
 
 - A model file that was cut short (an interrupted download) could load and
@@ -36,6 +59,8 @@ Fixed
 - Error paths that are not wrapped (`parlance_session_get_level`) could let an
   allocation failure cross the C boundary; a failed queue insert could leave a
   session that was never ingested again.
+- The language guess read past an empty score list when given no languages
+  (not reachable through the public API; found by the fuzzer).
 
 Text cleanup (on by default)
 
@@ -108,6 +133,12 @@ Changed
 - `MIC_PRESETS` is frozen.
 - README: eight option rows showed the wrong default (unescaped `|` in the
   type column); `setStyle` replaces all three layers.
+
+### Platforms
+
+- macOS arm64 (Metal and CPU-only) and macOS x64 build and pass the native
+  tests, the link check and the Rust tests in CI for the first time; so do
+  Linux x64 and Windows x64.
 
 ### Packaging
 

@@ -439,6 +439,12 @@ struct parakeet_state {
 
     std::vector<ggml_backend_t> backends;
 
+    // PARLANCE: a thread pool that lives as long as the state. Without one,
+    // ggml creates and destroys its worker threads for every graph it
+    // computes, and the decoder computes two small graphs per token.
+    ggml_threadpool_t threadpool = nullptr;
+    int threadpool_n_threads = 0;
+
     parakeet_sched sched_encode;
     parakeet_sched sched_decode;
 
@@ -2124,7 +2130,18 @@ static bool parakeet_ensure_encode_sched(
         return true;
     }
 
-    parakeet_sched_free(pstate.sched_encode);
+    // PARLANCE: the scheduler is kept when the length changes (upstream freed
+    // and rebuilt it here: a new scheduler, the encoder graph built once just
+    // to size it, and a fresh work buffer). In streaming every decode has a
+    // new length, so that was paid on every partial and every final. The
+    // encoder graph has the same nodes for every length; only tensor sizes
+    // differ, and ggml_backend_sched_alloc_graph (parakeet_encode_internal)
+    // re-reserves by itself when a length needs more memory than any before
+    // it. A shorter one fits in what is already there.
+    const bool reuse = pstate.sched_encode.sched != nullptr;
+    if (!reuse) {
+        parakeet_sched_free(pstate.sched_encode);
+    }
 
     const int32_t prev_n_audio_ctx = pstate.n_audio_ctx;
     pstate.n_audio_ctx = n_audio_ctx;
@@ -2141,6 +2158,11 @@ static bool parakeet_ensure_encode_sched(
             pstate.n_audio_ctx = prev_n_audio_ctx;
             return false;
         }
+    }
+
+    if (reuse) {
+        pstate.sched_encode_n_audio_ctx = n_audio_ctx;
+        return true;
     }
 
     const bool ok = parakeet_sched_graph_init(pstate.sched_encode, pstate.backends,
@@ -3521,6 +3543,10 @@ void parakeet_free_state(struct parakeet_state * state) {
             ggml_backend_free(backend);
         }
 
+        if (state->threadpool) { // PARLANCE: after the backends that used it
+            ggml_threadpool_free(state->threadpool);
+        }
+
         delete state;
     }
 }
@@ -3751,6 +3777,11 @@ void parakeet_state_get_times(struct parakeet_state * state, struct parakeet_sta
     out->sample_us = state->t_sample_us;
     out->n_encode  = state->n_encode;
     out->n_decode  = state->n_decode;
+    out->predict_us         = state->t_predict_us;
+    out->predict_build_us   = state->t_predict_build_us;
+    out->predict_alloc_us   = state->t_predict_alloc_us;
+    out->predict_compute_us = state->t_predict_compute_us;
+    out->n_predict          = state->n_predict;
 }
 
 void parakeet_print_timings(struct parakeet_context * ctx) {
@@ -3877,6 +3908,52 @@ static void parakeet_reset_state(struct parakeet_state * state) {
 
 }
 
+// PARLANCE: gives the state's CPU backend a persistent thread pool of at least
+// n_threads (the encoder's count; the per-token graphs use fewer of the same
+// threads). Workers do not spin between graphs (poll 0, PARLANCE_PARAKEET_POLL
+// to experiment): they sleep on a condition variable, so an idle or finished
+// decode costs no CPU. PARLANCE_PARAKEET_THREADPOOL=0 restores ggml's
+// per-graph threads.
+static void parakeet_ensure_threadpool(struct parakeet_state & pstate, int n_threads) {
+    static const bool enabled = [] {
+        const char * e = getenv("PARLANCE_PARAKEET_THREADPOOL");
+        return !(e && e[0] == '0');
+    }();
+    if (!enabled || n_threads <= 1) {
+        return;
+    }
+    if (pstate.threadpool && pstate.threadpool_n_threads >= n_threads) {
+        return;
+    }
+    for (auto & backend : pstate.backends) {
+        if (ggml_backend_is_cpu(backend)) {
+            ggml_backend_cpu_set_threadpool(backend, nullptr);
+        }
+    }
+    if (pstate.threadpool) {
+        ggml_threadpool_free(pstate.threadpool);
+        pstate.threadpool = nullptr;
+        pstate.threadpool_n_threads = 0;
+    }
+    struct ggml_threadpool_params tpp = ggml_threadpool_params_default(n_threads);
+    static const int poll = [] {
+        const char * e = getenv("PARLANCE_PARAKEET_POLL");
+        const int v = e ? atoi(e) : 0;
+        return v < 0 ? 0 : (v > 100 ? 100 : v);
+    }();
+    tpp.poll = (uint32_t) poll;
+    pstate.threadpool = ggml_threadpool_new(&tpp);
+    if (!pstate.threadpool) {
+        return; // ggml falls back to per-graph threads
+    }
+    pstate.threadpool_n_threads = n_threads;
+    for (auto & backend : pstate.backends) {
+        if (ggml_backend_is_cpu(backend)) {
+            ggml_backend_cpu_set_threadpool(backend, pstate.threadpool);
+        }
+    }
+}
+
 // Encode and decode the mel spectrogram already in state, without recomputing it.
 static int parakeet_chunk_with_state(
       struct parakeet_context   * ctx,
@@ -3896,6 +3973,8 @@ int parakeet_full_with_state(
     if (params.no_context) {
         parakeet_reset_state(state);
     }
+
+    parakeet_ensure_threadpool(*state, std::max(params.n_threads, params.n_threads_decode)); // PARLANCE
 
     if (n_samples > 0) {
         if (parakeet_pcm_to_mel_with_state(ctx, state, samples, n_samples, params.n_threads) != 0) {
