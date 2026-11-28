@@ -10,6 +10,20 @@ export const frames = async (n: number) => {
 };
 export const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * Waits, frame by frame, until `ok()` holds or `ms` have passed; returns
+ * whether it held. For anything that eases into place: a slow machine (CI)
+ * needs longer for the same animation than a fixed wait allows.
+ */
+export async function until(ok: () => boolean, ms = 4000): Promise<boolean> {
+  const end = performance.now() + ms;
+  while (performance.now() < end) {
+    if (ok()) return true;
+    await frame();
+  }
+  return ok();
+}
+
 /** A visible stage at the top-left of the test iframe (on-screen, so the loops run). */
 export function stage(): HTMLDivElement {
   document.body.style.margin = '0';

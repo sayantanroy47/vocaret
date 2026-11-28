@@ -16,6 +16,7 @@ import {
   pixels,
   stage,
   systemColour,
+  until,
   wait,
 } from './helpers';
 
@@ -87,8 +88,8 @@ describe('forced colours', () => {
     // Idle: the surface near the bottom edge is ButtonFace.
     expect(near(pixelAt(el, 20, 34), face, 10), `surface ${pixelAt(el, 20, 34)} vs ${face}`).toBe(true);
     el.state = 'listening';
-    await wait(500);
-    // Recording: the disc below the glyph is Highlight.
+    // Recording: the disc below the glyph is Highlight, once the state has eased in.
+    await until(() => near(pixelAt(el, 20, 32), hi, 10));
     expect(near(pixelAt(el, 20, 32), hi, 10), `disc ${pixelAt(el, 20, 32)} vs ${hi}`).toBe(true);
     // The hit-area button never paints over the canvas.
     expect(getComputedStyle(buttonOf(el)).backgroundColor).toBe('rgba(0, 0, 0, 0)');
@@ -96,12 +97,21 @@ describe('forced colours', () => {
 
   it('switches when the media feature changes on a mounted element', async () => {
     const el = mic({ size: '40', state: 'listening', preset: 'flat' });
-    await wait(400);
+    // Settled in the ordinary palette first (two equal samples a few frames apart).
+    let last = pixelAt(el, 20, 32);
+    await until(() => {
+      const now = pixelAt(el, 20, 32);
+      const same = now[3] > 250 && near(now, last, 1);
+      last = now;
+      return same;
+    });
+    await frames(4);
     const before = pixelAt(el, 20, 32);
     await emulate([{ name: 'forced-colors', value: 'active' }]);
-    await wait(100);
-    expect(near(pixelAt(el, 20, 32), systemColour('Highlight'), 10)).toBe(true);
-    expect(near(before, systemColour('Highlight'), 10)).toBe(false);
+    const hi = () => systemColour('Highlight');
+    await until(() => near(pixelAt(el, 20, 32), hi(), 10));
+    expect(near(pixelAt(el, 20, 32), hi(), 10), `disc ${pixelAt(el, 20, 32)} vs ${hi()}`).toBe(true);
+    expect(near(before, hi(), 10), `before ${before} vs ${hi()}`).toBe(false);
   });
 });
 
