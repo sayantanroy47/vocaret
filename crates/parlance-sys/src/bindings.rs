@@ -18,12 +18,25 @@ pub const PARLANCE_CLEANUP_SELF_CORRECTION: u32 = 8;
 pub const PARLANCE_CLEANUP_SPOKEN_PUNCTUATION: u32 = 16;
 pub const PARLANCE_CLEANUP_NUMBERS: u32 = 32;
 pub const PARLANCE_CLEANUP_SPOKEN_SYMBOLS: u32 = 64;
-pub const PARLANCE_CLEANUP_DEFAULT: u32 = 79;
+pub const PARLANCE_CLEANUP_COMMANDS: u32 = 128;
+pub const PARLANCE_CLEANUP_DEFAULT: u32 = 207;
 pub const PARLANCE_CLEANUP_OFF: u32 = 2147483648;
 pub const PARLANCE_ENDPOINT_OPEN_OFF: u32 = 4294967295;
 pub const PARLANCE_WORD_FLAG_VOCABULARY: u32 = 1;
 pub const PARLANCE_WORD_FLAG_UNCERTAIN: u32 = 2;
 pub const PARLANCE_WORD_FLAG_REMOVED: u32 = 4;
+pub const PARLANCE_COMMAND_NONE: u32 = 0;
+pub const PARLANCE_COMMAND_NEW_LINE: u32 = 1;
+pub const PARLANCE_COMMAND_NEW_PARAGRAPH: u32 = 2;
+pub const PARLANCE_COMMAND_UNDO: u32 = 3;
+pub const PARLANCE_COMMAND_REPLACE: u32 = 4;
+pub const PARLANCE_COMMAND_DELETE: u32 = 5;
+pub const PARLANCE_COMMAND_DELETE_LAST_WORD: u32 = 6;
+pub const PARLANCE_COMMAND_DELETE_LAST_SENTENCE: u32 = 7;
+pub const PARLANCE_COMMAND_BULLET_LIST: u32 = 8;
+pub const PARLANCE_COMMAND_NUMBERED_LIST: u32 = 9;
+pub const PARLANCE_COMMAND_SEND: u32 = 10;
+pub const PARLANCE_COMMAND_CLEAR: u32 = 11;
 pub const PARLANCE_JOIN_FIRST: u32 = 0;
 pub const PARLANCE_JOIN_SENTENCE: u32 = 1;
 pub const PARLANCE_JOIN_CONTINUE: u32 = 2;
@@ -841,6 +854,12 @@ pub struct parlance_event {
     pub join: u32,
     pub transcript_stable_bytes: u32,
     pub transcript: *const ::core::ffi::c_char,
+    pub command: u32,
+    pub reserved_cmd_: u32,
+    pub command_target: *const ::core::ffi::c_char,
+    pub command_replacement: *const ::core::ffi::c_char,
+    pub command_said: *const ::core::ffi::c_char,
+    pub word_originals: *const *const ::core::ffi::c_char,
 }
 #[test]
 fn bindgen_test_layout_parlance_event() {
@@ -848,7 +867,7 @@ fn bindgen_test_layout_parlance_event() {
     let ptr = UNINIT.as_ptr();
     assert_eq!(
         ::core::mem::size_of::<parlance_event>(),
-        120usize,
+        160usize,
         "Size of parlance_event"
     );
     assert_eq!(
@@ -970,6 +989,36 @@ fn bindgen_test_layout_parlance_event() {
         unsafe { ::core::ptr::addr_of!((*ptr).transcript) as usize - ptr as usize },
         112usize,
         "Offset of field: parlance_event::transcript"
+    );
+    assert_eq!(
+        unsafe { ::core::ptr::addr_of!((*ptr).command) as usize - ptr as usize },
+        120usize,
+        "Offset of field: parlance_event::command"
+    );
+    assert_eq!(
+        unsafe { ::core::ptr::addr_of!((*ptr).reserved_cmd_) as usize - ptr as usize },
+        124usize,
+        "Offset of field: parlance_event::reserved_cmd_"
+    );
+    assert_eq!(
+        unsafe { ::core::ptr::addr_of!((*ptr).command_target) as usize - ptr as usize },
+        128usize,
+        "Offset of field: parlance_event::command_target"
+    );
+    assert_eq!(
+        unsafe { ::core::ptr::addr_of!((*ptr).command_replacement) as usize - ptr as usize },
+        136usize,
+        "Offset of field: parlance_event::command_replacement"
+    );
+    assert_eq!(
+        unsafe { ::core::ptr::addr_of!((*ptr).command_said) as usize - ptr as usize },
+        144usize,
+        "Offset of field: parlance_event::command_said"
+    );
+    assert_eq!(
+        unsafe { ::core::ptr::addr_of!((*ptr).word_originals) as usize - ptr as usize },
+        152usize,
+        "Offset of field: parlance_event::word_originals"
     );
 }
 extern "C" {

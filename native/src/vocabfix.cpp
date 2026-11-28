@@ -252,6 +252,10 @@ int correct_vocabulary(std::vector<Word> &words, const std::vector<std::string> 
         }
         fill_norms(repl);
         const bool changed = current != best->text + punct;
+        if (changed) {
+            std::string heard = current.substr(0, current.size() - punct.size());
+            repl.front().original = heard;
+        }
         words.erase(words.begin() + static_cast<std::ptrdiff_t>(i),
                     words.begin() + static_cast<std::ptrdiff_t>(i + best_n));
         words.insert(words.begin() + static_cast<std::ptrdiff_t>(i), repl.begin(), repl.end());

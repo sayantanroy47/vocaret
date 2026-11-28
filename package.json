@@ -6,10 +6,11 @@
   "license": "UNLICENSED",
   "workspaces": [
     "packages/mic-button",
+    "packages/composer",
     "apps/demo"
   ],
   "scripts": {
-    "build": "npm run build -w @parlance/mic-button",
+    "build": "npm run build -w @parlance/mic-button -w @parlance/composer",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm test --workspaces --if-present",
     "demo": "npm run dev -w @parlance/demo",

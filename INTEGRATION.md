@@ -267,6 +267,35 @@ cfg.cleanup = Cleanup::Custom(CleanupFlags::DEFAULT.with_spoken_symbols(false));
 Also opt-in: `with_spoken_punctuation(true)` ("comma", "new line", "Komma",
 "neue Zeile") and `with_numbers(true)`.
 
+### Voice commands
+
+With the default cleanup, a command spoken as the last sentence of an
+utterance comes back in `Transcript::command` (C: `parlance_event.command`)
+and its words are not in `text` or `transcript`:
+
+| said | `CommandKind` | host does |
+|---|---|---|
+| "Replace X with Y." / "Change X to Y." | `Replace` (`target`, `replacement`) | find `target` in the draft loosely ("use state" is `useState`), replace it in the same identifier style |
+| "Delete X." | `Delete` (`target`) | remove it |
+| "Delete the last word / sentence." | `DeleteLastWord` / `DeleteLastSentence` | |
+| "New line." / "New paragraph." | `NewLine` / `NewParagraph` | insert a line break |
+| "Make that a list." / "... a numbered list." | `BulletList` / `NumberedList` | turn the take's text into list items |
+| "Scratch that." (on its own) | `Undo` | undo the previous dictation or command |
+| "Send it." / "Clear everything." | `Send` / `Clear` | |
+
+Insert `text` first, then apply the command. The engine does not know the
+draft, so applying it is the host's job; if a `Replace`/`Delete` target is
+not in the draft, dictate `command.said` instead ("Remove the feature flag."
+is often an instruction to the agent, not an edit). "Literally send it."
+dictates the words. Inline, "new line", "new paragraph" and "bullet point"
+between sentences become line breaks and `- ` items in `text`. A web host can
+use `packages/composer`, which does all of this for a `<textarea>`.
+
+Each `Word::original` (C: `word_originals`) is what was heard where a stage
+rewrote the word: "readies" for `Redis`, "source slash app" for
+`source/app`, or the words a self-correction replaced. Offer it as a
+one-click alternative.
+
 ### Shutting down
 
 Dropping the last `Engine` handle aborts decodes and joins the engine's

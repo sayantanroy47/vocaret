@@ -33,6 +33,8 @@ struct EventSpec {
     uint32_t join = 0;
     std::string transcript;
     uint32_t transcript_stable = 0;
+    uint32_t command = 0;
+    std::string command_target, command_replacement, command_said;
 };
 
 parlance_event *make_event(const EventSpec &spec, uint64_t sequence, uint32_t generation);

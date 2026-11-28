@@ -26,6 +26,7 @@ your capture ─▶ push_audio ─▶ [ resample ─▶ VAD ─▶ decode worker
 |---|---|---|
 | C++ core, C ABI | [native/](native/README.md), header [parlance.h](native/include/parlance.h) | Engine, sessions, VAD, streaming, vocabulary biasing. Statically linked. |
 | Rust | [crates/parlance](crates/parlance/README.md), `crates/parlance-sys` | Safe API, serde types, typed errors, runtime-agnostic `Stream`. Bindings are pregenerated. |
+| Composer | [packages/composer](packages/composer/README.md) | Binds a `<textarea>` to the engine: live dictation at the caret, voice commands applied to the draft, suggestion underlines with a popover. |
 | Mic button | [packages/mic-button](packages/mic-button/README.md) | `<parlance-mic>` web component: a pill that opens while recording, six visualisations, seven presets, every visual property configurable. Driven by the engine's state and level. |
 | Integration guide | [INTEGRATION.md](INTEGRATION.md) | How to embed the engine, the model and the mic button in a host application. |
 | Model | [models/README.md](models/README.md) | The one recommended model file, its sources, hashes and licence for mirroring, and what else was tested. |
@@ -53,12 +54,23 @@ your capture ─▶ push_audio ─▶ [ resample ─▶ VAD ─▶ decode worker
   are opt-in. The verbatim text stays available and removed words are flagged.
 - **Noise is dropped.** A short utterance where the model is unsure of every
   word (a breath, a keyboard, a voice in the background) produces no text.
+- **Voice commands.** A command spoken as a sentence of its own ("Replace X
+  with Y.", "Delete X.", "New line.", "Make that a list.", "Scratch that.",
+  "Send it.") is reported on the final instead of dictated; "new line" or
+  "bullet point" between sentences format the text. The host applies
+  commands to its draft (`packages/composer` does).
+- **Suggestions.** Every rewritten word carries what was heard ("readies" for
+  Redis, the words a self-correction replaced), for one-click alternatives.
 - **A running transcript.** Every event carries the joined, cleaned text of
   the whole take (settled part plus live tail), so a composer can simply
   display it; a pause in mid-sentence does not leave a stray full stop.
 - **Streaming on top of an offline model.** Partials within a few hundred
   milliseconds, the final decoded speculatively during the closing silence,
-  and a longer wait before cutting when the speaker is mid-sentence.
+  and a longer wait before cutting when the speaker is mid-sentence. Partials
+  decode only the unsettled tail of the utterance on a quarter of the
+  threads, so live text costs about half the CPU it did and does not grow
+  with sentence length; finals still decode the whole utterance on every
+  thread (same accuracy).
 - **No extra files.** The voice-activity model is compiled into the library.
 - **Sessions** can be finished, reset or cancelled; events are pulled, with an
   optional wake-up hook. Every call is safe from any thread.
@@ -119,10 +131,11 @@ npm install
 npm run demo                        # http://localhost:5181
 ```
 
-`apps/demo` is a chat composer with the `<parlance-mic>` button wired to the
-real engine: speak (click the mic or Alt+Space), watch partials stream in,
-and see each final with its join kind, what was heard, and per-word flags
-(vocabulary, unsure, removed). The sidebar holds the harness context
+`apps/demo` is a chat composer with the `<parlance-mic>` button and
+`@parlance/composer` wired to the real engine: speak (click the mic or
+Alt+Space), watch partials stream in, use voice commands, hover underlined
+words for suggestions, and see each final with its join kind, command, what
+was heard, and per-word flags (vocabulary, unsure, removed). The sidebar holds the harness context
 (vocabulary sent before each take), the cleanup switches, and test clips
 from `native/tests/samples` played into the live session at real time.
 

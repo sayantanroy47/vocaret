@@ -17,6 +17,7 @@ struct Word {
     int seg = 0;        // backend segment index (pause boundaries)
     uint32_t flags = 0; // PARLANCE_WORD_FLAG_*
     std::string norm;   // normalised form for comparisons
+    std::string original; // what was heard here before a stage rewrote it ("" = unchanged)
 };
 
 // Lower-cases (ASCII, Latin-1, Latin Extended-A, Greek, Cyrillic) and strips

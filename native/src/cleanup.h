@@ -12,6 +12,10 @@
 //                    parallel repair ("30 seconds, sorry, 60 seconds")
 //   spoken symbols   "src slash app dot tsx" -> "src/app.tsx", "dash dash
 //                    watch" -> "--watch", "dash m" -> "-m"
+//   commands         a last sentence that is a voice command ("Replace X with
+//                    Y.", "Make that a list.", "Send it.") is reported, not
+//                    dictated; "new line" / "new paragraph" / "bullet point"
+//                    between sentences become line breaks and list items
 //   spoken punct.    (opt-in) "comma", "new line"; "Komma", "neue Zeile"
 //   numbers          (opt-in) number words to digits, "percent" -> "%"
 //   hygiene          punctuation of removed words moved or dropped, no doubled
@@ -38,7 +42,9 @@ constexpr uint32_t kCleanSelfCorrection = 0x8;
 constexpr uint32_t kCleanSpokenPunctuation = 0x10;
 constexpr uint32_t kCleanNumbers = 0x20;
 constexpr uint32_t kCleanSpokenSymbols = 0x40;
-constexpr uint32_t kCleanDefault = kCleanFillers | kCleanRepeats | kCleanHygiene | kCleanSelfCorrection | kCleanSpokenSymbols;
+constexpr uint32_t kCleanCommands = 0x80;
+constexpr uint32_t kCleanDefault =
+    kCleanFillers | kCleanRepeats | kCleanHygiene | kCleanSelfCorrection | kCleanSpokenSymbols | kCleanCommands;
 // Rules whose decisions depend only on a word and its neighbours already
 // seen: safe for PARTIALs (their stable prefix never retracts).
 constexpr uint32_t kCleanPartialSafe = kCleanFillers | kCleanHygiene;
@@ -47,6 +53,10 @@ struct CleanupResult {
     std::vector<Word> kept; // the cleaned words (join_words gives the text)
     std::vector<Word> all;  // every input word in order; removed ones flagged
     bool changed = false;
+    // Voice command spoken as the last sentence (PARLANCE_COMMAND_*), its
+    // words removed from `kept`.
+    uint32_t command = 0;
+    std::string command_target, command_replacement, command_said;
 };
 
 // lang: ISO-639-1 of the utterance ("en", "de"; anything else gets only the

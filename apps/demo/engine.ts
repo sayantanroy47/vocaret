@@ -12,7 +12,8 @@
 //
 // Env: PARLANCE_CLI, PARLANCE_MODEL override the paths below.
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { existsSync, createReadStream } from 'node:fs';
+import { chmodSync, copyFileSync, createReadStream, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,6 +34,7 @@ export interface EngineSettings {
 
 export function enginePlugin(): Plugin {
   let proc: ChildProcessWithoutNullStreams | null = null;
+  let starts = 0;
   let pending = '';
   let ready: string | null = null;
   let settings: EngineSettings = { cleanup: 'default', lang: 'en' };
@@ -71,7 +73,16 @@ export function enginePlugin(): Plugin {
       return;
     }
     const args = ['stream', '--model', MODEL, '--words', '--lang', settings.lang, '--cleanup', settings.cleanup];
-    const p = spawn(CLI, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+    // Run a copy: Windows locks a running .exe, which would block rebuilding native/.
+    let exePath = CLI;
+    try {
+      exePath = join(tmpdir(), `parlance-cli-demo-${process.pid}-${++starts}${process.platform === 'win32' ? '.exe' : ''}`);
+      copyFileSync(CLI, exePath);
+      if (process.platform !== 'win32') chmodSync(exePath, 0o755);
+    } catch {
+      exePath = CLI; // the previous copy is still running: use the original
+    }
+    const p = spawn(exePath, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     proc = p;
     pending = '';
     console.log(`[parlance] ${CLI} ${args.join(' ')}`);

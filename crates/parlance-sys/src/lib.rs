@@ -117,7 +117,7 @@ mod tests {
         assert_eq!(PARLANCE_ERR_OVERRUN, 23);
         assert_eq!(PARLANCE_COMMIT_OFF, u32::MAX);
         assert_eq!(core::mem::size_of::<parlance_session_config>(), 144);
-        assert_eq!(core::mem::size_of::<parlance_event>(), 120);
+        assert_eq!(core::mem::size_of::<parlance_event>(), 160);
         assert_eq!(core::mem::size_of::<parlance_model_info>(), 160);
         assert_eq!(
             PARLANCE_CLEANUP_DEFAULT,
@@ -126,6 +126,7 @@ mod tests {
                 | PARLANCE_CLEANUP_HYGIENE
                 | PARLANCE_CLEANUP_SELF_CORRECTION
                 | PARLANCE_CLEANUP_SPOKEN_SYMBOLS
+                | PARLANCE_CLEANUP_COMMANDS
         );
         assert_eq!(PARLANCE_CLEANUP_SPOKEN_SYMBOLS, 0x40);
         assert_eq!(PARLANCE_CLEANUP_OFF, 0x8000_0000);

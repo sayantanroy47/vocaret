@@ -71,18 +71,24 @@ fn session_config_appended_fields_default_to_zero_and_null() {
     assert_eq!(core::mem::offset_of!(parlance_session_config, cleanup), 136);
     assert_eq!(core::mem::offset_of!(parlance_session_config, endpoint_open_silence_ms), 140);
     assert_eq!(v.struct_size as usize, 144);
-    assert_eq!(PARLANCE_CLEANUP_DEFAULT, 0x4F); // + self-correction, spoken symbols
+    assert_eq!(PARLANCE_CLEANUP_DEFAULT, 0xCF); // + self-correction, spoken symbols, commands
     assert_eq!(PARLANCE_CLEANUP_OFF, 0x8000_0000);
     assert_eq!(PARLANCE_ENDPOINT_OPEN_OFF, 0xFFFF_FFFF);
 }
 
 #[test]
 fn appended_event_and_model_info_layout() {
-    assert_eq!(core::mem::size_of::<parlance_event>(), 120);
+    assert_eq!(core::mem::size_of::<parlance_event>(), 160);
     assert_eq!(core::mem::offset_of!(parlance_event, verbatim_text), 96);
     assert_eq!(core::mem::offset_of!(parlance_event, join), 104);
     assert_eq!(core::mem::offset_of!(parlance_event, transcript_stable_bytes), 108);
     assert_eq!(core::mem::offset_of!(parlance_event, transcript), 112);
+    // Pass 8: voice commands and per-word originals.
+    assert_eq!(core::mem::offset_of!(parlance_event, command), 120);
+    assert_eq!(core::mem::offset_of!(parlance_event, command_target), 128);
+    assert_eq!(core::mem::offset_of!(parlance_event, command_replacement), 136);
+    assert_eq!(core::mem::offset_of!(parlance_event, command_said), 144);
+    assert_eq!(core::mem::offset_of!(parlance_event, word_originals), 152);
     assert_eq!(core::mem::size_of::<parlance_model_info>(), 160);
     assert_eq!((PARLANCE_JOIN_FIRST, PARLANCE_JOIN_SENTENCE, PARLANCE_JOIN_CONTINUE), (0, 1, 2));
     assert_eq!(PARLANCE_WORD_FLAG_REMOVED, 0x4);

@@ -330,6 +330,15 @@ final of the take, in `join`:
 If you build text from `text` yourself instead of using `transcript`, follow
 `join`. Values newer than this crate arrive as `Join::Unknown(n)`.
 
+**Commands.** A final whose last sentence was a voice command ("Replace X
+with Y.", "New line.", "Make that a list.", "Scratch that.", "Send it.") has
+`command: Some(Command { kind, target, replacement, said })`; those words are
+not in `text`. Insert `text`, then apply the command to your draft; when a
+`Replace`/`Delete` target is not in the draft, insert `said` instead. See
+[INTEGRATION.md](../../INTEGRATION.md#voice-commands). `CleanupFlags::commands`
+turns this off. `Word::original` holds what was heard where a stage rewrote a
+word, for one-click alternatives.
+
 ## Voice activity and endpointing
 
 Silero v6.2.0 is compiled into the library. `VadMode::Auto` (the default) uses

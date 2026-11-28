@@ -198,6 +198,10 @@ struct Job {
 
     JobKind kind = JobKind::Partial;
     std::shared_ptr<class Session> session;
+    // Tail partial (decode.cpp): the window starts after the beginning of the
+    // live window; stable words ending by this utterance-relative time are
+    // kept and the decode supplies the words after it. -1 = whole window.
+    int32_t tail_keep_ms = -1;
     std::shared_ptr<BackendModel> model;
     std::shared_ptr<UttText> tr;
     uint64_t epoch = 0;

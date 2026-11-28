@@ -1,0 +1,21 @@
+{
+  "name": "@parlance/composer",
+  "version": "0.1.0",
+  "description": "Binds a textarea to the Parlance engine: live dictation at the caret, voice commands (replace, delete, new line, lists, scratch that, send it) and suggestion underlines for words the engine was unsure of or rewrote. Zero runtime dependencies.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "sideEffects": false,
+  "files": ["dist"],
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  }
+}

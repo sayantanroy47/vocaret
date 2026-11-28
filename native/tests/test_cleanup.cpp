@@ -438,6 +438,89 @@ void test_noise() {
     CHECK(!f[0].text.empty());
 }
 
+// Voice commands: only a whole last sentence is one; its words leave the text.
+void test_commands() {
+    struct C {
+        const char *lang, *in, *text;
+        uint32_t command;
+        const char *target, *replacement;
+    };
+    const C cases[] = {
+        {"en", "Replace use state with use reducer.", "", PARLANCE_COMMAND_REPLACE, "use state", "use reducer"},
+        {"en", "Change the cache to Redis.", "", PARLANCE_COMMAND_REPLACE, "cache", "Redis"},
+        {"en", "Use the cache for sessions. Replace cache with Redis.", "Use the cache for sessions.", PARLANCE_COMMAND_REPLACE, "cache", "Redis"},
+        {"en", "Swap staging for production.", "", PARLANCE_COMMAND_REPLACE, "staging", "production"},
+        {"en", "Delete the word quickly.", "", PARLANCE_COMMAND_DELETE, "quickly", ""},
+        {"en", "Delete the last word.", "", PARLANCE_COMMAND_DELETE_LAST_WORD, "", ""},
+        {"en", "Remove the last sentence.", "", PARLANCE_COMMAND_DELETE_LAST_SENTENCE, "", ""},
+        {"en", "New line.", "", PARLANCE_COMMAND_NEW_LINE, "", ""},
+        {"en", "New paragraph.", "", PARLANCE_COMMAND_NEW_PARAGRAPH, "", ""},
+        {"en", "Scratch that.", "", PARLANCE_COMMAND_UNDO, "", ""},
+        {"en", "Ship it today. Scratch that.", "", 0, "", ""}, // within one utterance: just drop the sentence
+        {"en", "Run the tests, update the changelog and ping the planner. Make that a numbered list.",
+         "Run the tests, update the changelog and ping the planner.", PARLANCE_COMMAND_NUMBERED_LIST, "", ""},
+        {"en", "Make it a bulleted list.", "", PARLANCE_COMMAND_BULLET_LIST, "", ""},
+        {"en", "Looks good. Send it.", "Looks good.", PARLANCE_COMMAND_SEND, "", ""},
+        {"en", "Clear everything.", "", PARLANCE_COMMAND_CLEAR, "", ""},
+        // dictation, not commands
+        {"en", "We should send it after review.", "We should send it after review.", 0, "", ""},
+        {"en", "Send it. And then wait for review.", "Send it. And then wait for review.", 0, "", ""},
+        {"en", "Literally send it.", "Send it.", 0, "", ""},
+        {"en", "Please replace the old logo with the new one on the landing page.",
+         "Please replace the old logo with the new one on the landing page.", 0, "", ""},
+        // inline formatting between sentences
+        {"en", "First point. New line. Second point.", "First point.\nSecond point.", 0, "", ""},
+        {"en", "Intro. New paragraph. Details follow.", "Intro.\n\nDetails follow.", 0, "", ""},
+        {"en", "Todo bullet point fix the tests bullet point update the changelog", "Todo\n- Fix the tests\n- Update the changelog", 0, "", ""},
+        {"en", "We launched a new line of laptops.", "We launched a new line of laptops.", 0, "", ""},
+        // German
+        {"de", "Ersetze Redis durch Postgres.", "", PARLANCE_COMMAND_REPLACE, "Redis", "Postgres"},
+        {"de", "Neue Zeile.", "", PARLANCE_COMMAND_NEW_LINE, "", ""},
+        {"de", "Das passt. Abschicken.", "Das passt.", PARLANCE_COMMAND_SEND, "", ""},
+    };
+    int failed = 0;
+    for (const C &c : cases) {
+        const parlance::CleanupResult r = parlance::cleanup_words(make_words(c.in), parlance::kCleanDefault, c.lang);
+        const std::string got = parlance::join_words(r.kept);
+        if (got != c.text || r.command != c.command || r.command_target != c.target ||
+            r.command_replacement != c.replacement) {
+            std::fprintf(stderr, "[%s] '%s'\n   got      '%s' cmd %u '%s' -> '%s'\n   expected '%s' cmd %u '%s' -> '%s'\n",
+                         c.lang, c.in, got.c_str(), r.command, r.command_target.c_str(), r.command_replacement.c_str(),
+                         c.text, c.command, c.target, c.replacement);
+            ++failed;
+        }
+        if (r.command) CHECK(!r.command_said.empty());
+    }
+    std::printf("commands: %zu cases, %d failed\n", sizeof(cases) / sizeof(cases[0]), failed);
+    CHECK(failed == 0);
+    // Commands off: everything is dictation.
+    const auto off = parlance::cleanup_words(make_words("Send it."), parlance::kCleanDefault & ~parlance::kCleanCommands, "en");
+    CHECK(off.command == 0 && parlance::join_words(off.kept) == "Send it.");
+}
+
+// What was heard where a stage rewrote a word, for one-click alternatives.
+void test_originals() {
+    auto originals = [](const char *in, uint32_t mask) {
+        std::string out;
+        for (const auto &w : parlance::cleanup_words(make_words(in), mask, "en").kept)
+            if (!w.original.empty()) out += (out.empty() ? "" : " | ") + w.text + " <- " + w.original;
+        return out;
+    };
+    auto expect = [](const std::string &got, const char *want) {
+        if (got != want) std::fprintf(stderr, "originals: got '%s' expected '%s'\n", got.c_str(), want);
+        CHECK(got == want);
+    };
+    expect(originals("Move it to Redis, no wait, actually Postgres.", parlance::kCleanDefault),
+           "Postgres. <- Redis, no wait, actually Postgres");
+    expect(originals("Open source slash app dot tsx.", parlance::kCleanDefault), "source/app.tsx. <- source slash app dot tsx");
+    std::vector<parlance::Word> w = make_words("Move the data to post grace today.");
+    parlance::correct_vocabulary(w, {"Postgres"});
+    std::string got;
+    for (const auto &x : w)
+        if (!x.original.empty()) got = x.text + " <- " + x.original;
+    expect(got, "Postgres <- post grace");
+}
+
 // The session re-runs the previous FINAL with one that opens with a
 // correction cue; only strong cues that may cross sentences qualify.
 void test_correction_cue() {
@@ -481,5 +564,7 @@ int main() {
     test_vocabulary();
     test_correction_across_utterances();
     test_noise();
+    test_commands();
+    test_originals();
     return t::finish("test_cleanup");
 }

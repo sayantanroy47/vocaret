@@ -452,6 +452,12 @@ bool repair_once(std::vector<Tok> &t, const std::string &lang) {
 
         const bool cap = sentence_start(t, k[from]) && is_capitalized(T(from).core);
         const bool y_was_initial = is_sentence_end(T(y - 1).trail);
+        {
+            std::string heard;
+            for (size_t b = from; b <= y; ++b)
+                heard += (b > from ? " " : "") + T(b).lead + T(b).core + (b < y ? T(b).trail : std::string());
+            T(y).w.original = heard;
+        }
         for (size_t b = from; b < y; ++b) T(b).removed = true;
         const int p = prev_kept(t, k[y]);
         if (p >= 0 && t[static_cast<size_t>(p)].trail == ",") t[static_cast<size_t>(p)].trail.clear();
@@ -559,8 +565,11 @@ void rule_spoken_symbols(std::vector<Tok> &t) {
         if (mode == SymMode::Flag) glue_left = false;
         else if (mode == SymMode::Dash) glue_left = left_ok && chars.size() == 1 && right.core.size() > 1;
 
+        std::string heard = glue_left ? (left->w.original.empty() ? left->core : left->w.original) : std::string();
+        for (size_t b = a; b <= j; ++b) heard += (heard.empty() ? "" : " ") + T(b).core;
         for (size_t b = a; b < j; ++b) T(b).removed = true;
         if (glue_left) {
+            left->w.original = heard;
             left->core += chars + right.core;
             left->trail = right.trail;
             left->w.t1_ms = right.w.t1_ms;
@@ -569,6 +578,7 @@ void rule_spoken_symbols(std::vector<Tok> &t) {
             right.removed = true;
         } else {
             right.core = chars + right.core;
+            right.w.original = heard;
             if (T(a).w.t0_ms >= 0) right.w.t0_ms = T(a).w.t0_ms;
             right.w.conf = std::min(conf, right.w.conf);
             right.norm = normalize_text(right.core);
@@ -818,6 +828,222 @@ void rule_hygiene(std::vector<Tok> &t, bool first_was_cap) {
     }
 }
 
+// ------------------------------------------------------------ commands ----
+//
+// A sentence is a command only if the whole sentence is one, and only the
+// last sentence of an utterance is: "We should send it after review." stays
+// dictation, "...after review. Send it." sends. "Literally send it." dictates
+// the words.
+
+struct CommandMatch {
+    uint32_t kind = 0;
+    std::vector<size_t> target, replacement; // positions in the sentence
+};
+
+bool seq_is(const std::vector<std::string> &w, std::initializer_list<const char *> p) {
+    if (w.size() != p.size()) return false;
+    size_t i = 0;
+    for (const char *x : p)
+        if (w[i++] != x) return false;
+    return true;
+}
+bool any_of_words(const std::string &w, std::initializer_list<const char *> p) {
+    for (const char *x : p)
+        if (w == x) return true;
+    return false;
+}
+
+CommandMatch match_command(const std::vector<std::string> &w, const std::string &lang) {
+    CommandMatch m;
+    const size_t n = w.size();
+    if (n == 0) return m;
+    auto set = [&](uint32_t k) {
+        m.kind = k;
+        return m;
+    };
+    if (lang == "de") {
+        if (seq_is(w, {"neue", "zeile"}) || seq_is(w, {"nächste", "zeile"})) return set(PARLANCE_COMMAND_NEW_LINE);
+        if (seq_is(w, {"neuer", "absatz"})) return set(PARLANCE_COMMAND_NEW_PARAGRAPH);
+        if (seq_is(w, {"rückgängig"}) || seq_is(w, {"vergiss", "das"}) || seq_is(w, {"streich", "das"}) ||
+            seq_is(w, {"lösch", "das"}) || seq_is(w, {"lösche", "das"}))
+            return set(PARLANCE_COMMAND_UNDO);
+        if (seq_is(w, {"abschicken"}) || seq_is(w, {"absenden"}) || seq_is(w, {"senden"}) ||
+            seq_is(w, {"schick", "es", "ab"}) || seq_is(w, {"schicke", "es", "ab"}))
+            return set(PARLANCE_COMMAND_SEND);
+        if (seq_is(w, {"lösche", "alles"}) || seq_is(w, {"alles", "löschen"})) return set(PARLANCE_COMMAND_CLEAR);
+        if ((w[0] == "mach" || w[0] == "mache") && (w.back() == "liste" || w.back() == "aufzählung"))
+            return set(n >= 2 && w[n - 2] == "nummerierte" ? PARLANCE_COMMAND_NUMBERED_LIST : PARLANCE_COMMAND_BULLET_LIST);
+        if ((w[0] == "ersetze" || w[0] == "ändere") && n >= 4) {
+            const bool ersetze = w[0] == "ersetze";
+            for (size_t i = 2; i + 1 < n; ++i)
+                if (ersetze ? any_of_words(w[i], {"durch", "mit"}) : any_of_words(w[i], {"zu", "in"})) {
+                    for (size_t k = 1; k < i; ++k) m.target.push_back(k);
+                    for (size_t k = i + 1; k < n; ++k) m.replacement.push_back(k);
+                    return set(PARLANCE_COMMAND_REPLACE);
+                }
+        }
+        if ((w[0] == "lösche" || w[0] == "entferne") && n >= 2 && n <= 6) {
+            for (size_t k = 1; k < n; ++k) m.target.push_back(k);
+            return set(PARLANCE_COMMAND_DELETE);
+        }
+        return m;
+    }
+    // English
+    if (seq_is(w, {"new", "line"}) || seq_is(w, {"next", "line"}) || seq_is(w, {"line", "break"}))
+        return set(PARLANCE_COMMAND_NEW_LINE);
+    if (seq_is(w, {"new", "paragraph"}) || seq_is(w, {"next", "paragraph"})) return set(PARLANCE_COMMAND_NEW_PARAGRAPH);
+    if (seq_is(w, {"scratch", "that"}) || seq_is(w, {"scratch", "this"}) || seq_is(w, {"strike", "that"}) ||
+        seq_is(w, {"undo"}) || seq_is(w, {"undo", "that"}) || seq_is(w, {"never", "mind"}) ||
+        seq_is(w, {"nevermind"}) || seq_is(w, {"delete", "that"}) || seq_is(w, {"remove", "that"}))
+        return set(PARLANCE_COMMAND_UNDO);
+    if (seq_is(w, {"send", "it"}) || seq_is(w, {"send", "that"}) || seq_is(w, {"send"}) || seq_is(w, {"submit"}) ||
+        seq_is(w, {"submit", "it"}) || seq_is(w, {"send", "the", "message"}) || seq_is(w, {"send", "it", "now"}))
+        return set(PARLANCE_COMMAND_SEND);
+    if (n >= 2 && n <= 4 && any_of_words(w[0], {"clear", "delete", "erase"}) &&
+        (seq_is(std::vector<std::string>(w.begin() + 1, w.end()), {"everything"}) ||
+         seq_is(std::vector<std::string>(w.begin() + 1, w.end()), {"all"}) ||
+         seq_is(std::vector<std::string>(w.begin() + 1, w.end()), {"it", "all"}) ||
+         seq_is(std::vector<std::string>(w.begin() + 1, w.end()), {"the", "draft"}) ||
+         seq_is(std::vector<std::string>(w.begin() + 1, w.end()), {"the", "message"}) ||
+         seq_is(std::vector<std::string>(w.begin() + 1, w.end()), {"the", "whole", "thing"})))
+        return set(PARLANCE_COMMAND_CLEAR);
+    // "make that a (bulleted | numbered) list", "turn it into a list", "bullet that", "number that"
+    if (n >= 3 && any_of_words(w[0], {"make", "turn", "format"}) && any_of_words(w[1], {"that", "this", "it"}) &&
+        w.back() == "list" && n <= 7) {
+        bool numbered = false;
+        for (const auto &x : w) numbered = numbered || x == "numbered" || x == "ordered";
+        return set(numbered ? PARLANCE_COMMAND_NUMBERED_LIST : PARLANCE_COMMAND_BULLET_LIST);
+    }
+    if (seq_is(w, {"make", "a", "list"}) || seq_is(w, {"bullet", "that"}) || seq_is(w, {"bullet", "this"}))
+        return set(PARLANCE_COMMAND_BULLET_LIST);
+    if (seq_is(w, {"make", "a", "numbered", "list"}) || seq_is(w, {"number", "that"}) || seq_is(w, {"number", "this"}))
+        return set(PARLANCE_COMMAND_NUMBERED_LIST);
+    if (n >= 3 && n <= 5 && any_of_words(w[0], {"delete", "remove", "erase"}) && w.back() == "word" &&
+        std::find(w.begin(), w.end(), "last") != w.end())
+        return set(PARLANCE_COMMAND_DELETE_LAST_WORD);
+    if (n >= 3 && n <= 5 && any_of_words(w[0], {"delete", "remove", "erase"}) && w.back() == "sentence" &&
+        std::find(w.begin(), w.end(), "last") != w.end())
+        return set(PARLANCE_COMMAND_DELETE_LAST_SENTENCE);
+    // "replace X with Y", "swap X for Y", "change X to Y"
+    if (n >= 4 && any_of_words(w[0], {"replace", "swap", "change"})) {
+        const bool change = w[0] == "change";
+        for (size_t i = 2; i + 1 < n; ++i)
+            if (change ? any_of_words(w[i], {"to", "into"}) : any_of_words(w[i], {"with", "by", "for"})) {
+                size_t from = 1;
+                if (w[1] == "the" && i > 2) from = 2; // "replace the cache with Redis"
+                if (w[from] == "word" && i > from + 1) ++from; // "replace the word X with Y"
+                for (size_t k = from; k < i; ++k) m.target.push_back(k);
+                for (size_t k = i + 1; k < n; ++k) m.replacement.push_back(k);
+                return set(PARLANCE_COMMAND_REPLACE);
+            }
+    }
+    // "delete X", "remove the word X" (short: a long sentence starting with
+    // "remove" is dictation)
+    if (n >= 2 && n <= 6 && any_of_words(w[0], {"delete", "remove", "erase"})) {
+        size_t from = 1;
+        if (w[1] == "the" && n > 2) from = 2;
+        if (w[from] == "word" && n > from + 1) ++from;
+        for (size_t k = from; k < n; ++k) m.target.push_back(k);
+        return set(PARLANCE_COMMAND_DELETE);
+    }
+    return m;
+}
+
+// Inline formatting between sentences: "...first point. New line. Second
+// point." / "bullet point fix the tests bullet point update the changelog".
+struct FormatWord {
+    std::initializer_list<const char *> words;
+    const char *sep;  // separator before the next word
+    bool bullet;      // the next word starts a "- " item
+};
+
+void rule_commands(std::vector<Tok> &t, const std::string &lang, CleanupResult &r) {
+    std::vector<int> k;
+    for (int i = 0; i < static_cast<int>(t.size()); ++i)
+        if (!t[static_cast<size_t>(i)].removed && !t[static_cast<size_t>(i)].norm.empty()) k.push_back(i);
+    if (k.empty()) return;
+    auto T = [&](size_t i) -> Tok & { return t[static_cast<size_t>(k[i])]; };
+
+    // 1. The last sentence as a whole.
+    size_t s0 = k.size() - 1;
+    while (s0 > 0 && !is_sentence_end(T(s0 - 1).trail)) --s0;
+    std::vector<std::string> w;
+    for (size_t i = s0; i < k.size(); ++i) w.push_back(T(i).norm);
+    if (w[0] == "literally" && w.size() > 1) {
+        // "Literally send it." -> the words themselves
+        const bool cap = is_capitalized(T(s0).core);
+        T(s0).removed = true;
+        if (cap) capitalize(T(s0 + 1).core);
+    } else {
+        const CommandMatch m = match_command(w, lang);
+        if (m.kind) {
+            auto join = [&](const std::vector<size_t> &idx) {
+                std::string out;
+                for (size_t i : idx) out += (out.empty() ? "" : " ") + T(s0 + i).core;
+                return out;
+            };
+            if (m.kind == PARLANCE_COMMAND_UNDO && s0 > 0) {
+                // "Ship it today. Scratch that." in one utterance: drop the
+                // sentence before, nothing for the host to undo.
+                size_t p0 = s0 - 1;
+                while (p0 > 0 && !is_sentence_end(T(p0 - 1).trail)) --p0;
+                for (size_t i = p0; i < k.size(); ++i) T(i).removed = true;
+            } else {
+                r.command = m.kind;
+                r.command_target = join(m.target);
+                r.command_replacement = join(m.replacement);
+                for (size_t i = s0; i < k.size(); ++i)
+                    r.command_said += (i > s0 ? " " : "") + T(i).lead + T(i).core + T(i).trail;
+                for (size_t i = s0; i < k.size(); ++i) T(i).removed = true;
+            }
+        }
+    }
+
+    // 2. Inline line breaks and bullets between sentences.
+    static const FormatWord en[] = {{{"new", "line"}, "\n", false},          {{"next", "line"}, "\n", false},
+                                    {{"new", "paragraph"}, "\n\n", false},   {{"next", "paragraph"}, "\n\n", false},
+                                    {{"bullet", "point"}, "\n", true},       {{"new", "bullet"}, "\n", true},
+                                    {{"next", "bullet"}, "\n", true}};
+    static const FormatWord de[] = {{{"neue", "zeile"}, "\n", false},
+                                    {{"neuer", "absatz"}, "\n\n", false},
+                                    {{"aufzählungspunkt"}, "\n", true},
+                                    {{"neuer", "punkt"}, "\n", true}};
+    k.clear();
+    for (int i = 0; i < static_cast<int>(t.size()); ++i)
+        if (!t[static_cast<size_t>(i)].removed && !t[static_cast<size_t>(i)].norm.empty()) k.push_back(i);
+    const FormatWord *begin = lang == "de" ? de : en;
+    const FormatWord *end = lang == "de" ? de + sizeof(de) / sizeof(de[0]) : en + sizeof(en) / sizeof(en[0]);
+    for (size_t i = 0; i < k.size(); ++i) {
+        for (const FormatWord *f = begin; f != end; ++f) {
+            const size_t m = f->words.size();
+            if (i + m > k.size()) continue;
+            bool eq = true;
+            size_t j = 0;
+            for (const char *x : f->words) eq = eq && T(i + j++).norm == x;
+            if (!eq) continue;
+            // Only between sentences or clauses (or at the very start), so
+            // "a new line of laptops" stays prose. Bullets may also open a run.
+            const bool at_start = i == 0;
+            const bool after_break = i > 0 && T(i - 1).trail.find_first_of(".,;:!?") != std::string::npos;
+            const bool before_break = T(i + m - 1).trail.find_first_of(".,;:!?") != std::string::npos;
+            if (!at_start && !after_break && !before_break && !f->bullet) continue;
+            if (i + m >= k.size()) continue; // nothing follows: the whole-sentence command (above) handles it
+            for (size_t q = 0; q < m; ++q) T(i + q).removed = true;
+            Tok &next = T(i + m);
+            if (!at_start) {
+                next.w.sep = f->sep;
+                // A comma before a break is a pause, not punctuation.
+                Tok &prev = T(i - 1);
+                if (prev.trail == ",") prev.trail.clear();
+            }
+            if (f->bullet) next.lead = "- " + next.lead;
+            capitalize(next.core);
+            i += m - 1;
+            break;
+        }
+    }
+}
+
 } // namespace
 
 CleanupResult cleanup_words(const std::vector<Word> &words, uint32_t mask, const std::string &lang) {
@@ -839,6 +1065,7 @@ CleanupResult cleanup_words(const std::vector<Word> &words, uint32_t mask, const
     if (mask & kCleanSelfCorrection) rule_self_correction(t, l);
     if (mask & kCleanSpokenPunctuation) rule_spoken_punctuation(t, l);
     if (mask & kCleanSpokenSymbols) rule_spoken_symbols(t);
+    if (mask & kCleanCommands) rule_commands(t, l, r);
     if (mask & kCleanNumbers) rule_numbers(t, l);
     if (mask & kCleanHygiene) rule_hygiene(t, first_was_cap);
     bool first_kept = true;

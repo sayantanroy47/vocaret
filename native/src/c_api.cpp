@@ -71,7 +71,7 @@ PARLANCE_ASSERT_LAYOUT(parlance_model_info, reserved_, 160);
 PARLANCE_ASSERT_LAYOUT(parlance_context, reserved_, 32);
 PARLANCE_ASSERT_LAYOUT(parlance_session_config, endpoint_open_silence_ms, 144);
 PARLANCE_ASSERT_LAYOUT(parlance_word, flags, 24);
-PARLANCE_ASSERT_LAYOUT(parlance_event, transcript, 120);
+PARLANCE_ASSERT_LAYOUT(parlance_event, word_originals, 160); // pass 8 appended command..word_originals (was 120)
 PARLANCE_ASSERT_LAYOUT(parlance_level, audio_ms, 64);
 #endif
 
@@ -225,7 +225,7 @@ void parse_session_config(const parlance_session_config &c, SessionConfig &out) 
     } else {
         const uint32_t known = PARLANCE_CLEANUP_FILLERS | PARLANCE_CLEANUP_REPEATS | PARLANCE_CLEANUP_HYGIENE |
                                PARLANCE_CLEANUP_SELF_CORRECTION | PARLANCE_CLEANUP_SPOKEN_PUNCTUATION |
-                               PARLANCE_CLEANUP_NUMBERS | PARLANCE_CLEANUP_SPOKEN_SYMBOLS;
+                               PARLANCE_CLEANUP_NUMBERS | PARLANCE_CLEANUP_SPOKEN_SYMBOLS | PARLANCE_CLEANUP_COMMANDS;
         if (c.cleanup & ~known) fail(PARLANCE_ERR_INVALID_CONFIG, "cleanup has unknown bits");
         out.cleanup = c.cleanup;
     }

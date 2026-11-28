@@ -69,7 +69,7 @@ pub use config::{
 pub use engine::{Engine, LoadModel, Model};
 pub use error::{Error, Result};
 pub use event::{
-    EngineStats, ErrorEvent, Event, EventMeta, Join, Level, ModelCapabilities, ModelInfo, Partial, SessionState,
+    Command, CommandKind, EngineStats, ErrorEvent, Event, EventMeta, Join, Level, ModelCapabilities, ModelInfo, Partial, SessionState,
     TranscribeRequest, TranscribeResponse, Transcript, Word, LEVEL_BANDS,
 };
 pub use futures_core::Stream;
@@ -181,6 +181,7 @@ mod tests {
                     vocabulary: true,
                     uncertain: false,
                     removed: false,
+                    original: Some("cube cuddle".into()),
                 }],
                 language: "en".into(),
                 language_confidence: 0.99,
@@ -193,6 +194,12 @@ mod tests {
                 join: Join::Continue,
                 transcript: "Deploy it, kubectl get pods".into(),
                 transcript_stable_bytes: 10,
+                command: Some(Command {
+                    kind: CommandKind::Replace,
+                    target: "pods".into(),
+                    replacement: "nodes".into(),
+                    said: "Replace pods with nodes.".into(),
+                }),
             }
         }
 
@@ -241,7 +248,7 @@ mod tests {
                 serde_json::to_value(Cleanup::Custom(CleanupFlags::DEFAULT)).unwrap(),
                 serde_json::json!({"fillers": true, "repeats": true, "hygiene": true,
                     "self_correction": true, "spoken_punctuation": false, "numbers": false,
-                    "spoken_symbols": true})
+                    "spoken_symbols": true, "commands": true})
             );
             let c: Cleanup = serde_json::from_str(r#"{"fillers": true, "numbers": true}"#).unwrap();
             assert_eq!(c.flags(), CleanupFlags { fillers: true, numbers: true, ..CleanupFlags::NONE });

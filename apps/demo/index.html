@@ -16,7 +16,8 @@
         <ol class="thread" id="thread">
           <li class="msg hint">
             Click the mic (or press <kbd>Alt</kbd>+<kbd>Space</kbd>) and talk; click again to stop. Try
-            “move sessions to Redis, no wait, Postgres”, “open source slash app dot tsx”, or pause before “no wait”.
+            “move sessions to Redis, no wait, Postgres”, “open source slash app dot tsx”, or a command on its own:
+            “Replace Redis with Postgres.” Hover an underlined word for suggestions.
           </li>
         </ol>
 
@@ -44,6 +45,7 @@
             <label><input type="checkbox" data-rule="fillers,repeats" checked /> Fillers &amp; stutters</label>
             <label><input type="checkbox" data-rule="self" checked /> Self-correction</label>
             <label><input type="checkbox" data-rule="symbols" checked /> Spoken symbols</label>
+            <label><input type="checkbox" data-rule="commands" checked /> Voice commands</label>
             <label><input type="checkbox" data-rule="punct" /> Spoken punctuation</label>
             <label><input type="checkbox" data-rule="numbers" /> Numbers</label>
           </div>
@@ -57,6 +59,19 @@
         </section>
 
         <section>
+          <h2>Voice commands</h2>
+          <p class="note">Say them as a sentence of their own (a short pause before helps).</p>
+          <dl class="commands">
+            <dt>Replace X with Y</dt><dd>also “change X to Y”; “use state” finds <code>useState</code></dd>
+            <dt>Delete X</dt><dd>“delete the last word / sentence”</dd>
+            <dt>New line · New paragraph</dt><dd>or between sentences: “… done. New line. Next …”</dd>
+            <dt>Make that a list</dt><dd>“… a numbered list”; “bullet point …” inline</dd>
+            <dt>Scratch that</dt><dd>undo the last dictation or command</dd>
+            <dt>Send it · Clear everything</dt><dd>“literally send it” types the words</dd>
+          </dl>
+        </section>
+
+        <section>
           <h2>Test audio</h2>
           <p class="note">Played into the same live session at real-time speed.</p>
           <div class="samples">
@@ -65,6 +80,9 @@
             <button data-sample="correction-pause.wav" title="Meet on Tuesday. (pause) No, wait, on Wednesday.">Correction after a pause</button>
             <button data-sample="correction-numbers.wav" title="30 seconds, sorry, 60 seconds">Numbers</button>
             <button data-sample="spoken-symbols.wav" title="npm test dash dash watch; source slash components slash app dot tsx; slash compact">Spoken symbols</button>
+            <button data-sample="command-replace.wav" title="We should store the sessions in the cache. (pause) Replace cache with Redis.">Replace command</button>
+            <button data-sample="command-list.wav" title="Before merging: run the tests, update the changelog and ping the planner. (pause) Make that a numbered list.">List command</button>
+            <button data-sample="command-lines.wav" title="First, the build is green. (pause) New line. (pause) Second, the docs are updated.">New line</button>
             <label class="file">WAV file…<input type="file" id="wavfile" accept="audio/*" hidden /></label>
           </div>
         </section>

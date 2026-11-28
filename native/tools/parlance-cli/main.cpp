@@ -60,8 +60,8 @@ const char *kUsage =
     "  --no-guard                 disable the hallucination guard\n"
     "  --endpoint-open-ms <ms|off> endpoint silence while the text is mid-sentence (default 1000)\n"
     "  --cleanup <list>           cleanup stage: default | off | comma list of fillers, repeats,\n"
-    "                             hygiene, self, symbols, punct, numbers\n"
-    "                             (default: fillers,repeats,hygiene,self,symbols)\n"
+    "                             hygiene, self, symbols, commands, punct, numbers\n"
+    "                             (default: fillers,repeats,hygiene,self,symbols,commands)\n"
     "  --warmup                   run a dummy decode after loading\n"
     "  --json                     one JSON object per event and a summary per file (stdout)\n"
     "  --log-level off|error|warn|info|debug   library log level, to stderr (default warn)\n";
@@ -244,6 +244,7 @@ bool parse_args(int argc, char **argv, Options &o, std::string &err, bool need_f
                     else if (k == "punct") o.cleanup |= PARLANCE_CLEANUP_SPOKEN_PUNCTUATION;
                     else if (k == "numbers") o.cleanup |= PARLANCE_CLEANUP_NUMBERS;
                     else if (k == "symbols") o.cleanup |= PARLANCE_CLEANUP_SPOKEN_SYMBOLS;
+                    else if (k == "commands") o.cleanup |= PARLANCE_CLEANUP_COMMANDS;
                     else {
                         std::fprintf(stderr, "--cleanup: unknown rule '%s'\n", k.c_str());
                         return false;
@@ -306,6 +307,13 @@ void print_event(const Options &o, const std::string &file, const parlance_event
             line += buf;
             line += ",\"transcript\":\"" + json_escape(ev->transcript) + "\"";
         }
+        if (ev->kind == PARLANCE_EVENT_FINAL && ev->command) {
+            std::snprintf(buf, sizeof(buf), ",\"command\":%u", ev->command);
+            line += buf;
+            line += ",\"command_target\":\"" + json_escape(ev->command_target) + "\"";
+            line += ",\"command_replacement\":\"" + json_escape(ev->command_replacement) + "\"";
+            line += ",\"command_said\":\"" + json_escape(ev->command_said) + "\"";
+        }
         std::snprintf(buf, sizeof(buf),
                       ",\"stable_bytes\":%u,\"language\":\"%s\",\"language_confidence\":%.3f,\"confidence\":%.3f,"
                       "\"audio_start_ms\":%u,\"audio_end_ms\":%u,\"decode_ms\":%u,\"latency_ms\":%u,\"dropped_ms\":%u",
@@ -323,9 +331,12 @@ void print_event(const Options &o, const std::string &file, const parlance_event
                 const parlance_word &w = ev->words[i];
                 if (i) line += ",";
                 line += "{\"text\":\"" + json_escape(w.text) + "\"";
-                std::snprintf(buf, sizeof(buf), ",\"start_ms\":%u,\"end_ms\":%u,\"confidence\":%.3f,\"flags\":%u}",
+                std::snprintf(buf, sizeof(buf), ",\"start_ms\":%u,\"end_ms\":%u,\"confidence\":%.3f,\"flags\":%u",
                               w.start_ms, w.end_ms, w.confidence, w.flags);
                 line += buf;
+                if (ev->word_originals && ev->word_originals[i])
+                    line += ",\"original\":\"" + json_escape(ev->word_originals[i]) + "\"";
+                line += "}";
             }
             line += "]";
         }

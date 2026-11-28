@@ -486,7 +486,11 @@ typedef struct parlance_session_config {
 #define PARLANCE_CLEANUP_NUMBERS            0x20u /* opt-in: number words to digits, "percent"/"Prozent" -> "%" */
 #define PARLANCE_CLEANUP_SPOKEN_SYMBOLS     0x40u /* "src slash app dot tsx" -> "src/app.tsx", "dash dash watch" ->
                                                      "--watch", "dash m" -> "-m", "slash compact" -> "/compact" */
-#define PARLANCE_CLEANUP_DEFAULT            0x4Fu /* fillers, repeats, hygiene, self-correction, spoken symbols */
+#define PARLANCE_CLEANUP_COMMANDS          0x80u /* voice commands spoken as a sentence of their own ("Replace X with Y.",
+                                                     "New line.", "Make that a list.", "Send it.") are reported in
+                                                     parlance_event.command instead of being dictated; "new line" /
+                                                     "new paragraph" / "bullet point" between sentences format the text */
+#define PARLANCE_CLEANUP_DEFAULT            0xCFu /* fillers, repeats, hygiene, self-correction, spoken symbols, commands */
 #define PARLANCE_CLEANUP_OFF                0x80000000u
 
 #define PARLANCE_ENDPOINT_OPEN_OFF 0xFFFFFFFFu
@@ -641,7 +645,46 @@ typedef struct parlance_event {
      * PARTIAL. A host can display this and do no string surgery. Never NULL
      * ("" for other kinds). */
     const char *transcript;
+
+    /* ---- Appended in pass 8. ---- */
+    /* FINAL only: a voice command spoken as the last sentence of the
+     * utterance (PARLANCE_COMMAND_*), 0 = none. Its words are not in `text`
+     * or `transcript` (they stay in `words`, flagged REMOVED). The host first
+     * inserts `text` (if any), then applies the command to its draft: the
+     * engine does not know the draft. Needs PARLANCE_CLEANUP_COMMANDS. */
+    uint32_t command;
+    uint32_t reserved_cmd_;
+    /* REPLACE, DELETE: the words to find in the draft, as spoken ("use
+     * state" for useState; match loosely). "" otherwise. Never NULL. */
+    const char *command_target;
+    /* REPLACE: the new words. "" otherwise. Never NULL. */
+    const char *command_replacement;
+    /* The command sentence as spoken ("Remove the feature flag."). A host
+     * that cannot apply a REPLACE or DELETE (its target is not in the
+     * draft) should dictate this instead. "" when there is no command. */
+    const char *command_said;
+    /* FINAL with word_details: word_count entries, NULL for most words. Where
+     * a stage rewrote a word, what was heard there: a vocabulary correction
+     * ("readies" for Redis), spoken symbols ("source slash app" for
+     * source/app), or a self-correction (the words it replaced, ending with
+     * this one). A UI can offer it as a one-click alternative. NULL when
+     * there are no words. */
+    const char *const *word_originals;
 } parlance_event;
+
+/* parlance_event.command */
+#define PARLANCE_COMMAND_NONE                 0u
+#define PARLANCE_COMMAND_NEW_LINE             1u  /* "New line." */
+#define PARLANCE_COMMAND_NEW_PARAGRAPH        2u  /* "New paragraph." */
+#define PARLANCE_COMMAND_UNDO                 3u  /* "Scratch that." / "Undo." as a whole utterance: undo the previous dictation */
+#define PARLANCE_COMMAND_REPLACE              4u  /* "Replace <target> with <replacement>." / "Change X to Y." */
+#define PARLANCE_COMMAND_DELETE               5u  /* "Delete <target>." */
+#define PARLANCE_COMMAND_DELETE_LAST_WORD     6u  /* "Delete the last word." */
+#define PARLANCE_COMMAND_DELETE_LAST_SENTENCE 7u  /* "Delete the last sentence." */
+#define PARLANCE_COMMAND_BULLET_LIST          8u  /* "Make that a list." / "Make that a bulleted list." */
+#define PARLANCE_COMMAND_NUMBERED_LIST        9u  /* "Make that a numbered list." */
+#define PARLANCE_COMMAND_SEND                 10u /* "Send it." */
+#define PARLANCE_COMMAND_CLEAR                11u /* "Clear everything." */
 
 /* parlance_event.join */
 #define PARLANCE_JOIN_FIRST    0u /* first FINAL with text in this generation */

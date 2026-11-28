@@ -1,6 +1,7 @@
 import './style.css';
 import '@parlance/mic-button/define';
 import type { MicState } from '@parlance/mic-button';
+import { Composer, type Effect } from '@parlance/composer';
 
 // ---------------------------------------------------------------- types ----
 
@@ -10,6 +11,7 @@ interface EngineWord {
   end_ms: number;
   confidence: number;
   flags: number;
+  original?: string;
 }
 interface EngineEvent {
   type: 'event';
@@ -27,6 +29,10 @@ interface EngineEvent {
   language: string;
   message?: string;
   words?: EngineWord[];
+  command?: number;
+  command_target?: string;
+  command_replacement?: string;
+  command_said?: string;
 }
 type Line =
   | EngineEvent
@@ -40,6 +46,8 @@ const FLAG_VOCAB = 1;
 const FLAG_UNCERTAIN = 2;
 const FLAG_REMOVED = 4;
 const JOIN = ['first', 'sentence', 'continue', 'none', 'replace'];
+const COMMANDS = ['', 'new line', 'new paragraph', 'undo', 'replace', 'delete', 'delete last word', 'delete last sentence',
+  'bulleted list', 'numbered list', 'send', 'clear'];
 
 const DEFAULT_VOCAB = ['Redis', 'Postgres', 'kubectl', 'useState', 'useReducer', 'composer.tsx', '/compact', '@reviewer', '@planner', 'payments-svc'];
 
@@ -99,12 +107,14 @@ events.onmessage = (m) => {
       engineStatus.dataset.state = 'starting';
       engineStatus.textContent = 'Engine restarting…';
       mic.state = 'disabled';
-      take = null;
+      rec?.stopCapture?.();
+      rec = null;
+      composer.handle({ kind: 'cancelled' });
       break;
     case 'level':
-      if (take) {
+      if (rec) {
         mic.setLevel({ rms: line.rms, peak: line.peak, speechProb: line.speech_prob, bands: line.bands });
-        if (!take.stopping) mic.state = line.state === 1 ? 'speech' : line.state === 2 ? 'finalizing' : 'listening';
+        if (!rec.stopping) mic.state = line.state === 1 ? 'speech' : line.state === 2 ? 'finalizing' : 'listening';
       }
       break;
     case 'event':
@@ -119,41 +129,49 @@ events.onerror = () => {
 
 // ----------------------------------------------------------------- takes ----
 //
-// A take runs from mic-on to FINISHED. Its text lives at the caret position
-// that was current when it started; every PARTIAL/FINAL carries the whole
-// take's transcript, so the region is simply replaced (this also applies a
-// correction that replaced an earlier utterance, join "replace").
+// A take runs from mic-on to FINISHED. The Composer (@parlance/composer) puts
+// its text at the caret, applies voice commands to the draft and underlines
+// what the engine was unsure of or rewrote; this page handles the audio.
 
-interface Take {
-  before: string;
-  after: string;
-  sep: string;
+interface Recording {
   stopping: boolean;
   source: 'mic' | 'file';
   stopCapture?: () => void;
 }
-let take: Take | null = null;
+let rec: Recording | null = null;
 
-function startTake(source: Take['source']) {
+let statusTimer: ReturnType<typeof setTimeout> | null = null;
+function flash(text: string) {
+  status.textContent = text;
+  if (statusTimer) clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => {
+    if (status.textContent === text) status.textContent = rec ? (rec.source === 'mic' ? 'Listening' : 'Playing test audio') : '';
+  }, 4000);
+}
+
+const composer = new Composer(draft, {
+  vocabulary: () => vocabTerms(),
+  onSend: () => {
+    sendMessage(true);
+    stopTake();
+  },
+  onEffect: (fx: Effect) => fx.command && flash(fx.command.applied ? fx.command.label : `${fx.command.label}: dictated it instead`),
+});
+
+function startTake(source: Recording['source']) {
+  rec = { stopping: false, source };
+  composer.startTake();
   const caret = draft.selectionStart ?? draft.value.length;
-  const before = draft.value.slice(0, caret);
-  take = {
-    before,
-    after: draft.value.slice(draft.selectionEnd ?? caret),
-    sep: before && !/\s$/.test(before) ? ' ' : '',
-    stopping: false,
-    source,
-  };
-  void post('/api/context', JSON.stringify({ context: before, vocab: vocabTerms() }));
+  void post('/api/context', JSON.stringify({ context: draft.value.slice(0, caret), vocab: vocabTerms() }));
   live.innerHTML = '';
   mic.state = 'listening';
   status.textContent = source === 'mic' ? 'Listening' : 'Playing test audio';
 }
 
 function stopTake() {
-  if (!take || take.stopping) return;
-  take.stopping = true;
-  take.stopCapture?.();
+  if (!rec || rec.stopping) return;
+  rec.stopping = true;
+  rec.stopCapture?.();
   mic.state = 'finalizing';
   status.textContent = 'Finishing…';
   // Let queued audio reach the engine first.
@@ -165,13 +183,8 @@ function setIdle() {
   status.textContent = engineReady ? '' : 'Engine not ready';
 }
 
-function render(transcript: string, stable: number) {
-  if (!take) return;
-  draft.value = take.before + (transcript ? take.sep : '') + transcript + take.after;
-  const caret = (take.before + (transcript ? take.sep : '') + transcript).length;
-  draft.setSelectionRange(caret, caret);
-  send.disabled = !draft.value.trim();
-  // Stable text normal, the live tail dimmed (the textarea cannot style it).
+/** What the engine heard this take: settled text normal, the live tail dimmed. */
+function caption(transcript: string, stable: number) {
   const enc = new TextEncoder().encode(transcript);
   const s = new TextDecoder().decode(enc.slice(0, stable));
   live.innerHTML = '';
@@ -184,11 +197,16 @@ function render(transcript: string, stable: number) {
 }
 
 function onEvent(e: EngineEvent) {
-  if ((e.kind === 'partial' || e.kind === 'final') && take) render(e.transcript ?? '', e.transcript_stable_bytes ?? 0);
+  if (e.kind === 'partial' || e.kind === 'final') {
+    if (rec) composer.handle(e);
+    caption(e.transcript ?? '', e.transcript_stable_bytes ?? 0);
+    send.disabled = !draft.value.trim();
+  }
   if (e.kind === 'final') addFinal(e);
   if (e.kind === 'error') status.textContent = `Engine error: ${e.message}`;
-  if ((e.kind === 'finished' || e.kind === 'cancelled') && take) {
-    take = null;
+  if (e.kind === 'finished' || e.kind === 'cancelled') {
+    composer.handle(e);
+    rec = null;
     live.innerHTML = '';
     setIdle();
     draft.focus();
@@ -208,7 +226,7 @@ async function startMic() {
   const mute = ctx.createGain();
   mute.gain.value = 0;
   src.connect(node).connect(mute).connect(ctx.destination);
-  node.port.onmessage = (m) => take && !take.stopping && pushAudio(m.data as ArrayBuffer);
+  node.port.onmessage = (m) => rec && !rec.stopping && pushAudio(m.data as ArrayBuffer);
   return () => {
     node.port.onmessage = null;
     stream.getTracks().forEach((t) => t.stop());
@@ -234,11 +252,11 @@ async function decodeTo16k(buf: ArrayBuffer): Promise<Int16Array> {
 
 /** Feed a clip at real time, then 1.2 s of silence, then finish. */
 async function playClip(buf: ArrayBuffer) {
-  if (take || !engineReady) return;
+  if (rec || !engineReady) return;
   const pcm = await decodeTo16k(buf);
   startTake('file');
   let stopped = false;
-  take!.stopCapture = () => (stopped = true);
+  rec!.stopCapture = () => (stopped = true);
   const silence = new Int16Array(16000 * 1.2);
   const all = new Int16Array(pcm.length + silence.length);
   all.set(pcm);
@@ -255,12 +273,16 @@ async function playClip(buf: ArrayBuffer) {
 
 async function toggle() {
   if (!engineReady) return;
-  if (take) return stopTake();
+  if (rec) return stopTake();
   startTake('mic');
   try {
-    take!.stopCapture = await startMic();
+    const stop = await startMic();
+    const r = rec as Recording | null; // set by startTake; may have ended while the mic opened
+    if (r) r.stopCapture = stop;
+    else stop();
   } catch (err) {
-    take = null;
+    rec = null;
+    composer.handle({ kind: 'cancelled' });
     mic.state = 'error';
     status.textContent = (err as Error).name === 'NotAllowedError' ? 'Microphone permission was denied' : String(err);
   }
@@ -274,18 +296,19 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-function sendMessage() {
+function sendMessage(byVoice = false) {
   const text = draft.value.trim();
-  if (!text || take) return;
+  if (!text || (rec && !byVoice)) return;
   const li = document.createElement('li');
   li.className = 'msg';
   li.textContent = text;
   thread.append(li);
   li.scrollIntoView({ block: 'end' });
   draft.value = '';
+  draft.dispatchEvent(new Event('input', { bubbles: true }));
   send.disabled = true;
 }
-send.addEventListener('click', sendMessage);
+send.addEventListener('click', () => sendMessage());
 draft.addEventListener('input', () => (send.disabled = !draft.value.trim()));
 draft.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey) {
@@ -339,8 +362,15 @@ function addFinal(e: EngineEvent) {
 
   const text = document.createElement('div');
   text.className = 'text';
-  text.textContent = e.text || '(no text)';
-  li.append(text);
+  text.textContent = e.text || (e.command ? '' : '(no text)');
+  if (e.text || !e.command) li.append(text);
+  if (e.command) {
+    const c = document.createElement('div');
+    c.className = 'command';
+    const name = COMMANDS[e.command] ?? `command ${e.command}`;
+    c.textContent = `⌘ ${name}${e.command_target ? `: “${e.command_target}”` : ''}${e.command_replacement ? ` → “${e.command_replacement}”` : ''}`;
+    li.append(c);
+  }
 
   if (e.verbatim_text && e.verbatim_text !== e.text) {
     const v = document.createElement('div');
@@ -358,7 +388,8 @@ function addFinal(e: EngineEvent) {
       if (word.flags & FLAG_UNCERTAIN) s.classList.add('uncertain');
       if (word.flags & FLAG_REMOVED) s.classList.add('removed');
       s.textContent = word.text;
-      s.title = `${(word.confidence * 100).toFixed(0)}% · ${word.start_ms}–${word.end_ms} ms`;
+      s.title = `${(word.confidence * 100).toFixed(0)}% · ${word.start_ms}–${word.end_ms} ms${word.original ? ` · heard “${word.original}”` : ''}`;
+      if (word.original) s.classList.add('changed');
       w.append(s);
     }
     li.append(w);

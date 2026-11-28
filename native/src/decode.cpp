@@ -24,6 +24,15 @@ namespace {
 constexpr size_t kFinalReserve = 3;        // FINAL + ERROR + FINISHED
 constexpr size_t kPartialReserve = 1;
 constexpr double kMaxPartialDuty = 0.7;    // partials may occupy a worker at most ~70% of the time
+// Tail partials: once the live window is this long, a partial decodes only the
+// audio after its settled (stable) words plus this much left context, instead
+// of the whole window, so each partial costs about the same however long the
+// speaker talks. Finals always decode the whole utterance.
+constexpr int32_t kTailPartialMinWindowMs = 3000;
+constexpr int32_t kTailPartialContextMs = 1500;
+// Words in the first part of a tail window lack left context: the decode's
+// words are used only from this far into it; stable words cover the rest.
+constexpr int32_t kTailPartialWarmupMs = 500;
 constexpr uint32_t kLangDetectMinSpeechMs = 1200;
 constexpr float kLangSwitchMargin = 0.30f;      // the alternative must beat the prior by this much
 constexpr float kLangSwitchMarginShort = 0.45f; // ... with less than 2 s of speech
@@ -429,7 +438,16 @@ std::shared_ptr<Job> Engine::pick_job_locked(double now, double *wait_ms) {
             s.spec_context = s.context;
         } else {
             LiveWindow &w = *s.live;
-            job->window = w.audio;
+            const int32_t win_off_ms = static_cast<int32_t>((w.start_sample - w.tr->start_sample) / kSamplesPerMs);
+            size_t from = 0; // samples into the window
+            if (!w.stab.stable.empty() && w.stab.stable.back().t1_ms >= 0 &&
+                static_cast<int64_t>(w.audio.size()) >= int64_t(kTailPartialMinWindowMs) * kSamplesPerMs) {
+                const int64_t settled_end = int64_t(w.stab.stable.back().t1_ms) - win_off_ms; // window-relative ms
+                const int64_t cut_ms = settled_end - kTailPartialContextMs;
+                if (cut_ms > 0) from = static_cast<size_t>(cut_ms) * kSamplesPerMs;
+            }
+            job->window.assign(w.audio.begin() + static_cast<std::ptrdiff_t>(from), w.audio.end());
+            if (from) job->tail_keep_ms = win_off_ms + static_cast<int32_t>(from / kSamplesPerMs) + kTailPartialWarmupMs;
             job->prompt_text = join_display_prefix(*w.tr);
             w.partial_wanted = false;
             w.audio_at_request = w.audio.size();
@@ -437,7 +455,7 @@ std::shared_ptr<Job> Engine::pick_job_locked(double now, double *wait_ms) {
             job->model = s.partial_backend;
             job->tr = w.tr;
             job->wid = w.wid;
-            job->window_offset_ms = static_cast<int32_t>((w.start_sample - w.tr->start_sample) / kSamplesPerMs);
+            job->window_offset_ms = win_off_ms + static_cast<int32_t>(from / kSamplesPerMs);
             job->speech_ms = w.speech_samples / kSamplesPerMs;
             job->voiced_ms = w.voiced_samples / kSamplesPerMs;
             job->voicing_known = w.voicing_known;
@@ -825,7 +843,7 @@ void Engine::run_job(Job &job, JobResult &r) {
         dp.n_samples = std::min(n, size_t(kLidSliceMs) * kSamplesPerMs);
         dp.candidates = cfg.languages;
         dp.audio_ctx = std::max(lid_ctx_for(dp.n_samples), lid_model.lid_min_audio_ctx());
-        dp.n_threads = static_cast<int>(compute_threads());
+        dp.n_threads = static_cast<int>(is_seg ? compute_threads() : partial_threads());
         dp.abort = &job.abort;
         const bool cheap = &lid_model != &model || decode_ctx_for(n) >= 2 * dp.audio_ctx;
         if (cheap) {
@@ -861,7 +879,7 @@ void Engine::run_job(Job &job, JobResult &r) {
     p.token_timestamps = true;
     p.elastic_audio_ctx = true;
     p.final_pass = is_seg; // partials stay greedy (their cadence), text that is kept gets the search
-    p.n_threads = static_cast<int>(compute_threads());
+    p.n_threads = static_cast<int>(is_seg ? compute_threads() : partial_threads());
     p.abort = &job.abort;
     // 2. Free second opinion: one decoder step on the decode's own encoder output.
     if (decide_now) p.detect_candidates = cfg.languages;
@@ -1344,6 +1362,19 @@ void Engine::publish(Job &job, JobResult &r) {
                     static_cast<int32_t>(job.window_offset_ms + job.window.size() / kSamplesPerMs);
                 // Agreement only settles words when partials come from the
                 // final model; with a draft model only committed text settles.
+                if (job.tail_keep_ms >= 0) {
+                    // Tail partial: the settled words before the tail, then the
+                    // decode's words once it has had enough left context. Only
+                    // partials change `stable` and one runs at a time, so it is
+                    // what the job was cut against.
+                    std::vector<Word> full;
+                    for (const auto &x : w.stab.stable)
+                        if (x.t1_ms >= 0 && x.t1_ms <= job.tail_keep_ms) full.push_back(x);
+                    const int32_t from_ms = full.empty() ? job.window_offset_ms : full.back().t1_ms;
+                    for (const auto &x : r.hyp)
+                        if (x.t0_ms >= from_ms - 40) full.push_back(x);
+                    r.hyp = std::move(full);
+                }
                 stab_update_partial(w.stab, r.hyp, s.agreement_stability && tr.lang_decided,
                                     window_end_ms - kStableRightContextMs);
                 notify = emit_partial(s, w, r.mean_p, static_cast<uint32_t>(dur)) || notify;
@@ -1475,6 +1506,10 @@ void Engine::publish(Job &job, JobResult &r) {
                         ev.verbatim_text = join_words(merged);
                         kept = std::move(cr.kept);
                         words = std::move(cr.all);
+                        ev.command = cr.command;
+                        ev.command_target = std::move(cr.command_target);
+                        ev.command_replacement = std::move(cr.command_replacement);
+                        ev.command_said = std::move(cr.command_said);
                     }
                 }
                 if (!replace && s.cfg.cleanup && !words.empty()) {
@@ -1485,12 +1520,20 @@ void Engine::publish(Job &job, JobResult &r) {
                         kept = std::move(cr.kept);
                         words = std::move(cr.all);
                     }
+                    ev.command = cr.command;
+                    ev.command_target = std::move(cr.command_target);
+                    ev.command_replacement = std::move(cr.command_replacement);
+                    ev.command_said = std::move(cr.command_said);
                 }
                 ev.text = join_words(kept);
                 double conf = 0;
                 for (const auto &w : kept) conf += w.conf;
                 ev.confidence = kept.empty() ? 0.0f : float(conf / kept.size());
-                if (!kept.empty()) {
+                if (ev.command) {
+                    // The host edits its draft now: a later correction must not
+                    // reach back across the command.
+                    s.final_words.clear();
+                } else if (!kept.empty()) {
                     s.final_words = std::move(kept);
                     if (!replace) to_session_clock(s.final_words, tr);
                     s.final_end_sample = tr.end_sample;

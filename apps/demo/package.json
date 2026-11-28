@@ -9,6 +9,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@parlance/composer": "*",
     "@parlance/mic-button": "*"
   }
 }

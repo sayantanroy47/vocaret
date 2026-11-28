@@ -7,6 +7,7 @@
 #include "session.h"
 #include "vad.h"
 
+#include <algorithm>
 #include <atomic>
 #include <condition_variable>
 #include <list>
@@ -80,6 +81,13 @@ public:
     const EngineConfig &config() const { return cfg_; }
     std::shared_ptr<const SileroModelData> silero_model() const { return silero_; }
     uint32_t compute_threads() const { return cfg_.num_threads; }
+    // Threads for a PARTIAL decode. Partials run every few hundred ms on a
+    // few seconds of audio, where many threads mostly wait on each other: a
+    // quarter of the compute threads (2..4) halves the CPU partials cost with
+    // little change in how often they come. Finals and commits use them all.
+    uint32_t partial_threads() const {
+        return std::min<uint32_t>(cfg_.num_threads, std::clamp<uint32_t>(cfg_.num_threads / 4, 2, 4));
+    }
 
 private:
     friend class Session;

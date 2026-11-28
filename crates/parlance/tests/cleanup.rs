@@ -267,6 +267,39 @@ fn correction_in_its_own_utterance_replaces_the_previous_final() {
     }
 }
 
+/// A command spoken as the last sentence comes back as `command`, out of the
+/// text; words a stage rewrote carry what was heard.
+#[test]
+fn commands_and_originals() {
+    let (engine, model) =
+        engine_with_model("fake:Move it to Redis, no wait, actually Postgres. Replace use state with use reducer. | unused");
+    let mut cfg = session_config(&model);
+    cfg.word_details = true;
+    cfg.endpoint_open_silence = EndpointOpenSilence::Off;
+    let session = engine.open_session(&cfg).expect("open");
+    let events = run(&session, &[3600]);
+    let f = events
+        .iter()
+        .find_map(|e| match e {
+            Event::Final(t) if !t.text.is_empty() => Some(t),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("{events:#?}"));
+    assert_eq!(f.text, "Move it to Postgres.");
+    let cmd = f.command.as_ref().expect("command");
+    assert_eq!(cmd.kind, parlance::CommandKind::Replace);
+    assert_eq!((cmd.target.as_str(), cmd.replacement.as_str()), ("use state", "use reducer"));
+    assert_eq!(cmd.said, "Replace use state with use reducer.");
+    let postgres = f.words.iter().find(|w| w.text.starts_with("Postgres")).expect("word");
+    assert_eq!(postgres.original.as_deref(), Some("Redis, no wait, actually Postgres"));
+
+    // Off: the sentence is dictation.
+    cfg.cleanup = Cleanup::Custom(CleanupFlags::DEFAULT.with_commands(false));
+    let session = engine.open_session(&cfg).expect("open");
+    let events = run(&session, &[3600]);
+    assert!(events.iter().any(|e| matches!(e, Event::Final(t) if t.command.is_none() && t.text.ends_with("use reducer."))));
+}
+
 /// The transcript-stable contract against the real library: no byte that any
 /// event reported as transcript-stable differs in a later event of the same
 /// generation, and a PARTIAL's stable part never reaches into the utterance in

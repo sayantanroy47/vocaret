@@ -162,6 +162,81 @@ pub struct Word {
     /// Removed by the cleanup stage: not in the final's `text` (a UI may offer
     /// to restore it).
     pub removed: bool,
+    /// What was heard here before a stage rewrote the word: a vocabulary
+    /// correction ("readies" for `Redis`), spoken symbols ("source slash app"
+    /// for `source/app`) or a self-correction (the words it replaced). A UI
+    /// can offer it as a one-click alternative.
+    pub original: Option<String>,
+}
+
+/// What a voice command asks the host to do (`PARLANCE_COMMAND_*`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
+#[non_exhaustive]
+pub enum CommandKind {
+    /// "New line."
+    #[default]
+    NewLine,
+    /// "New paragraph."
+    NewParagraph,
+    /// "Scratch that." as a whole utterance: undo the previous dictation.
+    Undo,
+    /// "Replace `target` with `replacement`." / "Change X to Y."
+    Replace,
+    /// "Delete `target`."
+    Delete,
+    /// "Delete the last word."
+    DeleteLastWord,
+    /// "Delete the last sentence."
+    DeleteLastSentence,
+    /// "Make that a list."
+    BulletList,
+    /// "Make that a numbered list."
+    NumberedList,
+    /// "Send it."
+    Send,
+    /// "Clear everything."
+    Clear,
+    /// A value this version of the crate does not know.
+    Unknown(u32),
+}
+
+impl CommandKind {
+    pub(crate) fn from_c(v: u32) -> Option<CommandKind> {
+        Some(match v {
+            sys::PARLANCE_COMMAND_NONE => return None,
+            sys::PARLANCE_COMMAND_NEW_LINE => CommandKind::NewLine,
+            sys::PARLANCE_COMMAND_NEW_PARAGRAPH => CommandKind::NewParagraph,
+            sys::PARLANCE_COMMAND_UNDO => CommandKind::Undo,
+            sys::PARLANCE_COMMAND_REPLACE => CommandKind::Replace,
+            sys::PARLANCE_COMMAND_DELETE => CommandKind::Delete,
+            sys::PARLANCE_COMMAND_DELETE_LAST_WORD => CommandKind::DeleteLastWord,
+            sys::PARLANCE_COMMAND_DELETE_LAST_SENTENCE => CommandKind::DeleteLastSentence,
+            sys::PARLANCE_COMMAND_BULLET_LIST => CommandKind::BulletList,
+            sys::PARLANCE_COMMAND_NUMBERED_LIST => CommandKind::NumberedList,
+            sys::PARLANCE_COMMAND_SEND => CommandKind::Send,
+            sys::PARLANCE_COMMAND_CLEAR => CommandKind::Clear,
+            other => CommandKind::Unknown(other),
+        })
+    }
+}
+
+/// A voice command spoken as the last sentence of a final. Its words are not
+/// in the final's `text`; the host inserts `text` first, then applies this to
+/// its draft (the engine does not know the draft).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(default))]
+#[non_exhaustive]
+pub struct Command {
+    pub kind: CommandKind,
+    /// `Replace` / `Delete`: the words to find in the draft, as spoken ("use
+    /// state" for `useState`: match loosely).
+    pub target: String,
+    /// `Replace`: the new words.
+    pub replacement: String,
+    /// The sentence as spoken. Dictate this instead when a `Replace` or
+    /// `Delete` target is not in the draft.
+    pub said: String,
 }
 
 /// A finished utterance. `text` is authoritative; empty text means the
@@ -195,6 +270,8 @@ pub struct Transcript {
     pub transcript: String,
     /// Bytes of `transcript` that will not change any more.
     pub transcript_stable_bytes: usize,
+    /// A voice command spoken as the last sentence (cleanup rule `commands`).
+    pub command: Option<Command>,
 }
 
 impl Transcript {
@@ -318,9 +395,25 @@ impl Event {
                 Event::SpeechEnd { meta, audio_start_ms: ev.audio_start_ms, audio_end_ms: ev.audio_end_ms }
             }
             k if k == sys::PARLANCE_EVENT_FINAL as i32 => {
+                // Fields appended in ABI pass 8.
+                let has_pass8 = ev.struct_size as usize
+                    >= core::mem::offset_of!(sys::parlance_event, word_originals)
+                        + core::mem::size_of::<*const *const core::ffi::c_char>();
+                let originals = if has_pass8 { ev.word_originals } else { core::ptr::null() };
                 // SAFETY: forwarded from this function's contract.
-                let words = unsafe { words_from_raw(ev.words, ev.word_count) };
+                let words = unsafe { words_from_raw(ev.words, ev.word_count, originals) };
                 let (verbatim_text, join, transcript, transcript_stable_bytes) = appended();
+                let command = if has_pass8 {
+                    CommandKind::from_c(ev.command).map(|kind| Command {
+                        kind,
+                        // SAFETY: as for `text`.
+                        target: unsafe { cstr_lossy(ev.command_target) },
+                        replacement: unsafe { cstr_lossy(ev.command_replacement) },
+                        said: unsafe { cstr_lossy(ev.command_said) },
+                    })
+                } else {
+                    None
+                };
                 Event::Final(Transcript {
                     meta,
                     text: text(),
@@ -336,6 +429,7 @@ impl Event {
                     join: Join::from_c(join),
                     transcript,
                     transcript_stable_bytes,
+                    command,
                 })
             }
             k if k == sys::PARLANCE_EVENT_FINISHED as i32 => Event::Finished { meta },
@@ -353,16 +447,28 @@ impl Event {
 
 /// # Safety
 /// `words` must be NULL or point to `count` valid `parlance_word`s whose
-/// strings are valid for the duration of the call.
-unsafe fn words_from_raw(words: *const sys::parlance_word, count: u32) -> Vec<Word> {
+/// strings are valid for the duration of the call; `originals` NULL or
+/// `count` entries, each NULL or a valid string.
+unsafe fn words_from_raw(
+    words: *const sys::parlance_word,
+    count: u32,
+    originals: *const *const core::ffi::c_char,
+) -> Vec<Word> {
     if words.is_null() || count == 0 {
         return Vec::new();
     }
     // SAFETY: non-NULL and `count` elements long per this function's contract.
     let slice = unsafe { core::slice::from_raw_parts(words, count as usize) };
+    let origs: &[*const core::ffi::c_char] = if originals.is_null() {
+        &[]
+    } else {
+        // SAFETY: `count` entries per this function's contract.
+        unsafe { core::slice::from_raw_parts(originals, count as usize) }
+    };
     slice
         .iter()
-        .map(|w| Word {
+        .enumerate()
+        .map(|(i, w)| Word {
             // SAFETY: word strings live as long as the event.
             text: unsafe { cstr_lossy(w.text) },
             start_ms: w.start_ms,
@@ -371,6 +477,11 @@ unsafe fn words_from_raw(words: *const sys::parlance_word, count: u32) -> Vec<Wo
             vocabulary: w.flags & sys::PARLANCE_WORD_FLAG_VOCABULARY != 0,
             uncertain: w.flags & sys::PARLANCE_WORD_FLAG_UNCERTAIN != 0,
             removed: w.flags & sys::PARLANCE_WORD_FLAG_REMOVED != 0,
+            original: origs
+                .get(i)
+                .filter(|p| !p.is_null())
+                // SAFETY: a non-NULL original is a valid string of the event.
+                .map(|p| unsafe { cstr_lossy(*p) }),
         })
         .collect()
 }
