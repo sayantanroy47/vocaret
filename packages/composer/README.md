@@ -185,7 +185,7 @@ your composer's markup.
 | `--parlance-corrected` | the textarea's text colour at 36% | underline of rewritten words |
 | `--parlance-live` | the textarea's text colour at 9% | wash behind the unsettled tail |
 | `--parlance-underline-offset` | `0px` | raise the underlines (positive) from the bottom of the glyph box |
-| `--parlance-layer-z` | `2147483000` | z-index of the underline layer |
+| `--parlance-layer-z` | `2147483000` | z-index of the underline layer. It sits above the page so that no stacking context of yours can hide it; where something else is on top of the textarea (a dialog, a menu) the marks under it are left out, checked a few times a second |
 | `--parlance-pop-z` | `2147483001` | z-index of the popover where the top layer is not available |
 | `--parlance-pop-bg`, `--parlance-pop-ink` | near-white / near-black (dark: the reverse) | popover background and text; the rest derive from these two |
 | `--parlance-pop-muted` | ink at 64% | reason line, "keep", shortcut hint |

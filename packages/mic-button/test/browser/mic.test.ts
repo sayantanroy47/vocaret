@@ -90,7 +90,11 @@ describe('forced colours', () => {
     el.state = 'listening';
     // Recording: the disc below the glyph is Highlight, once the state has eased in.
     await until(() => near(pixelAt(el, 20, 32), hi, 10));
-    expect(near(pixelAt(el, 20, 32), hi, 10), `disc ${pixelAt(el, 20, 32)} vs ${hi}`).toBe(true);
+    const seen =
+      `disc ${pixelAt(el, 20, 32)} vs Highlight ${hi}; samples (9,20) ${pixelAt(el, 9, 20)} (31,20) ${pixelAt(el, 31, 20)} ` +
+      `(20,7) ${pixelAt(el, 20, 7)} (20,36) ${pixelAt(el, 20, 36)}; ButtonFace ${face} ButtonText ${systemColour('ButtonText')} ` +
+      `HighlightText ${systemColour('HighlightText')}; resolved ${JSON.stringify(el.resolvedStyle)}`;
+    expect(near(pixelAt(el, 20, 32), hi, 10), seen).toBe(true);
     // The hit-area button never paints over the canvas.
     expect(getComputedStyle(buttonOf(el)).backgroundColor).toBe('rgba(0, 0, 0, 0)');
   });

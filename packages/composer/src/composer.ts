@@ -285,6 +285,10 @@ export class Composer {
   private observers: { disconnect(): void }[] = [];
   private shadowScroll: ShadowRoot | null = null;
   private destroyed = false;
+  /** The last paint left out marks because something covers the textarea there. */
+  private covered = false;
+  /** The textarea and the shadow hosts it sits in (what `elementFromPoint` reports for it). */
+  private selfChain: Element[] | null = null;
   private readonly cleanup: (() => void)[] = [];
 
   constructor(textarea: HTMLTextAreaElement, opts: ComposerOptions = {}) {
@@ -324,6 +328,13 @@ export class Composer {
       layer.append(mirror);
       this.layer = layer;
       this.mirror = mirror;
+      // Something can come to cover the textarea (a dialog, a menu) without any
+      // event reaching the composer: look again a few times a second while
+      // there are marks to draw, or marks left out because they were covered.
+      const watch = setInterval(() => {
+        if (this.marks.size || this.covered) this.schedule();
+      }, 250);
+      this.cleanup.push(() => clearInterval(watch));
     }
 
     const el = textarea;
@@ -604,7 +615,41 @@ export class Composer {
 
   private visible(q: DOMRect): boolean {
     const c = this.clip;
-    return !!c && q.right > c.left && q.left < c.right && q.bottom > c.top + 1 && q.top < c.bottom - 1;
+    if (!c || !(q.right > c.left && q.left < c.right && q.bottom > c.top + 1 && q.top < c.bottom - 1)) return false;
+    if (this.uncovered(q)) return true;
+    this.covered = true;
+    return false;
+  }
+
+  /**
+   * False when something else is on top of the textarea at the rectangle: a
+   * dialog, a menu, a drawer. The layer sits above the page so that no
+   * stacking context of the host can hide it, which also puts it above
+   * whatever covers the textarea; marks there are left out instead.
+   * (`elementFromPoint` skips elements with `pointer-events: none`, so the
+   * layer itself and decorative overlays do not count.)
+   */
+  private uncovered(q: DOMRect): boolean {
+    const c = this.clip!;
+    const doc = this.el.ownerDocument;
+    if (typeof doc.elementFromPoint !== 'function') return true;
+    // A point of the rectangle that is inside the visible text area.
+    const x = Math.min(Math.max((q.left + q.right) / 2, c.left + 0.5), c.right - 0.5);
+    const y = Math.min(Math.max((q.top + q.bottom) / 2, c.top + 0.5), c.bottom - 0.5);
+    const at = doc.elementFromPoint(x, y);
+    if (!at) return true;
+    if (!this.selfChain) {
+      this.selfChain = [];
+      for (let n: Node | null = this.el; n; ) {
+        if (n instanceof Element) this.selfChain.push(n);
+        const root = n.getRootNode();
+        n = root instanceof ShadowRoot ? root.host : null;
+      }
+    }
+    if (this.selfChain.includes(at)) return true;
+    // Our own popover (or the host's custom one) may sit on a mark.
+    const pop = this.pop?.host;
+    return !!pop && (pop === at || pop.contains(at));
   }
 
   private paint() {
@@ -685,6 +730,7 @@ export class Composer {
     };
 
     this.hits = [];
+    this.covered = false;
     if (this.opts.suggestions !== false) {
       for (const s of this.draft.liveSpans()) {
         const rects = this.measure(s.start, s.end).filter((q) => this.visible(q));

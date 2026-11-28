@@ -166,3 +166,44 @@ describe('live tail', () => {
     await page.viewport(414, 896);
   });
 });
+
+describe('something covering the textarea', () => {
+  const cover = (r: { left: number; top: number; width: number; height: number }, pad: number) => {
+    const d = document.createElement('div');
+    d.style.cssText =
+      `position:fixed;left:${r.left - pad}px;top:${r.top - pad}px;width:${r.width + 2 * pad}px;` +
+      `height:${r.height + 2 * pad}px;background:#fff;z-index:50`;
+    document.body.append(d);
+    return d;
+  };
+
+  it('leaves out the marks under a dialog and brings them back when it closes', async () => {
+    const { el, composer } = mount('');
+    dictate(composer, finalWith(TEXT, { readies: {}, Postgres: { heard: 'post grace' } }));
+    await frames();
+    expect(marks().length).toBe(2);
+    // No event tells the composer that something now covers the textarea.
+    const d = cover(el.getBoundingClientRect(), 10);
+    try {
+      await vi.waitFor(() => expect(marks().length).toBe(0), { timeout: 3000 });
+    } finally {
+      d.remove();
+    }
+    await vi.waitFor(() => expect(marks().length).toBe(2), { timeout: 3000 });
+  });
+
+  it('keeps the marks that are not covered, and ignores overlays that let the pointer through', async () => {
+    const { composer } = mount('');
+    dictate(composer, finalWith(TEXT, { readies: {}, Postgres: { heard: 'post grace' } }));
+    await frames();
+    const readies = marks().find((m) => m.className.includes('uncertain'))!;
+    const d = cover(readies.getBoundingClientRect(), 4);
+    try {
+      await vi.waitFor(() => expect(marks().map((m) => m.className)).toEqual(['parlance-ul corrected']), { timeout: 3000 });
+      d.style.pointerEvents = 'none'; // decoration, not something on top of the field
+      await vi.waitFor(() => expect(marks().length).toBe(2), { timeout: 3000 });
+    } finally {
+      d.remove();
+    }
+  });
+});

@@ -189,6 +189,11 @@ fn waker_drops_last_session_handle_on_library_thread() {
     session.push_audio(&tone(1000)).expect("push");
     session.finish().expect("finish");
     *owner.session.lock().unwrap() = Some(session); // the waker now holds the only handle
+    // An event queued before this line (SPEECH_START, on a fast ingest thread)
+    // already ran the hook, when the waker had no session to drop yet, and
+    // the hook only runs again once the queue has been emptied. Drain it, so
+    // the next event (at the latest the FINAL) finds the waker armed.
+    while let Poll::Ready(Some(_)) = Pin::new(&mut events).poll_next(&mut cx) {}
                                                     // The 1 s fake decode finishes on a worker, the FINAL is queued, the hook
                                                     // runs there and the waker drops the last handle.
     rx.recv_timeout(Duration::from_secs(20)).expect("waker never ran");
