@@ -2,6 +2,8 @@
 
 #include "sysinfo.h"
 
+#include <algorithm>
+#include <cstdlib>
 #include <set>
 #include <thread>
 #include <utility>
@@ -101,6 +103,119 @@ std::string missing_cpu_features(const char *baseline) {
 #else
     (void)baseline;
     return "";
+#endif
+}
+
+int default_compute_threads(int physical, int performance, int cap) {
+    physical = std::max(1, physical);
+    cap = std::max(1, cap);
+    performance = std::max(1, std::min(performance, physical));
+    const int all = std::min(physical, cap);
+    if (performance >= physical) return all; // not a hybrid CPU
+    const int fast = std::min(performance, cap);
+    return 2 * fast >= all ? fast : all;
+}
+
+int performance_cores() {
+    const int physical = physical_cores();
+#if defined(_WIN32)
+    // EfficiencyClass: higher is faster; every core has class 0 on a CPU with
+    // one kind of core.
+    DWORD len = 0;
+    GetLogicalProcessorInformationEx(RelationProcessorCore, nullptr, &len);
+    if (len == 0) return physical;
+    std::vector<char> buf(len);
+    if (!GetLogicalProcessorInformationEx(RelationProcessorCore,
+                                          reinterpret_cast<PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX>(buf.data()), &len))
+        return physical;
+    int best = -1, count = 0;
+    for (DWORD off = 0; off < len;) {
+        auto *info = reinterpret_cast<PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX>(buf.data() + off);
+        if (info->Relationship == RelationProcessorCore) {
+            const int cls = info->Processor.EfficiencyClass;
+            if (cls > best) {
+                best = cls;
+                count = 0;
+            }
+            if (cls == best) ++count;
+        }
+        if (info->Size == 0) break;
+        off += info->Size;
+    }
+    return count > 0 ? std::min(count, physical) : physical;
+#elif defined(__APPLE__)
+    int cores = 0;
+    size_t sz = sizeof(cores);
+    // perflevel0 is the performance level on Apple Silicon; absent on Intel Macs.
+    if (sysctlbyname("hw.perflevel0.physicalcpu", &cores, &sz, nullptr, 0) == 0 && cores > 0)
+        return std::min(cores, physical);
+    return physical;
+#elif defined(__linux__)
+    // Intel hybrid: the kernel lists the P-core CPUs under the cpu_core PMU.
+    if (std::FILE *f = std::fopen("/sys/devices/cpu_core/cpus", "r")) {
+        char line[256] = {0};
+        const bool ok = std::fgets(line, sizeof(line), f) != nullptr;
+        std::fclose(f);
+        if (ok) {
+            // "0-11" or "0-3,8-11": count the CPUs, find the first one.
+            int n = 0, first = -1;
+            for (const char *p = line; *p;) {
+                char *end = nullptr;
+                const long a = std::strtol(p, &end, 10);
+                if (end == p) break;
+                long b = a;
+                p = end;
+                if (*p == '-') {
+                    b = std::strtol(p + 1, &end, 10);
+                    p = end;
+                }
+                if (b >= a) n += static_cast<int>(b - a + 1);
+                if (first < 0) first = static_cast<int>(a);
+                if (*p == ',') ++p;
+                else break;
+            }
+            // Threads per P core (hyper-threading), from the first one's siblings.
+            int siblings = 1;
+            if (first >= 0) {
+                char path[128];
+                std::snprintf(path, sizeof(path), "/sys/devices/system/cpu/cpu%d/topology/thread_siblings_list", first);
+                if (std::FILE *s = std::fopen(path, "r")) {
+                    char sl[128] = {0};
+                    if (std::fgets(sl, sizeof(sl), s)) {
+                        siblings = 1;
+                        for (const char *q = sl; *q; ++q)
+                            if (*q == ',' || *q == '-') ++siblings;
+                    }
+                    std::fclose(s);
+                }
+            }
+            if (n > 0) return std::max(1, std::min(n / std::max(1, siblings), physical));
+        }
+    }
+    // Arm big.LITTLE: cpu_capacity is highest on the big cores.
+    {
+        long best = -1;
+        int count = 0;
+        for (int cpu = 0; cpu < 1024; ++cpu) {
+            char path[128];
+            std::snprintf(path, sizeof(path), "/sys/devices/system/cpu/cpu%d/cpu_capacity", cpu);
+            std::FILE *c = std::fopen(path, "r");
+            if (!c) break;
+            long cap = 0;
+            const bool ok = std::fscanf(c, "%ld", &cap) == 1;
+            std::fclose(c);
+            if (!ok) continue;
+            if (cap > best) {
+                best = cap;
+                count = 0;
+            }
+            if (cap == best) ++count;
+        }
+        if (count > 0) return std::min(count, physical);
+    }
+    return physical;
+#else
+    return physical;
 #endif
 }
 

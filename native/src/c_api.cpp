@@ -366,12 +366,15 @@ PARLANCE_API parlance_status parlance_engine_create(const parlance_engine_config
         copy_versioned(config, c);
         EngineConfig ec;
         if (c.num_threads > 64) return report(PARLANCE_ERR_INVALID_CONFIG, "num_threads must be <= 64");
-        // All physical cores, at most 8. This is safe since the ggml barrier
-        // patch (native/patches/ggml): before it, an oversubscribed machine made
-        // a decode stall for over a minute; with it two processes at 8 threads
-        // each on 8 cores take about 3x as long as one alone.
-        ec.num_threads = c.num_threads ? c.num_threads
-                                       : static_cast<uint32_t>(std::max(1, std::min(physical_cores(), 8)));
+        // All physical cores, at most 8; on a hybrid CPU the performance cores
+        // when there are enough of them (see default_compute_threads). This is
+        // safe since the ggml barrier patch (native/patches/ggml): before it,
+        // an oversubscribed machine made a decode stall for over a minute; with
+        // it two processes at 8 threads each on 8 cores take about 3x as long
+        // as one alone.
+        ec.num_threads = c.num_threads
+                             ? c.num_threads
+                             : static_cast<uint32_t>(default_compute_threads(physical_cores(), performance_cores(), 8));
         if (c.max_parallel_decodes > 8) return report(PARLANCE_ERR_INVALID_CONFIG, "max_parallel_decodes must be <= 8");
         ec.max_parallel_decodes = c.max_parallel_decodes ? c.max_parallel_decodes : 1;
         if (c.max_sessions > 4096) return report(PARLANCE_ERR_INVALID_CONFIG, "max_sessions must be <= 4096");

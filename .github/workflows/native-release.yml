@@ -11,10 +11,13 @@
 # No speech model is ever part of an archive (models/README.md says where the
 # model comes from). The job refuses an install tree that contains one.
 #
-# x86-64 archives come in two CPU baselines, because the library has no
-# run-time SIMD dispatch (native/README.md, "Which CPUs a build runs on"):
-#   avx2  AVX2 + FMA + F16C: Intel Haswell (2013) / AMD Zen and later
-#   sse4  SSE4.2 only: every x86-64 laptop of the last 15 years, slower
+# x86-64 archives come in two kinds (native/README.md, "Which CPUs a build
+# runs on"):
+#   avx2      one static library set; needs AVX2 + FMA + F16C (Intel Haswell
+#             2013 / AMD Zen and later) and refuses to start elsewhere
+#   dispatch  a small loader to link plus two engine libraries to ship
+#             (parlance-avx2, parlance-sse4); picks one from the CPU at run
+#             time, so it starts on every x86-64 machine
 
 name: native release
 
@@ -45,12 +48,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: windows-x64-avx2, os: windows-2022, cmake_args: '-DPARLANCE_X86_BASELINE=avx2' }
-          - { name: windows-x64-sse4, os: windows-2022, cmake_args: '-DPARLANCE_X86_BASELINE=sse4' }
-          - { name: linux-x64-avx2, os: ubuntu-22.04, cmake_args: '-DPARLANCE_X86_BASELINE=avx2' }
-          - { name: linux-x64-sse4, os: ubuntu-22.04, cmake_args: '-DPARLANCE_X86_BASELINE=sse4' }
-          - { name: macos-arm64, os: macos-15, cmake_args: '-DPARLANCE_GPU=off' }
-          - { name: macos-x64-avx2, os: macos-15-intel, cmake_args: '-DPARLANCE_X86_BASELINE=avx2' }
+          - { name: windows-x64-avx2, os: windows-2022, source: native, cmake_args: '-DPARLANCE_X86_BASELINE=avx2' }
+          - { name: windows-x64-dispatch, os: windows-2022, source: native/dispatch, cmake_args: '' }
+          - { name: linux-x64-avx2, os: ubuntu-22.04, source: native, cmake_args: '-DPARLANCE_X86_BASELINE=avx2' }
+          - { name: linux-x64-dispatch, os: ubuntu-22.04, source: native/dispatch, cmake_args: '' }
+          - { name: macos-arm64, os: macos-15, source: native, cmake_args: '-DPARLANCE_GPU=off' }
+          - { name: macos-x64-avx2, os: macos-15-intel, source: native, cmake_args: '-DPARLANCE_X86_BASELINE=avx2' }
     env:
       VERSION: ${{ inputs.version }}
       NAME: parlance-${{ inputs.version }}-${{ matrix.name }}
@@ -80,7 +83,7 @@ jobs:
           esac
 
       - name: Configure
-        run: cmake -S native -B native/build -G Ninja -DCMAKE_BUILD_TYPE=Release ${{ matrix.cmake_args }}
+        run: cmake -S ${{ matrix.source }} -B native/build -G Ninja -DCMAKE_BUILD_TYPE=Release ${{ matrix.cmake_args }}
 
       - name: Build
         run: cmake --build native/build
@@ -98,6 +101,11 @@ jobs:
           set -euo pipefail
           cd "dist/$NAME"
           bad=$(find . -type f \( -name '*.bin' -o -name '*.gguf' -o -name '*.onnx' -o -name '*.safetensors' \) | head -5)
+          big=$(find . -type f -size +60M | head -5)
+          if [ -n "$big" ]; then
+            echo "::error::unexpectedly large files in the install tree: $big"
+            exit 1
+          fi
           if [ -n "$bad" ]; then
             echo "::error::model files in the install tree: $bad"
             exit 1
@@ -120,6 +128,12 @@ jobs:
           cmake --build native/build-linkcheck
           exe=native/build-linkcheck/link_check
           [ -f "$exe.exe" ] && exe="$exe.exe"
+          # A dispatch tree: tell the loader where its engine libraries are.
+          if [ -d "dist/$NAME/bin" ] && ls "dist/$NAME/bin" | grep -q 'parlance-avx2'; then
+            export PARLANCE_LIBRARY_DIR="$PWD/dist/$NAME/bin"
+          elif ls "dist/$NAME/lib" | grep -q 'libparlance-avx2'; then
+            export PARLANCE_LIBRARY_DIR="$PWD/dist/$NAME/lib"
+          fi
           "$exe"
 
       - name: Archive
@@ -185,4 +199,4 @@ jobs:
             --draft \
             --target "$GITHUB_SHA" \
             --title "Parlance $VERSION" \
-            --notes "Prebuilt native install trees (static libraries, header, link manifest, parlance-cli, licences). Verify a download with SHA256SUMS. x86-64: use the avx2 archive unless the product must run on CPUs without AVX2 (then sse4). No speech model is included; see models/README.md. Changes: CHANGELOG.md."
+            --notes "Prebuilt native install trees (libraries, header, link manifest, parlance-cli, licences). Verify a download with SHA256SUMS. x86-64: the dispatch archive starts on every CPU (ship its two engine libraries next to your executable); the avx2 archive is one static library set for machines known to have AVX2. No speech model is included; see models/README.md. Changes: CHANGELOG.md."

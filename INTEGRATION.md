@@ -59,11 +59,20 @@ matches Rust's default. If your application is built with
 `-DPARLANCE_MSVC_STATIC_CRT=ON` and publish that variant instead. The Rust
 build fails with a clear message if the two do not match.
 
+If the product must start on CPUs without AVX2 (older and low-end laptops),
+build `native/dispatch` instead of `native`: the same header and the same
+link manifest, but `lib/` holds a small loader and you ship two engine
+libraries (`parlance-avx2`, `parlance-sse4`) next to your executable. The
+loader picks one from the CPU at run time; nothing changes in your code or in
+the Rust crate. Without AVX2 the engine is correct but about 15 times slower,
+so plan to tell those users. Details:
+[native/README.md](native/README.md#run-time-simd-dispatch).
+
 | Platform | Status |
 |---|---|
 | Windows x64, MSVC | Built and tested, including real models |
 | Linux x64, g++ 11 | Built and tested, including thread and address sanitizers |
-| macOS | Not built or run yet. `.github/workflows/native.yml` covers it but has never been executed |
+| macOS arm64 and x64 | Built and tested in CI (FakeBackend tests, link check, Rust crates); not yet run with a real model |
 
 ## 2. Get the model
 

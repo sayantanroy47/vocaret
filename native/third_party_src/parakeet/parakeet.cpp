@@ -3740,6 +3740,19 @@ struct parakeet_timings * parakeet_get_timings(struct parakeet_context * ctx) {
     return timings;
 }
 
+// PARLANCE: see parakeet.h.
+void parakeet_state_get_times(struct parakeet_state * state, struct parakeet_state_times * out) {
+    if (state == nullptr || out == nullptr) {
+        return;
+    }
+    out->mel_us    = state->t_mel_us;
+    out->encode_us = state->t_encode_us;
+    out->decode_us = state->t_decode_us;
+    out->sample_us = state->t_sample_us;
+    out->n_encode  = state->n_encode;
+    out->n_decode  = state->n_decode;
+}
+
 void parakeet_print_timings(struct parakeet_context * ctx) {
     const int64_t t_end_us = ggml_time_us();
 

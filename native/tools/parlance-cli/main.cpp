@@ -1,7 +1,9 @@
 // parlance-cli: drives a session from WAV files (benchmark harness tool), or
 // one live session from stdin (`stream`, used by apps/demo).
 #include "parlance.h"
-#include "debug.h"
+#ifndef PARLANCE_CLI_NO_DEBUG
+#include "debug.h" // the engine's internal hooks: `langid` (not available through the dispatch loader)
+#endif
 #include "wav.h"
 
 #include <algorithm>
@@ -457,6 +459,7 @@ void handle_event(const Options &o, const std::string &file, parlance_event *ev,
     parlance_event_free(ev);
 }
 
+#ifndef PARLANCE_CLI_NO_DEBUG
 // Diagnostic: the language-ID pre-pass alone (no transcription).
 //   parlance-cli langid --model m [--lang en,de] [--slice-ms 3000] [--ctx N] [--threads N] files...
 //   --ctx 0 = full encoder context, otherwise encoder positions (20 ms each).
@@ -529,6 +532,13 @@ int cmd_langid(int argc, char **argv) {
     parlance_engine_destroy(engine);
     return rc;
 }
+#else
+int cmd_langid(int, char **) {
+    std::fputs("langid is not available in this build (it needs the engine's debug hook; use the static build)\n",
+               stderr);
+    return 1;
+}
+#endif
 
 int cmd_info() {
     std::printf("parlance %s (abi %u)\n%s\n", parlance_version_string(), parlance_abi_version(), parlance_build_info());

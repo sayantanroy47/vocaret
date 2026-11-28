@@ -419,7 +419,22 @@ public:
         out.audio_ctx = 0;
         out.encoder_passes = 1;
 
+        // PARLANCE_TIMINGS=1: where the time of each decode goes (stderr).
+        static const bool timings = std::getenv("PARLANCE_TIMINGS") != nullptr;
+        parakeet_state_times tm0 = {0, 0, 0, 0, 0, 0}, tm1 = {0, 0, 0, 0, 0, 0};
+        if (timings) parakeet_state_get_times(st, &tm0);
         const int rc = parakeet_full_with_state(ctx_, st, wp, p.samples, static_cast<int>(p.n_samples));
+        if (timings) {
+            parakeet_state_get_times(st, &tm1);
+            std::fprintf(stderr,
+                         "parakeet: %.2f s audio, %d threads (%d decode): mel %.1f ms, encode %.1f ms, "
+                         "predict+joint %.1f ms in %d steps, sampling %.1f ms, total %.1f ms%s\n",
+                         double(p.n_samples) / 16000.0, wp.n_threads, wp.n_threads_decode,
+                         double(tm1.mel_us - tm0.mel_us) / 1000.0, double(tm1.encode_us - tm0.encode_us) / 1000.0,
+                         double(tm1.decode_us - tm0.decode_us) / 1000.0, int(tm1.n_decode - tm0.n_decode),
+                         double(tm1.sample_us - tm0.sample_us) / 1000.0, now_ms() - t0,
+                         wp.beam_size > 1 ? " (beam)" : "");
+        }
         const bool aborted = abort_cb(abort_user);
         set_backend_quiet(false);
         if (aborted) {

@@ -31,6 +31,7 @@ option(PARLANCE_PARAKEET "Build the Parakeet TDT backend (needs PARLANCE_WHISPER
 option(PARLANCE_BUILD_TESTS "Build native/tests" ${PARLANCE_TOP_LEVEL})
 option(PARLANCE_BUILD_CLI "Build tools/parlance-cli" ${PARLANCE_TOP_LEVEL})
 option(PARLANCE_MSVC_STATIC_CRT "MSVC: link the static CRT (/MT) instead of /MD" OFF)
+option(PARLANCE_VARIANT "Also build the engine as a self-contained shared library, parlance-<x86 baseline>, for the run-time dispatch loader (dispatch/)" OFF)
 set(PARLANCE_WHISPER_DIR "" CACHE PATH "whisper.cpp source tree (empty = third_party or fetch)")
 set(PARLANCE_SANITIZE "" CACHE STRING "Instrument parlance targets: '' | thread | address (address+undefined)")
 
@@ -364,6 +365,33 @@ function(parlance_executable_defaults tgt)
         target_compile_options(${tgt} PRIVATE ${PARLANCE_SAN_FLAGS} ${PARLANCE_SAN_COMPILE_ONLY})
     endif()
 endfunction()
+
+# ----------------------------------------------------------------------------
+# Engine library for run-time SIMD dispatch (dispatch/CMakeLists.txt drives it)
+# ----------------------------------------------------------------------------
+
+if(PARLANCE_VARIANT)
+    # The whole engine in one shared library that exports a single function,
+    # parlance_variant_get: a table of the C API. The loader (dispatch/
+    # parlance_dispatch.c) loads the variant this CPU can run. Everything
+    # else stays private, so two variants (and their copies of ggml and of
+    # the C++ standard library templates, compiled with different instruction
+    # sets) never share a symbol.
+    add_library(parlance_variant SHARED dispatch/variant_entry.c)
+    target_include_directories(parlance_variant PRIVATE dispatch include)
+    target_compile_definitions(parlance_variant PRIVATE PARLANCE_X86_BASELINE_NAME="${PARLANCE_X86_BASELINE}")
+    target_link_libraries(parlance_variant PRIVATE parlance)
+    set_target_properties(parlance_variant PROPERTIES
+        OUTPUT_NAME "parlance-${PARLANCE_X86_BASELINE}"
+        C_VISIBILITY_PRESET hidden
+        LINKER_LANGUAGE CXX)
+    if(APPLE)
+        target_link_options(parlance_variant PRIVATE "LINKER:-exported_symbol,_parlance_variant_get")
+    elseif(UNIX)
+        target_link_options(parlance_variant PRIVATE "LINKER:--exclude-libs,ALL")
+    endif()
+    install(TARGETS parlance_variant RUNTIME DESTINATION bin LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+endif()
 
 # ----------------------------------------------------------------------------
 # Link manifest + install

@@ -195,7 +195,9 @@ typedef enum parlance_gpu_mode {
 
 typedef struct parlance_engine_config {
     uint32_t struct_size;
-    /* Compute threads per decode. 0 = the physical core count, at most 8.
+    /* Compute threads per decode. 0 = the physical core count, at most 8; on
+     * a CPU with performance and efficiency cores, the performance cores
+     * alone when they are at least half of that (6P+8E: 6 threads; 2P+8E: 8).
      * Max 64. Decoding scales with cores (a 10 s utterance: about 1.0 s on 4
      * threads, 0.6 s on 8, on an 8-core desktop CPU). When other work
      * competes for the cores a decode slows down in proportion; lower this

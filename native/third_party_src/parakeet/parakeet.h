@@ -201,6 +201,19 @@ extern "C" {
         float decode_ms;
     };
     PARAKEET_API struct parakeet_timings * parakeet_get_timings(struct parakeet_context * ctx);
+
+    // PARLANCE: accumulated phase times of one state, in microseconds. The
+    // getters above read the context's default state, which a pool of states
+    // created with parakeet_init_state does not use.
+    struct parakeet_state_times {
+        int64_t mel_us;
+        int64_t encode_us;
+        int64_t decode_us; // prediction + joint graphs
+        int64_t sample_us; // token selection
+        int32_t n_encode;
+        int32_t n_decode;
+    };
+    PARAKEET_API void parakeet_state_get_times(struct parakeet_state * state, struct parakeet_state_times * out);
     PARAKEET_API void parakeet_print_timings(struct parakeet_context * ctx);
     PARAKEET_API void parakeet_reset_timings(struct parakeet_context * ctx);
 

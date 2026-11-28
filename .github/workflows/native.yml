@@ -108,6 +108,74 @@ jobs:
           path: native/dist
           retention-days: 3
 
+  # Run-time SIMD dispatch: the engine built for AVX2 and for SSE4.2 as shared
+  # libraries plus the loader a host links (native/dispatch). Tested with the
+  # loader's own tests, the plain-C link check and the Rust crates.
+  dispatch:
+    name: dispatch ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows-x64, os: windows-2022 }
+          - { name: linux-x64, os: ubuntu-22.04 }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+
+      - name: Install Ninja
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            Linux) sudo apt-get update && sudo apt-get install -y ninja-build ;;
+            Windows) choco install ninja -y ;;
+          esac
+
+      - name: Configure
+        run: cmake -S native/dispatch -B native/build-dispatch -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build (both variants and the loader)
+        run: cmake --build native/build-dispatch
+
+      - name: Test (each variant, and no library at all)
+        run: ctest --test-dir native/build-dispatch --output-on-failure
+
+      - name: Install
+        run: cmake --install native/build-dispatch --prefix native/dist-dispatch
+
+      - name: Install tree
+        shell: bash
+        run: |
+          find native/dist-dispatch -type f | sort
+          cat native/dist-dispatch/lib/parlance-link.txt
+
+      - name: Link check (plain C consumer, manifest only)
+        shell: bash
+        run: |
+          cmake -S native/tools/link-check -B native/build-linkcheck -G Ninja \
+            -DPARLANCE_DIST="$PWD/native/dist-dispatch" -DCMAKE_BUILD_TYPE=Release
+          cmake --build native/build-linkcheck
+          exe=native/build-linkcheck/link_check
+          [ -f "$exe.exe" ] && exe="$exe.exe"
+          if [ "$RUNNER_OS" = "Windows" ]; then dir="$PWD/native/dist-dispatch/bin"; else dir="$PWD/native/dist-dispatch/lib"; fi
+          PARLANCE_LIBRARY_DIR="$dir" "$exe"
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Engine library directory for the tests
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then dir="native/dist-dispatch/bin"; else dir="native/dist-dispatch/lib"; fi
+          echo "PARLANCE_LIBRARY_DIR=$GITHUB_WORKSPACE/$dir" >> "$GITHUB_ENV"
+
+      - name: Test (Rust, through the loader)
+        env:
+          PARLANCE_LIB_DIR: ${{ github.workspace }}/native/dist-dispatch
+        run: cargo test --workspace
+
   sanitizers:
     name: linux sanitizers (fake backend)
     runs-on: ubuntu-22.04
@@ -117,3 +185,10 @@ jobs:
         run: PARLANCE_BUILD_ROOT="$RUNNER_TEMP/parlance" PARLANCE_CTEST_REPEAT=3 bash native/tools/linux-check.sh tsan
       - name: ASan + UBSan
         run: PARLANCE_BUILD_ROOT="$RUNNER_TEMP/parlance" PARLANCE_CTEST_REPEAT=3 bash native/tools/linux-check.sh asan
+      # The fuzzer again, longer and with another seed, where memory errors are caught.
+      - name: Fuzz under ASan + UBSan
+        run: |
+          cd "$RUNNER_TEMP/parlance/asan"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
+            PARLANCE_FUZZ_ITERS=30000 PARLANCE_FUZZ_SEED="$GITHUB_RUN_NUMBER" \
+            setarch "$(uname -m)" -R ./tests/test_fuzz

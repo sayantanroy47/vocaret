@@ -180,16 +180,73 @@ Ship `share/licenses/parlance/` with anything that contains the library: the
 archives include whisper.cpp/ggml, the Parakeet runtime and the Silero VAD
 model, whose MIT licences require their notices to be kept.
 
-**Which CPUs a build runs on.** There is no run-time SIMD dispatch: the
-whisper.cpp/ggml objects are compiled for `PARLANCE_X86_BASELINE` and use
-those instructions unconditionally. The default, `avx2`, needs AVX2, FMA and
-F16C (Intel Haswell 2013 or later, AMD Zen or later; many Pentium, Celeron
-and Atom laptop CPUs up to about 2020 lack AVX altogether). On a CPU without
-them `parlance_engine_create` returns `PARLANCE_ERR_UNSUPPORTED` and the last
-error names the missing instruction sets, instead of the process dying on an
-illegal instruction. For binaries that must run on such machines build a
-second set with `-DPARLANCE_X86_BASELINE=sse4` (slower) and pick one at
-start-up, e.g. by trying the `avx2` build first.
+**Which CPUs a build runs on.** The whisper.cpp/ggml objects are compiled for
+`PARLANCE_X86_BASELINE` and use those instructions unconditionally. The
+default, `avx2`, needs AVX2, FMA and F16C (Intel Haswell 2013 or later, AMD
+Zen or later; many Pentium, Celeron and Atom laptop CPUs up to about 2020
+lack AVX altogether). On a CPU without them `parlance_engine_create` returns
+`PARLANCE_ERR_UNSUPPORTED` and the last error names the missing instruction
+sets, instead of the process dying on an illegal instruction. For one
+distribution that starts everywhere, use the dispatch build below.
+
+## Run-time SIMD dispatch
+
+`native/dispatch/` builds a second kind of install tree: the engine once per
+instruction set, each as a self-contained shared library, and a small loader
+that a host links in place of the engine.
+
+```sh
+cmake -S native/dispatch -B native/build-dispatch -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build native/build-dispatch
+ctest --test-dir native/build-dispatch --output-on-failure
+cmake --install native/build-dispatch --prefix native/dist-dispatch
+```
+
+```
+dist-dispatch/include/parlance.h
+dist-dispatch/lib/parlance.lib          the loader: plain C, about 50 KB (libparlance.a on Unix)
+dist-dispatch/lib/parlance-link.txt     static:parlance (plus pthread and dl on Linux)
+dist-dispatch/bin/parlance-avx2.dll     the engine for AVX2 + FMA + F16C   (Unix: lib/libparlance-avx2.so)
+dist-dispatch/bin/parlance-sse4.dll     the engine for SSE4.2              (Unix: lib/libparlance-sse4.so)
+dist-dispatch/bin/parlance-cli(.exe)    linked against the loader (no `langid`)
+dist-dispatch/share/licenses/parlance/
+```
+
+The loader (`dispatch/parlance_dispatch.c`) implements every function of
+`parlance.h`. On the first call it reads the CPU's features, loads
+`parlance-avx2` if the CPU and the operating system support it and
+`parlance-sse4` otherwise, and from then on forwards each call through one
+table of function pointers. A host changes nothing in its code: it links the
+loader exactly as it would link the static engine (the Rust crates work
+unchanged with `PARLANCE_LIB_DIR=dist-dispatch`) and ships the two engine
+libraries.
+
+Where the engine libraries are looked for, in order: the directory in the
+environment variable `PARLANCE_LIBRARY_DIR` (a host can set it in its own
+process before the first call); the directory of the executable or shared
+library that contains the loader, and its sibling `../lib`; the system's own
+search path. `PARLANCE_DISPATCH_BASELINE=avx2|sse4` forces one (support,
+tests). `parlance_build_info()` reports the library in use ("x86 baseline
+avx2"). If none can be loaded nothing crashes: `parlance_engine_create`
+returns `PARLANCE_ERR_UNSUPPORTED` and `parlance_last_error_message()` lists
+each file tried and why it failed.
+
+Why shared libraries and not one binary with both code paths: ggml has no
+symbol namespace, and C++ template code compiled with AVX2 in one variant
+would be merged by the linker with the same template compiled without it in
+the other, so an old CPU could still run into AVX2 instructions. A shared
+library keeps each variant's copy private (each exports exactly one symbol,
+`parlance_variant_get`).
+
+**What the SSE4.2 library is for.** It makes the product start and work on
+CPUs without AVX2; it does not make them fast. Measured on the same machine
+with the recommended model (i7-9700K, 4 threads): a 7.2 s utterance decodes
+in 0.65 s with AVX2 and in 11.5 s with SSE4.2 (the quantised matrix kernels
+have no SSE path and run as scalar code), with identical text. On such a CPU
+live dictation will lag; a host can read `parlance_build_info()` and say so.
+
+x86-64 only: Apple Silicon and other Arm targets have one instruction set and
+use the static tree.
 
 `lib/parlance-link.txt`, one directive per line, in link order:
 
@@ -810,6 +867,34 @@ the engine's stats. The summary also carries `"backend"` (`whisper`,
 stderr names the backend. `info` prints `parlance_build_info()`, one
 `backend ...;` entry per compiled-in backend. The CLI waits at most 60 s for
 FINISHED per file.
+
+## Fuzzer
+
+`tests/test_fuzz.cpp` feeds generated input to the parts of the library that
+take text or configuration from outside and checks invariants that must hold
+for any input. It is seeded and deterministic, needs no model, and runs with
+the other tests (a few seconds):
+
+| target | input | checked |
+|---|---|---|
+| `text` | arbitrary bytes and valid UTF-8 from many scripts | no out-of-bounds read; normalising is idempotent; split and join round-trip; joining a prefix gives a byte prefix |
+| `cleanup` | token streams of cue words, fillers, symbol words, commands, numbers, punctuation, in English and German, with every rule mask | every word comes back exactly once (kept, or flagged removed); output is valid UTF-8; no rule enabled means no change; same input, same output |
+| `vocabulary` | odd terms (`C++`, `.NET`, empty, 400 bytes) against random words | valid UTF-8, no empty words |
+| `stabiliser` | sequences of mutated partial hypotheses | settled words are never retracted; the settled byte count is a valid boundary |
+| `guards` | hallucination guard, loop cutting, language guess | never grows the text; confidence in range |
+| `resampler` | any rate from 8 to 192 kHz, any chunking, denormals | exact output count, finite and bounded samples |
+| `structs` | every `*_init_sized` and every size-checked call with sizes from 0 to twice the struct | nothing written past `struct_size`; only released sizes accepted |
+| `sessions` | random session configurations and call sequences on the FakeBackend, hostile strings and samples | every call returns a known status; `finish()` leads to `FINISHED`; nothing leaks (debug counters) |
+
+```sh
+PARLANCE_FUZZ_ITERS=200000 PARLANCE_FUZZ_SEED=7 tests/test_fuzz     # search longer, another seed
+PARLANCE_FUZZ_ONLY=cleanup tests/test_fuzz                          # one target
+```
+
+A failure prints the target, the iteration, the seed and the input, so it can
+be replayed. CI runs it again under ASan and UBSan with a seed that changes
+every run. It found an out-of-bounds read in the language guess (an empty
+language list) on its first run.
 
 ## Tests
 

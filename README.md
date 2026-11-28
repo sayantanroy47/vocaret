@@ -201,8 +201,8 @@ Override the binaries with `PARLANCE_CLI` and `PARLANCE_MODEL`.
 | Platform | State |
 |---|---|
 | Windows x64 (MSVC) | Built and tested here: native tests, Rust tests, real models. |
-| Linux x64 (g++) | Built and tested under WSL, including thread and address sanitizers. Rust crates not run there. |
-| macOS | Not built or run yet. [.github/workflows/native.yml](.github/workflows/native.yml) builds all three platforms but has never been executed. |
+| Linux x64 (g++) | Built and tested under WSL and in CI, including thread and address sanitizers and the Rust crates. |
+| macOS arm64 and x64 | Built and tested in CI ([.github/workflows/native.yml](.github/workflows/native.yml)): native tests on the FakeBackend, the install tree, the plain-C link check and the Rust crates, with Metal and CPU-only on arm64. Not yet run with a real model, and never on a developer machine. |
 | GPU | Not a target. CPU only; build options exist but are untested. |
 
 ## Development
@@ -262,11 +262,13 @@ has not been run yet; start it once with `create_release` off and read the
 logs. Locally, `cmake --install native/build --prefix <dir>` produces the same
 tree.
 
-x86-64 archives come in two CPU baselines (`avx2` and `sse4`), because the
-library does not choose instructions at run time. On a CPU that lacks what a
-build needs, `parlance_engine_create` returns `PARLANCE_ERR_UNSUPPORTED` and
-names the missing instruction sets. See
-[native/README.md](native/README.md#install-tree-and-link-manifest).
+x86-64 archives come in two kinds. The **dispatch** archive holds a small
+loader to link and two engine libraries to ship (AVX2 and SSE4.2); it picks
+one from the CPU at run time, so it starts on every x86-64 machine. The
+**avx2** archive is one set of static libraries for machines known to have
+AVX2; on any other CPU `parlance_engine_create` returns
+`PARLANCE_ERR_UNSUPPORTED` and names the missing instruction sets. See
+[native/README.md](native/README.md#run-time-simd-dispatch).
 
 ### What is never in a release
 

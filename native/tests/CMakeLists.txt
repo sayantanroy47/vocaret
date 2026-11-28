@@ -15,6 +15,7 @@ set(PARLANCE_FAKE_TESTS
     test_stress
     test_pass2
     test_cleanup
+    test_fuzz
 )
 
 foreach(t IN LISTS PARLANCE_FAKE_TESTS)
