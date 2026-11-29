@@ -16,6 +16,7 @@ on:
     paths:
       - 'packages/**'
       - 'apps/**'
+      - 'scripts/**'
       - 'package.json'
       - 'package-lock.json'
       - 'tsconfig.base.json'

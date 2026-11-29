@@ -180,6 +180,8 @@ jobs:
           set -euo pipefail
           exe="$PWD/dist/$NAME/bin/vocaret-cli"
           [ -f "$exe.exe" ] && exe="$exe.exe"
+          # Git Bash on Windows: hand Node a Windows path, not /d/a/...
+          if command -v cygpath > /dev/null; then exe=$(cygpath -m "$exe"); fi
           npm ci
           VOCARET_CLI="$exe" VOCARET_REQUIRE_CLI=1 npm test -w @vocaret/node
 
