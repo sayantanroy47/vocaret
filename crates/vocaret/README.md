@@ -58,6 +58,11 @@ Or set it per project in `.cargo/config.toml`:
 VOCARET_LIB_DIR = { value = "third_party/vocaret", relative = true }
 ```
 
+The path must be absolute; `relative = true` makes Cargo resolve it against
+the directory that holds `.cargo/`. A relative path given any other way is
+refused, because a build script would look for it inside the crate's own
+sources.
+
 On Windows the release archives use the dynamic C runtime (`crt:md`, Rust's
 default). If you build with `-C target-feature=+crt-static`, build the
 library yourself with `-DVOCARET_MSVC_STATIC_CRT=ON` (`crt:mt`).
@@ -146,15 +151,15 @@ fn main() -> vocaret::Result<()> {
 The configs are plain structs with public fields. The `with_*` methods cover
 what most hosts set (`with_sample_rate`, `with_languages`, `with_vocabulary`,
 `with_context`, `with_cleanup`, `with_word_details`, `with_partials`,
-`with_vad_mode`, `with_overrun_policy`, `push_to_talk`; on `EngineConfig`,
-`with_num_threads`, `with_memory_budget` and `with_log`); assign any other
-field directly:
+`with_vad_mode`, `with_overrun_policy`, `with_endpoint_silence_ms`,
+`with_endpoint_open_silence`, `with_initial_language`, `with_quality`,
+`push_to_talk`; on `EngineConfig`, `with_num_threads`,
+`with_max_parallel_decodes`, `with_memory_budget`, `with_log` and
+`with_log_handler`); assign any other field directly:
 
 ```rust
-# fn f(model: &vocaret::Model) {
 let mut config = vocaret::SessionConfig::new(model.id()).push_to_talk();
 config.endpoint_silence_ms = 800;
-# }
 ```
 
 `Session::transcribe(&TranscribeRequest)` does push, finish and collect in one
@@ -244,8 +249,13 @@ core's loader thread.
   on a freed handle, and the host never has to join its polling thread first.
   The iterator doesn't keep the session open.
   The only exception is closing from inside a library callback (e.g. a waker
-  that drops the last handle from the notify hook), where the header allows no
-  wake. There the parked waiter is released by the event that fired the hook.
+  that drops the last handle), where the header allows no wake. From the
+  session's own notify hook the parked waiter is released by the event that
+  fired the hook; from a log or load callback it stays parked until the
+  session's next event, so do not drop the last handle there.
+  Closing wakes the session's streams, which runs their wakers on the closing
+  thread, and waits for a waker of this session that is running on another
+  thread: a waker must not block on a lock the closing thread holds.
 - **Streams don't keep sessions alive either:** `Events` holds a weak
   reference. When the host drops its last `Session`, the native session closes
   (`stats().sessions_open` drops, the model can be unloaded) and the stream
@@ -279,12 +289,10 @@ watch" becomes `--watch`). Two rules are opt-in: spoken punctuation ("comma",
 "new line") and numbers ("twenty percent" becomes "20%").
 
 ```rust
-# fn f(sc: &mut vocaret::SessionConfig) {
 use vocaret::{Cleanup, CleanupFlags};
 sc.cleanup = Cleanup::Default;                                                   // fillers, repeats, hygiene, self-correction, symbols
 sc.cleanup = Cleanup::Off;                                                       // text == verbatim_text
 sc.cleanup = Cleanup::Custom(CleanupFlags::DEFAULT.with_numbers(true));          // add a rule
-# }
 ```
 
 In JSON this is `"default"`, `"off"` or `{"fillers": true, "repeats": true,
@@ -301,8 +309,6 @@ to continue a sentence, the final's closing period is repaired in it. A
 composer can display it without doing any string surgery:
 
 ```rust
-# fn render(_settled: &str, _live: &str) {}
-# fn f(event: vocaret::Event) {
 use vocaret::Event;
 match &event {
     Event::Partial(p) => render(p.transcript_stable(), p.transcript_unstable()),
@@ -311,7 +317,6 @@ match &event {
 }
 // render(settled, live): draw `settled` normally and `live` greyed out; replace
 // the whole composer draft with settled + live on every event.
-# }
 ```
 
 There are three tiers:
@@ -338,7 +343,7 @@ final of the take, in `join`:
 - `Join::None`: a final without text (a rejected utterance). Nothing joins and
   the transcript is unchanged.
 - `Join::Replace`: the user corrected the previous final in a new utterance
-  ("...to Redis." <pause> "No wait, Postgres."). This `text` is the corrected
+  ("...to Redis." (pause) "No wait, Postgres."). This `text` is the corrected
   whole and replaces the previous final's text; `words` cover both
   utterances. Only with self-correction, which is also why
   `transcript_stable` then stops before the last final.
@@ -367,12 +372,10 @@ An utterance ends after `endpoint_silence_ms` of silence (default 650 ms)
 pause in the middle of a sentence does not cut it:
 
 ```rust
-# fn f(sc: &mut vocaret::SessionConfig) {
 use vocaret::EndpointOpenSilence;
 sc.endpoint_open_silence = EndpointOpenSilence::Default;        // 1000 ms
 sc.endpoint_open_silence = EndpointOpenSilence::Millis(1500);   // endpoint_silence_ms ..= 10000
 sc.endpoint_open_silence = EndpointOpenSilence::Off;            // always endpoint_silence_ms
-# }
 ```
 
 This needs decode text, so keep partials on. A value outside the range is
@@ -382,7 +385,6 @@ This needs decode text, so keep partials on. A value outside the range is
 ## Two models and phrase commits
 
 ```rust
-# fn f(engine: &vocaret::Engine) -> vocaret::Result<()> {
 use vocaret::{CommitPause, ModelConfig, SessionConfig};
 let big = engine.load_model(&ModelConfig::new("turbo", "models/ggml-large-v3-turbo-q5_0.bin"))?;
 let draft = engine.load_model(&ModelConfig::new("tiny", "models/ggml-tiny.bin"))?;
@@ -391,7 +393,6 @@ sc.partial_model_id = Some(draft.id().into()); // partials from tiny, commits/fi
 sc.commit_pause = CommitPause::Millis(300);    // opt in; Default and Off both mean no pause commits
 sc.commit_min_speech_ms = Some(2000);          // None = library default (2000)
 let session = engine.open_session(&sc)?;
-# Ok(()) }
 ```
 
 A pause inside an utterance commits the phrase before it. That phrase is
@@ -410,14 +411,12 @@ The engine picks the backend from the model file. `Engine::model_info` says
 which one it is and what it can do:
 
 ```rust
-# fn f(engine: &vocaret::Engine, model: &vocaret::Model) -> vocaret::Result<()> {
 let info = engine.model_info(model)?;
 println!("{} ({})", info.model_type, info.family);   // "parakeet-tdt-0.6b-v3 (parakeet)"
 if !info.capabilities.language_select {
     // Parakeet: transcribes whatever is spoken. `languages` only restricts the
     // language reported in events, which is estimated from the text.
 }
-# Ok(()) }
 ```
 
 Parakeet Ultra q6_k is the recommended model (CC-BY-4.0: credit Moondream and

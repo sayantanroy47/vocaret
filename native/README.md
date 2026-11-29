@@ -224,7 +224,9 @@ Where the engine libraries are looked for, in order: the directory in the
 environment variable `VOCARET_LIBRARY_DIR` (a host can set it in its own
 process before the first call); the directory of the executable or shared
 library that contains the loader, and its sibling `../lib`; the system's own
-search path. `VOCARET_DISPATCH_BASELINE=avx2|sse4` forces one (support,
+search path (on Windows: the application directory, the system directory and
+directories added with `AddDllDirectory`, but not the current directory or
+`PATH`). `VOCARET_DISPATCH_BASELINE=avx2|sse4` forces one (support,
 tests). `vocaret_build_info()` reports the library in use ("x86 baseline
 avx2"). If none can be loaded nothing crashes: `vocaret_engine_create`
 returns `VOCARET_ERR_UNSUPPORTED` and `vocaret_last_error_message()` lists
@@ -402,7 +404,11 @@ segment and one partial copy in flight); the event queue is capped at
 `max_queued_events` (FINAL/terminal events are never dropped: when the queue
 lacks room the session stops ingesting and decoding until the host polls;
 an OVERRUN or ERROR replaces its undelivered predecessor, appended with a new
-sequence number; at most one PARTIAL is undelivered). Decode state is pooled:
+sequence number; at most one PARTIAL is undelivered). The count is capped,
+not the bytes: every PARTIAL and FINAL carries the take's whole `transcript`,
+so a queued event is as large as the take is long (about 1 KB per minute of
+speech), and the memory budget counts 1 KiB per event. A host that keeps one
+take open for hours should `reset()` between messages. Decode state is pooled:
 one `whisper_context` per model (weights only, `*_no_state`) and
 `max_parallel_decodes` `whisper_state`s per model; sessions own no backend
 state.
@@ -840,8 +846,11 @@ vocaret-cli langid --model <path> [--lang en,de] [--slice-ms 3000] [--ctx N] [--
 ```
 
 `stream` holds one live session for a host process: framed audio and
-control on stdin, JSON lines on stdout (`{"type":"ready"}`, every event, and
-the level about 30 times a second). The frame format is in the comment above
+control on stdin, JSON lines on stdout (`{"type":"ready"}`, every event, the
+level about 30 times a second, and `{"type":"rejected"}` for a command the
+session refused, so a host waiting for FLUSHED or FINISHED knows it will not
+come). It exits with 0 after a quit frame or the end of stdin, and with 2
+when a frame was not valid. The frame format is in the comment above
 `cmd_stream` in `tools/vocaret-cli/main.cpp`; `packages/node` wraps it.
 
 `--partial-model` loads a second model for PARTIALs (two-model session);

@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { Engine, EngineStartError, transcribeFile, type EngineEvent, type Level } from '../src/index';
+import { Engine, EngineStartError, transcribeFile, type EngineEvent, type Level, type Rejection } from '../src/index';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const exe = process.platform === 'win32' ? 'vocaret-cli.exe' : 'vocaret-cli';
@@ -39,7 +39,7 @@ describe('start() without an engine', () => {
     const saved = process.env.VOCARET_CLI;
     delete process.env.VOCARET_CLI;
     try {
-      await expect(new Engine({ model: 'fake:' }).start()).rejects.toThrow(/VOCARET_CLI/);
+      await expect(new Engine({ model: 'fake:', dir: join(root, 'no-such-dir') }).start()).rejects.toThrow(/npx @vocaret\/node install.*VOCARET_CLI/);
     } finally {
       if (saved !== undefined) process.env.VOCARET_CLI = saved;
     }
@@ -122,6 +122,68 @@ withCli('Engine', () => {
     const exit = new Promise<number | null>((ok) => engine.on('exit', ok));
     await engine.stop();
     expect(await exit).toBe(0);
+  });
+
+  it('runs take after take on one engine, also after cancel() and reset()', async () => {
+    const engine = new Engine({ cli, model: 'fake:one two three', cleanup: 'off' });
+    await engine.start();
+    const take = async (end: 'finish' | 'cancel') => {
+      const ended = until(engine, (e) => (e.kind === 'finished' || e.kind === 'cancelled' ? e : undefined));
+      const finals: EngineEvent[] = [];
+      const off = engine.on('event', (e) => e.kind === 'final' && finals.push(e));
+      engine.pushAudio(tone(1));
+      engine[end]();
+      const last = await ended;
+      off();
+      return { last, finals };
+    };
+
+    const first = await take('finish');
+    expect(first.last.kind).toBe('finished');
+    expect(first.finals[0].text).toMatch(/^one two three/);
+
+    const second = await take('finish');
+    expect(second.finals[0].text).toMatch(/^one two three/);
+    // A new take, not a continuation: its transcript starts again.
+    expect(second.finals[0].transcript).toBe(second.finals[0].text);
+    expect(second.last.generation).toBeGreaterThan(first.last.generation);
+
+    expect((await take('cancel')).last.kind).toBe('cancelled');
+
+    engine.reset(); // the host's own reset, on top of the one after each take
+    const fourth = await take('finish');
+    expect(fourth.last.kind).toBe('finished');
+    expect(fourth.finals[0].text).toMatch(/^one two three/);
+    await engine.stop();
+  });
+
+  it('reports a call the session refuses', async () => {
+    const engine = new Engine({ cli, model: 'fake:one two three', cleanup: 'off' });
+    await engine.start();
+    const rejected = new Promise<Rejection>((ok) => engine.on('rejected', ok));
+    engine.pushAudio(tone(1));
+    engine.finish();
+    engine.flush(); // the take is finishing: there is no utterance to end
+    const r = await rejected;
+    expect(r.command).toBe('flush');
+    expect(r.status).not.toBe(0);
+    expect(r.message).not.toBe('');
+    await engine.stop();
+  });
+
+  it('keeps a vocabulary within what the engine accepts', async () => {
+    const engine = new Engine({ cli, model: 'fake:one two three', cleanup: 'off' });
+    await engine.start();
+    const rejections: Rejection[] = [];
+    engine.on('rejected', (r) => rejections.push(r));
+    const finished = until(engine, (e) => (e.kind === 'finished' ? e : undefined));
+    // Over both limits: 1500 terms, and one term of 300 bytes.
+    engine.setContext({ vocabulary: [...Array.from({ length: 1500 }, (_, i) => `term${i}`), 'x'.repeat(300)] });
+    engine.pushAudio(tone(1));
+    engine.finish();
+    await finished;
+    expect(rejections).toEqual([]);
+    await engine.stop();
   });
 
   it('transcribes a WAV file in one call', async () => {

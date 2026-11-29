@@ -9,23 +9,98 @@ a child process and talks to it over stdin and stdout, so there is no native
 addon, nothing to compile on install, and nothing to rebuild when Electron
 changes its Node version. Zero dependencies, ESM, Node 18 or later.
 
+## Quick start
+
 ```sh
 npm install @vocaret/node
+npx @vocaret/node install      # the engine for this machine (5 MB) and a Parakeet model (415 MB)
 ```
 
-## What you need next to it
+```ts
+import { Engine } from '@vocaret/node';
 
-1. **`vocaret-cli`** for each platform you ship: it is in `bin/` of the
-   archives attached to every
-   [release](https://github.com/sayantanroy47/vocaret/releases). On x86-64
-   take the `dispatch` archive and ship the whole `bin/` directory (the
-   executable and the two engine libraries next to it); it then starts on any
-   CPU.
-2. **A model file.** [models/README.md](../../models/README.md) names the
-   recommended one.
+const engine = new Engine({ languages: ['en'] });   // finds what `install` downloaded
+engine.on('event', (e) => {
+  if (e.kind === 'partial' || e.kind === 'final') console.log(e.transcript);
+});
+await engine.start();
 
-In Electron, put both outside the asar archive (`extraResources`) and build
-the paths from `process.resourcesPath`.
+engine.pushAudio(pcm);   // Int16Array or Float32Array, mono, 16 kHz unless you set sampleRate
+engine.finish();         // the user stopped: the last final arrives, then `finished`
+```
+
+To check the installation without writing code:
+
+```sh
+npx @vocaret/node transcribe recording.wav
+```
+
+## Getting the engine and the model
+
+`npx @vocaret/node install` and the `install()` function do the same thing:
+download the `vocaret-cli` build for the platform from the GitHub release
+with this package's version, download a model, check both against their
+SHA-256, and unpack them into one directory. What is already there is kept,
+so calling `install()` at every application start costs nothing after the
+first time.
+
+```ts
+import { Engine, install } from '@vocaret/node';
+
+const { cli, model } = await install({
+  dir: path.join(app.getPath('userData'), 'vocaret'),        // default: a per-user cache directory
+  onProgress: ({ item, received, total }) => showProgress(item, received / total),
+});
+const engine = new Engine({ cli, model });
+```
+
+| `install()` option | default | |
+|---|---|---|
+| `dir` | `defaultDir()` | where to put everything: `VOCARET_HOME`, else `%LOCALAPPDATA%\vocaret`, `~/Library/Caches/vocaret` or `~/.cache/vocaret` |
+| `model` | `PARAKEET_TDT_V3` | `{ url, sha256, file? }` for the model file your product ships from your own store, or `false` for the engine only |
+| `engine` | `true` | `false` for the model only |
+| `version` | this package's version | engine release, or `'latest'` |
+| `platform`, `arch` | this machine | fetch the engine for another target, e.g. when packaging on CI |
+| `mirror` | the GitHub release | URL of a directory that holds `SHA256SUMS` and the release archives, for your own artifact store |
+| `onProgress` | none | `({ item: 'engine' \| 'model', file, received, total })` |
+
+It resolves with `{ dir, cli, model }` and rejects with an `InstallError`
+whose message names the download that failed. `installed(dir?)` returns the
+same shape for what is already on disk, without touching the network.
+
+The command takes the same options: `npx @vocaret/node install --dir <path>
+--no-model --model-url <url> --model-sha256 <hex> --version <x.y.z|latest>
+--platform <name> --arch <name> --mirror <url>`. `npx @vocaret/node where` prints
+the paths as JSON.
+
+**Which model.** The default download is NVIDIA Parakeet TDT 0.6B v3 (q4_k,
+CC-BY-4.0: credit NVIDIA in what you ship). It is public and loads as it is.
+The model this project recommends for a product is Parakeet Ultra q6_k: the
+same speed, about one point of English word error rate better, and produced
+once from public files. [models/README.md](../../models/README.md) explains
+how; host the result and pass it as `model: { url, sha256 }`.
+
+**Shipping it inside an application.** If you would rather bundle than
+download at first run, fetch at build time and point the engine at the
+directory:
+
+```sh
+npx @vocaret/node install --dir resources/vocaret --no-model      # per platform you ship
+```
+
+```ts
+new Engine({ dir: path.join(process.resourcesPath, 'vocaret'), model: modelPath });
+```
+
+In Electron keep the directory outside the asar archive (`extraResources`).
+On x86-64 the archive is the `dispatch` build: the executable and two engine
+libraries next to it, so it starts on any CPU. Keep `bin/` together.
+
+**Where `Engine` looks.** `cli`: the option, then the `VOCARET_CLI`
+environment variable, then the engine in `dir` (default `defaultDir()`).
+`model`: the option, then `VOCARET_MODEL`, then the model in `dir`. When
+something is missing, `start()` rejects with a message that says which, and
+how to get it.
 
 ## Live dictation
 
@@ -33,8 +108,6 @@ the paths from `process.resourcesPath`.
 import { Engine } from '@vocaret/node';
 
 const engine = new Engine({
-  cli: path.join(process.resourcesPath, 'vocaret', 'bin', 'vocaret-cli'),
-  model: path.join(app.getPath('userData'), 'ggml-parakeet-ultra-q6_k.bin'),
   languages: ['en', 'de'],
   sampleRate: 16000,                     // of the audio you will push
 });
@@ -78,18 +151,28 @@ In the renderer, `@vocaret/composer` takes the events as they are
 
 Use `e.transcript`, the whole take so far, already joined across pauses and
 cleaned. Its first `e.transcript_stable_bytes` bytes (UTF-8) will not change
-any more; the rest is the utterance still being spoken. `e.text` is one
+any more; the rest is the utterance still being spoken. `splitTranscript(e)`
+does that split for you and returns `{ settled, live }`. `e.text` is one
 utterance on its own. On a `final`, `e.words` has per-word timings,
 confidence and flags, and `e.verbatim_text` is the text before cleanup. Field
 names are those of the C API (`vocaret_event` in
 [vocaret.h](../../native/include/vocaret.h)), where each is documented.
 
+The numeric fields have named values:
+
+| field | constants |
+|---|---|
+| `e.command` | `Command.NewLine`, `NewParagraph`, `Undo`, `Replace`, `Delete`, `DeleteLastWord`, `DeleteLastSentence`, `BulletList`, `NumberedList`, `Send`, `Clear` |
+| `e.join` | `Join.First`, `Sentence`, `Continue`, `None`, `Replace` (this final replaces the one before it) |
+| `word.flags` | `WordFlag.Vocabulary`, `Uncertain`, `Removed` (bits) |
+
 ### Options
 
 | option | default | |
 |---|---|---|
-| `model` | required | path to the model file |
-| `cli` | `VOCARET_CLI` env | path to `vocaret-cli` |
+| `model` | `VOCARET_MODEL`, then what `install()` downloaded | path to the model file |
+| `cli` | `VOCARET_CLI`, then what `install()` downloaded | path to `vocaret-cli` |
+| `dir` | `defaultDir()` | the directory `install()` filled, used when `cli` or `model` is not given |
 | `languages` | `['en']` | the languages the user speaks |
 | `sampleRate` | `16000` | Hz of the audio you push; the engine resamples |
 | `cleanup` | `'default'` | `'default'`, `'off'`, or a list of rules: `fillers`, `repeats`, `hygiene`, `self` (self-correction), `symbols` (spoken symbols), `commands` (voice commands), `punct` (spoken punctuation), `numbers` |
@@ -107,22 +190,27 @@ names are those of the C API (`vocaret_event` in
 |---|---|
 | `start(): Promise<ReadyInfo>` | start the process and load the model. Rejects with an `EngineStartError` when the binary or the model is missing or the engine refuses the options |
 | `pushAudio(pcm)` | mono audio: `Int16Array`, `Float32Array` (-1..1), or bytes of little-endian int16 (`ArrayBuffer`, `Buffer`). Any block size |
-| `setContext({ precedingText, vocabulary })` | what your application knows: the draft before the caret and the likely terms. Call it when they change |
+| `setContext({ precedingText, vocabulary })` | what your application knows: the draft before the caret and the likely terms (at most 1000, of at most 256 bytes each). Call it when they change |
 | `finish()` | the user stopped: the last final arrives, then `finished` |
 | `flush()` | end the utterance in progress now and keep the take open; `flushed` answers |
 | `cancel()` | abort the take; `cancelled` arrives |
 | `reset()` | drop everything and start a new take |
 | `stop(): Promise<void>` | end the process |
-| `on(type, fn)` | subscribe to `ready`, `event`, `level`, `log` (the engine's stderr lines) or `exit`; returns a function that unsubscribes |
+| `on(type, fn)` | subscribe to `ready`, `event`, `level`, `rejected`, `log` (the engine's stderr lines) or `exit`; returns a function that unsubscribes |
 | `running`, `info` | whether it is ready, and what it reported when it became ready |
 
 Calls made while the engine is not running are ignored, so a renderer that
 keeps sending audio after a crash does no harm. Listen to `exit` to restart.
 
+`rejected` tells you about a call the session refused: `{ command, status,
+message }`, for example a `flush()` sent while the take is already finishing.
+The event that would have answered the call (`flushed`, `finished`) does not
+come, so a host that waits for one should stop waiting.
+
 ## Push-to-talk
 
 ```ts
-const engine = new Engine({ cli, model, pushToTalk: true });
+const engine = new Engine({ pushToTalk: true });
 await engine.start();
 // key down: start sending audio.  key up:
 engine.flush();          // the final for this press arrives at once, then `flushed`
@@ -136,10 +224,11 @@ so there is no wait for a silence.
 ```ts
 import { transcribeFile } from '@vocaret/node';
 
-const { transcript } = await transcribeFile('meeting.wav', { cli, model, languages: ['en'] });
+const { transcript } = await transcribeFile('meeting.wav', { languages: ['en'] });
 ```
 
-Reads 16, 24 or 32-bit PCM and float WAV at any sample rate.
+Reads 16, 24 or 32-bit PCM and float WAV at any sample rate. It takes the
+same `cli`, `model` and `dir` options as `Engine`.
 
 ## Capturing the microphone in a browser or renderer
 
@@ -153,11 +242,11 @@ int16, about forty lines in all.
 ## Testing without a model
 
 A model path that starts with `fake:` selects the engine's built-in test
-backend: `new Engine({ cli, model: 'fake:hello world' })` "hears" the words
+backend: `new Engine({ model: 'fake:hello world' })` "hears" the words
 after the colon in any audio that is not silence. This package's own tests use it.
 
 ## License
 
 Apache-2.0. The engine it runs links MIT-licensed code; ship
-`share/licenses/vocaret/` from the release archive with it. Model weights are
-licensed separately.
+`share/licenses/vocaret/` from the release archive with it (it is in the
+directory `install()` unpacks). Model weights are licensed separately.

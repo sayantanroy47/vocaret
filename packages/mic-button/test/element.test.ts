@@ -64,6 +64,29 @@ describe('<vocaret-mic>', () => {
     expect(toggles).toBe(1);
   });
 
+  it('takes disabled="false" as not disabled', () => {
+    // What React 18 writes for disabled={false} on a custom element.
+    defineVocaretMic();
+    const el = document.createElement('vocaret-mic') as VocaretMicElement;
+    el.setAttribute('disabled', 'false');
+    document.body.append(el);
+    expect(el.disabled).toBe(false);
+    expect(button(el).disabled).toBe(false);
+    el.setAttribute('disabled', '');
+    expect(el.disabled).toBe(true);
+    expect(button(el).disabled).toBe(true);
+  });
+
+  it('clears the level when it is set to null', () => {
+    defineVocaretMic();
+    const el = document.createElement('vocaret-mic') as VocaretMicElement;
+    document.body.append(el);
+    el.level = LEVEL;
+    expect(el.level).toBe(LEVEL);
+    el.level = null;
+    expect(el.level).toBeNull();
+  });
+
   it('survives being moved in the document', () => {
     defineVocaretMic();
     const el = document.createElement('vocaret-mic') as VocaretMicElement;

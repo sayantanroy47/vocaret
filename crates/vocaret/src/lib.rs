@@ -83,7 +83,7 @@ pub use event::{
     Command, CommandKind, EngineStats, ErrorEvent, Event, EventMeta, Join, Level, ModelCapabilities, ModelInfo, Partial, SessionState,
     TranscribeRequest, TranscribeResponse, Transcript, Word, LEVEL_BANDS,
 };
-pub use futures_core::Stream;
+pub use futures_core::{FusedStream, Stream};
 pub use session::{BlockingEvents, Events, Session};
 
 /// The raw bindings, for anything this crate does not wrap.
@@ -93,28 +93,24 @@ pub use vocaret_sys as sys;
 pub const ABI_VERSION: u32 = sys::VOCARET_ABI_VERSION;
 
 /// ABI version of the linked native library.
-#[cfg(not(feature = "no-link"))]
 pub fn abi_version() -> u32 {
     // SAFETY: no preconditions.
     unsafe { sys::vocaret_abi_version() }
 }
 
 /// Version string of the linked native library.
-#[cfg(not(feature = "no-link"))]
 pub fn version() -> String {
     // SAFETY: returns a static NUL-terminated string.
     unsafe { ffi::cstr_lossy(sys::vocaret_version_string()) }
 }
 
 /// Backend name/version, SIMD and GPU features compiled into the native library.
-#[cfg(not(feature = "no-link"))]
 pub fn build_info() -> String {
     // SAFETY: returns a static NUL-terminated string.
     unsafe { ffi::cstr_lossy(sys::vocaret_build_info()) }
 }
 
 /// The library's name for a status code (static, never fails).
-#[cfg(not(feature = "no-link"))]
 pub fn status_string(code: i32) -> String {
     // SAFETY: documented as static and never NULL for any input.
     unsafe { ffi::cstr_lossy(sys::vocaret_status_string(code as sys::vocaret_status)) }

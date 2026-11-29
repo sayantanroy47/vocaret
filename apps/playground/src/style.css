@@ -102,7 +102,14 @@ button:disabled { opacity: 0.45; cursor: default; }
 .setup { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 16px 24px 0; padding: 12px 14px; border: 1px solid var(--bad); border-radius: var(--radius); color: var(--bad); background: color-mix(in srgb, var(--bad) 7%, transparent); }
 .setup[hidden] { display: none; }
 .setup span { color: var(--ink); }
-.setup button { margin-left: auto; }
+.setup .setup-actions { margin-left: auto; display: flex; gap: 8px; }
+.setup progress { flex: 1 1 160px; height: 8px; accent-color: var(--accent); }
+.setup progress[hidden], .setup button[hidden] { display: none; }
+.setup[data-state='downloading'] { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.setup #download { background: var(--accent); border-color: var(--accent); color: #fff; }
+.cancel { font-size: 12px; color: var(--ink-2); }
+.cancel[hidden] { display: none; }
+.note code { font-size: 11.5px; }
 .hold { user-select: none; touch-action: none; }
 .hold.down { background: var(--accent); border-color: var(--accent); color: #fff; }
 .row { display: grid; grid-template-columns: 1fr; gap: 8px; margin-bottom: 10px; }

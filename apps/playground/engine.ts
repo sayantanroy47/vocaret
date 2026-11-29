@@ -3,24 +3,25 @@
 // The engine runs through @vocaret/node (one `vocaret-cli stream` process,
 // one live session). The page talks to it over HTTP:
 //
-//   GET  /api/events    server-sent events: status, engine events, levels, log lines
+//   GET  /api/events    server-sent events: status, engine events, levels, log lines, download progress
 //   POST /api/audio     raw int16 LE mono 16 kHz PCM, about 100 ms per request
 //   POST /api/context   {"context": "draft before caret", "vocab": ["Redis", ...]}
 //   POST /api/control   {"cmd": "finish" | "flush" | "reset" | "cancel"}
-//   POST /api/settings  {"cleanup": [...], "languages": [...], "pushToTalk": false} (restarts the engine)
+//   POST /api/settings  {"cleanup": [...], "languages": [...], "pushToTalk": false, "model": "file.bin"} (restarts the engine)
+//   POST /api/setup     download what is missing (the engine, a Parakeet model), then start
 //   GET  /samples/*.wav native/tests/samples
 //
 // A host application does the same with its own transport: Electron IPC
-// instead of HTTP, for example. Where the binary and the model come from is
+// instead of HTTP, for example. Where the binary and the models come from is
 // in scripts/paths.mjs (VOCARET_CLI and VOCARET_MODEL override it).
 import { copyFileSync, createReadStream, existsSync, rmSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
 import { basename, join, sep } from 'node:path';
 // By path, not by package name: the dev server then needs no build of the package.
-import { Engine, type CleanupRule, type ReadyInfo } from '../../packages/node/src/index.ts';
+import { Engine, install, PARAKEET_TDT_V3, type CleanupRule, type ReadyInfo } from '../../packages/node/src/index.ts';
 import type { Plugin } from 'vite';
-import { findCli, findModel, root } from '../../scripts/paths.mjs';
+import { findCli, findModel, listModels, localDir, root } from '../../scripts/paths.mjs';
 
 const SAMPLES = join(root, 'native/tests/samples');
 const RULES: CleanupRule[] = ['fillers', 'repeats', 'hygiene', 'self', 'symbols', 'commands', 'punct', 'numbers'];
@@ -29,23 +30,35 @@ export interface Settings {
   cleanup: CleanupRule[];
   languages: string[];
   pushToTalk: boolean;
+  /** File name of the model to run; null = the best Parakeet file found. */
+  model: string | null;
+}
+
+/** A model file the playground can run. Parakeet files come first. */
+export interface ModelChoice {
+  name: string;
+  bytes: number;
+  parakeet: boolean;
 }
 
 /** The engine's state, replayed to every page that connects. */
 export type Status =
   | { type: 'status'; state: 'starting' }
-  | { type: 'status'; state: 'ready'; info: ReadyInfo; model: string; settings: Settings }
-  | { type: 'status'; state: 'missing'; message: string; fix: string }
+  | { type: 'status'; state: 'ready'; info: ReadyInfo; model: string; models: ModelChoice[]; settings: Settings }
+  | { type: 'status'; state: 'missing'; message: string; fix: string; download: string }
+  | { type: 'status'; state: 'downloading'; item: 'engine' | 'model'; file: string; received: number; total: number }
   | { type: 'status'; state: 'stopped'; message: string };
 
 export function enginePlugin(): Plugin {
   let engine: Engine | null = null;
   let copy: string | null = null;
+  let downloading = false;
   let status: Status = { type: 'status', state: 'starting' };
   let settings: Settings = {
     cleanup: ['fillers', 'repeats', 'hygiene', 'self', 'symbols', 'commands'],
     languages: ['en'],
     pushToTalk: false,
+    model: null,
   };
   const clients = new Set<ServerResponse>();
 
@@ -89,10 +102,14 @@ export function enginePlugin(): Plugin {
 
   const start = async () => {
     await stop();
+    if (downloading) return;
     setStatus({ type: 'status', state: 'starting' });
     const cli = findCli();
-    const model = findModel();
+    const models = listModels();
+    // The chosen file, or else Parakeet: the model the engine is built around.
+    const model = models.find((m) => m.name === settings.model)?.path ?? findModel();
     if (!cli || !model) {
+      const mb = Math.round(PARAKEET_TDT_V3.bytes / 1e6);
       setStatus({
         type: 'status',
         state: 'missing',
@@ -100,12 +117,21 @@ export function enginePlugin(): Plugin {
           ? 'The engine binary (vocaret-cli) was not found.'
           : process.env.VOCARET_MODEL
             ? `VOCARET_MODEL points at ${process.env.VOCARET_MODEL}, which does not exist.`
-            : 'No model file was found in models/.',
-        fix: 'Run `npm run setup` in the repository, then press Try again.',
+            : 'No Parakeet model was found in models/.',
+        fix: 'Download it here, or run `npm run setup` in the repository and press Try again.',
+        download: process.env.VOCARET_MODEL
+          ? ''
+          : [!cli && 'the engine (5 MB)', !model && `Parakeet TDT 0.6B v3 (${mb} MB)`].filter(Boolean).join(' and '),
       });
       return;
     }
-    const e = new Engine({ cli: runnable(cli), model, ...settings, cleanup: settings.cleanup.length ? settings.cleanup : 'off' });
+    const e = new Engine({
+      cli: runnable(cli),
+      model,
+      cleanup: settings.cleanup.length ? settings.cleanup : 'off',
+      languages: settings.languages,
+      pushToTalk: settings.pushToTalk,
+    });
     engine = e;
     let lastLog = '';
     // Every handler checks that its engine is still the current one: lines
@@ -116,6 +142,7 @@ export function enginePlugin(): Plugin {
       broadcast({ type: 'event', ...ev });
     });
     e.on('level', (l) => engine === e && broadcast({ type: 'level', ...l }));
+    e.on('rejected', (r) => engine === e && broadcast({ type: 'rejected', ...r }));
     e.on('log', (text) => {
       lastLog = text;
       console.log(`[engine] ${text}`);
@@ -132,12 +159,43 @@ export function enginePlugin(): Plugin {
       const info = await e.start();
       if (engine !== e) return;
       console.log(`[vocaret] ${info.backend} ${info.modelType}, loaded in ${info.modelLoadMs} ms: ${model}`);
-      setStatus({ type: 'status', state: 'ready', info, model: basename(model), settings });
+      setStatus({
+        type: 'status',
+        state: 'ready',
+        info,
+        model: basename(model),
+        models: models.map(({ name, bytes, parakeet }) => ({ name, bytes, parakeet })),
+        settings,
+      });
     } catch (err) {
       if (engine !== e) return;
       engine = null;
       setStatus({ type: 'status', state: 'stopped', message: (err as Error).message });
     }
+  };
+
+  /** What `npm run setup` does, from the page: the same `install()` an application calls. */
+  const setup = async () => {
+    if (downloading) return;
+    downloading = true;
+    try {
+      await stop();
+      const cli = findCli();
+      const wantModel = !findModel() && !process.env.VOCARET_MODEL;
+      await install({
+        dir: localDir,
+        version: 'latest', // the version in this checkout may not be released yet
+        engine: !cli,
+        model: wantModel ? PARAKEET_TDT_V3 : false,
+        onProgress: (p) => setStatus({ type: 'status', state: 'downloading', ...p }),
+      });
+    } catch (err) {
+      downloading = false;
+      setStatus({ type: 'status', state: 'stopped', message: `Download failed: ${(err as Error).message}` });
+      return;
+    }
+    downloading = false;
+    await start();
   };
 
   const body = (req: IncomingMessage) =>
@@ -191,8 +249,14 @@ export function enginePlugin(): Plugin {
                   ? next.languages
                   : settings.languages,
               pushToTalk: typeof next.pushToTalk === 'boolean' ? next.pushToTalk : settings.pushToTalk,
+              // Only a file that is in the list: the name never becomes a path.
+              model: typeof next.model === 'string' && listModels().some((m) => m.name === next.model) ? next.model : settings.model,
             };
             void start();
+            return done();
+          }
+          if (url === '/api/setup') {
+            void setup();
             return done();
           }
           const m = /^\/samples\/([\w-]+\.wav)$/.exec(url);

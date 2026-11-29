@@ -64,7 +64,20 @@ fn main() {
 
     let lib_dir = if let Some(dir) = env::var_os("VOCARET_LIB_DIR") {
         let dir = PathBuf::from(dir);
+        // A build script runs in its own package directory, so a relative
+        // path would be looked up inside the vocaret-sys sources.
+        if !dir.is_absolute() {
+            fail(&format!(
+                "VOCARET_LIB_DIR={0} is a relative path; it must be absolute. \
+                 In .cargo/config.toml, `VOCARET_LIB_DIR = {{ value = \"{0}\", relative = true }}` \
+                 under [env] makes it relative to that file's directory.",
+                dir.display()
+            ));
+        }
         let lib_dir = prebuilt_lib_dir(&dir);
+        // The libraries are copied into this crate's output: build again when
+        // a newer release is unpacked over the same directory.
+        println!("cargo:rerun-if-changed={}", lib_dir.display());
         // The prebuilt tree's own header, next to lib/ (or under the given dir).
         let include = [lib_dir.parent().map(|p| p.join("include")), Some(dir.join("include"))]
             .into_iter()

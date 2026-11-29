@@ -54,6 +54,57 @@ describe('takes', () => {
     d.handle(final('there'));
     expect(d.value).toBe('Hello there world');
   });
+
+  it('removes a cancelled take, and "scratch that" cannot bring it back', () => {
+    const d = take('Plan:');
+    d.handle(final('Move sessions to Postgres.'));
+    d.handle(partial('Move sessions to Postgres. And then'));
+    expect(d.value).toBe('Plan: Move sessions to Postgres. And then');
+    d.handle({ kind: 'cancelled' });
+    expect(d.value).toBe('Plan:');
+    expect(d.caret).toBe(5);
+    expect(d.takeActive).toBe(false);
+    expect(d.canUndo).toBe(false);
+  });
+
+  it('keeps what a voice command committed when the take is cancelled', () => {
+    const d = take();
+    d.handle(final('First point.'));
+    d.handle(cmd('First point.', Command.NewLine));
+    d.handle(partial('First point. Second'));
+    expect(d.value).toBe('First point.\nSecond');
+    d.handle({ kind: 'cancelled' });
+    expect(d.value).toBe('First point.\n');
+  });
+
+  it('keeps earlier undo steps when a take is cancelled', () => {
+    const d = take();
+    d.handle(final('One.'));
+    d.handle({ kind: 'finished' });
+    d.startTake();
+    d.handle(final('Two.'));
+    d.handle({ kind: 'cancelled' });
+    expect(d.value).toBe('One.');
+    expect(d.canUndo).toBe(true);
+    d.startTake();
+    d.handle(cmd('', Command.Undo));
+    expect(d.value).toBe('');
+  });
+
+  it('starts a take requested before the previous one finished after it, not over it', () => {
+    const d = take();
+    d.handle(partial('Hello'));
+    // The mic was turned off and on again; the first take's final is still to come.
+    d.startTake();
+    d.handle(final('Hello.'));
+    expect(d.value).toBe('Hello.');
+    d.handle({ kind: 'finished' });
+    expect(d.takeActive).toBe(true);
+    d.handle(final('Again.'));
+    expect(d.value).toBe('Hello. Again.');
+    d.handle({ kind: 'finished' });
+    expect(d.takeActive).toBe(false);
+  });
 });
 
 describe('voice commands', () => {

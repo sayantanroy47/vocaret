@@ -76,7 +76,7 @@ All six share the pill, the disc, the spinner and the states. Each reads the lev
 | `strands` | Three flowing ribbons, one per band group. The original look. | bands (low, mid, high) and rms for speed | `speed`, `gain` |
 | `bars` | Rounded bars on the midline. When `bar-count` bars do not fit, fewer are drawn at full width (never hairlines). | the 8 bands, interpolated to the bars drawn | `bar-count`, `bar-width`, `bar-gap`, `bar-radius`, `gain`, `smoothing`, `mirror` |
 | `line` | One continuous oscilloscope-like trace that scrolls away from the mic. | rms envelope with a band-weighted waveform | `line-width`, `smoothing`, `gain`, `speed`, `mirror` |
-| `dots` | Dots emitted at the mic and carried away. | rms sets each dot's size and opacity when emitted | `bar-width`, `bar-count` (spacing), `speed`, `mirror` |
+| `dots` | Dots emitted at the mic and carried away. | rms sets each dot's size and opacity when emitted | `bar-width`, `bar-gap`, `bar-count` (spacing), `gain`, `speed`, `mirror` |
 | `history` | Voice-memo scroll: columns enter at the mic and fade as they leave. | rms, one column per step | `bar-width`, `bar-gap`, `bar-radius`, `gain`, `speed`, `mirror` |
 | `meter` | Segmented level meter with a peak-hold segment. | rms (lit segments), peak (held segment) | `bar-count` (segments), `bar-gap`, `bar-radius`, `gain`, `speed` |
 
@@ -135,7 +135,7 @@ Every option below is available as a JS option, an attribute and a CSS custom pr
 | `barRadius` | `bar-radius` | `--vocaret-mic-bar-radius` | number 0..1 | 1 | Rounding of bars, columns and segments. |
 | `lineWidth` | `line-width` | `--vocaret-mic-line-width` | number 0.5..6 | 1.5 | Line thickness in px (line visual). |
 | `gain` | `gain` | `--vocaret-mic-gain` | number 0..4 | 1 | Amplitude multiplier. |
-| `smoothing` | `smoothing` | `--vocaret-mic-smoothing` | number 0..1 | 0.5 | Smoothing: temporal for bars and meter, plus curve smoothing for line. |
+| `smoothing` | `smoothing` | `--vocaret-mic-smoothing` | number 0..1 | 0.5 | Smoothing: temporal for bars, plus curve smoothing for line. |
 | `speed` | `speed` | `--vocaret-mic-speed` | number 0.1..4 | 1 | Animation speed multiplier. |
 | `mirror` | `mirror` | `--vocaret-mic-mirror` | boolean | `true` | true: symmetric around the midline. false: grow from the bottom. |
 
@@ -219,7 +219,7 @@ r.destroy();
 
 Events: `toggle` (`MicToggleEvent`, a `CustomEvent<MicToggleDetail>`) on click, Space or Enter. It does **not** bubble: listen on the element. `detail.on` is `true` when the click asks to start (the state was `idle` or `error`) and `false` when it asks to stop (`listening`, `speech` or `finalizing`); `detail.state` is the state at click time. A disabled button fires nothing. `addEventListener('toggle', ...)` is typed on `VocaretMicElement`.
 
-Properties: `state`, `label` (aria-label, default "Dictate"), `labels` (localised strings, below), `disabled`, `level` (same as `setLevel()`), `options` (JS layer), `preset`, `size` and `theme` (the resolved values), `resolvedStyle` (the full resolved style), `variant` (always `'ribbon'`). Methods: `setLevel()`, `setOptions()`, `refreshTheme()`.
+Properties: `state`, `label` (aria-label, default "Dictate"), `labels` (localised strings, below), `disabled` (the attribute; `disabled="false"`, which React 18 writes for a false prop, counts as not disabled), `level` (same as `setLevel()`; `null` means silence), `options` (JS layer), `preset`, `size` and `theme` (the resolved values), `resolvedStyle` (the full resolved style), `variant` (always `'ribbon'`). Methods: `setLevel()`, `setOptions()`, `refreshTheme()`.
 
 The inner button carries `aria-pressed` (listening/speech), `aria-busy` (finalizing) and a described-by status text for the current state. A separate polite live region announces the coarse transitions only: a take started, transcribing, back to idle, error. The `listening` <-> `speech` flips (every pause while dictating) and becoming `disabled` are not announced, and nothing is announced when the element first connects.
 
@@ -277,7 +277,7 @@ All colours come from CSS custom properties (or the matching option). They are r
 | `--vocaret-mic-fg`          | `#353b4a`     | `#d9dce4`    |
 | `--vocaret-mic-on-accent`   | `#ffffff`     | `#ffffff`    |
 | `--vocaret-mic-error`       | `#d93d42`     | `#f0555a`    |
-| `--vocaret-mic-focus`       | accent        | accent       |
+| `--vocaret-mic-focus`       | `--vocaret-mic-accent` | `--vocaret-mic-accent` |
 
 `theme="light" | "dark" | "auto"` (default `auto`, which follows `prefers-color-scheme`). The dark flag is also decided from the surface's luminance, so a dark `bg` (as in `neon`) gets dark-surface blending even under `theme="light"`.
 

@@ -29,28 +29,39 @@ npm run playground   # http://localhost:5181
 No compiler is needed: `setup` takes the engine from the latest
 [release](https://github.com/sayantanroy47/vocaret/releases) and checks every
 download against its SHA-256. It skips whatever is already there, so a local
-build of `native/` or a model in `models/` is used instead.
+build of `native/` or a model in `models/` is used instead. If you skip it,
+the playground offers the same download with a button.
 
 The playground is a chat composer wired to the real engine. Click the mic and
 talk, or play the recorded test clips if you have no microphone. It shows the
 live text, the voice commands being applied, every event the engine sends
 with its timings, and per-word details (vocabulary hits, unsure words, removed
-fillers). Switch between hands-free and push-to-talk, change the languages and
-the cleanup rules, edit the vocabulary, and copy the Node or Rust code for the
-settings you ended up with.
+fillers). In the side panel:
+
+- **Model**: Parakeet is used when there is one. Other model files in
+  `models/` (other Parakeet quantisations, Whisper) are listed after it for
+  comparison.
+- **Microphone**, and **hands-free or push-to-talk** (hold Ctrl+Space).
+- **Languages**, each **cleanup rule**, and the **vocabulary**.
+- **Test audio**: recorded clips for corrections, spoken symbols and each
+  voice command, or your own file.
+- **The same settings in code**, for Node and for Rust.
+- **Events**: every event with its timings; "copy JSON" gives you the take as
+  the engine sent it, for a bug report or a test.
+
+Esc cancels a take and removes what it dictated.
 
 ## Node and Electron
 
 ```sh
 npm install @vocaret/node
+npx @vocaret/node install      # the engine for this machine (5 MB) and a Parakeet model (415 MB)
 ```
 
 ```ts
 import { Engine } from '@vocaret/node';
 
 const engine = new Engine({
-  cli: '/path/to/vocaret-cli',                    // from a release archive, bin/
-  model: '/path/to/ggml-parakeet-ultra-q6_k.bin',
   languages: ['en', 'de'],
   vocabulary: ['kubectl', 'useEffect'],           // terms your app knows
 });
@@ -63,6 +74,11 @@ await engine.start();
 engine.pushAudio(pcm);   // Int16Array or Float32Array, mono, from your capture
 engine.finish();         // the user stopped: the last final arrives, then `finished`
 ```
+
+`Engine` finds what `install` downloaded. In an application, call
+`await install({ dir })` at start instead of the command: it downloads once,
+checks the SHA-256 of everything, and returns the paths. Or pass `cli` and
+`model` yourself.
 
 `@vocaret/node` runs the prebuilt `vocaret-cli` as a child process, so there
 is no native addon to rebuild for each Electron version. Details:
@@ -188,8 +204,8 @@ about 660 MB of memory while loaded, CC-BY-4.0 (attribution required).
 [models/README.md](models/README.md) has its checksum, how to produce it, the
 attribution text, and everything else that was tested.
 
-`npm run setup` downloads Parakeet TDT 0.6B v3 instead, the public model
-Ultra is trained from: the same size class and speed, and about one point
+`npm run setup` and `npx @vocaret/node install` download Parakeet TDT 0.6B
+v3 instead, the public model Ultra is trained from: the same size class and speed, and about one point
 of English word error rate less accurate in the tests here. It is fine for
 trying things out. Whisper models also load (the engine picks the backend
 from the file); the one that matches Parakeet's accuracy, large-v3-turbo, is
@@ -232,6 +248,7 @@ takes it from `-DVOCARET_WHISPER_DIR`.
 
 ```sh
 npm ci              # every workspace
+npm run check       # typecheck, test and build in one go; or one at a time:
 npm run typecheck
 npm test            # vitest; the @vocaret/node tests use native/build/vocaret-cli when it exists
 npm run build       # the three packages
@@ -239,21 +256,28 @@ npm run build       # the three packages
 
 ## Releasing
 
-Everything is released together under one version, from one tag:
+Everything is released together under one version, from one tag. Keep the
+notes for the next version under `## Unreleased` in
+[CHANGELOG.md](CHANGELOG.md) as you go. Then, on an up-to-date `main` with
+nothing uncommitted:
 
 ```sh
-npm run release -- 1.2.0     # writes the version to every manifest
-# add a "## 1.2.0" section to CHANGELOG.md, commit, merge to main, then:
-git tag v1.2.0 && git push origin v1.2.0
+npm run release -- 1.3.0 --push
 ```
+
+That writes the version to every manifest, turns `## Unreleased` into
+`## 1.3.0 (date)`, commits, tags `v1.3.0` and pushes both. Without `--push`
+it stops after the tag and prints the push command, so you can look first.
 
 The tag starts [.github/workflows/release.yml](.github/workflows/release.yml).
 It checks the versions, builds and tests the native library on six platforms,
 tests and builds the npm packages, and then publishes: a GitHub release with
-the archives and `SHA256SUMS`, the crates, and the npm packages. A version
-already on a registry is skipped, so running the workflow again after a
-failure finishes what is missing. To rehearse without publishing, start the
-workflow from the Actions tab with "publish" off.
+the archives and `SHA256SUMS`, the crates, and the npm packages. Before
+anything goes to npm it downloads the new release through `@vocaret/node` on
+Windows, Linux and macOS and runs the engine once, so a broken archive stops
+the release there. A version already on a registry is skipped, so running the
+workflow again after a failure finishes what is missing. To rehearse without
+publishing, start the workflow from the Actions tab with "publish" off.
 
 The npm packages take one more step, by hand. The workflow stages them
 (`npm stage publish`): they are uploaded but not public. Approve them with

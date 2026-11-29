@@ -204,8 +204,13 @@ vocaret_status Session::push(const float *samples, size_t n, const int16_t *samp
             if (n > avail) return VOCARET_ERR_OVERRUN; // all-or-nothing
             in_reserved += n;
         } else if (n > cap) {
-            // DROP_OLDEST: only the newest `cap` samples of this chunk can survive.
-            in_dropped += n - cap;
+            // DROP_OLDEST: only the newest `cap` samples of this chunk can
+            // survive, and nothing that is buffered now. Drop the buffer
+            // here, not slice by slice: the ingest thread derives the index
+            // of the oldest buffered sample from `pushed_samples`, and must
+            // not see it moved past samples that are still queued.
+            in_dropped += in_q.size() + (n - cap);
+            in_q.clear();
             pushed_samples += n - cap;
             pos = n - cap;
         }

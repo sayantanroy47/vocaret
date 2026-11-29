@@ -1,6 +1,7 @@
 # Builds and tests the native core and the Rust crates on Windows x64, Linux
 # x64, macOS arm64 (Metal and CPU-only) and macOS x64: the native tests, the
-# install tree, the plain-C link check and the Rust tests.
+# install tree, the plain-C link check, the Rust tests, and @vocaret/node
+# driving the vocaret-cli that was just built.
 #
 # whisper.cpp is fetched by CMake at the pinned commit. Behind a proxy, mirror
 # it and pass -DVOCARET_WHISPER_DIR=<checkout> instead.
@@ -8,9 +9,9 @@ name: native
 
 on:
   push:
-    paths: ['native/**', 'crates/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/native.yml']
+    paths: ['native/**', 'crates/**', 'packages/node/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/native.yml']
   pull_request:
-    paths: ['native/**', 'crates/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/native.yml']
+    paths: ['native/**', 'crates/**', 'packages/node/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/native.yml']
   workflow_dispatch:
     inputs:
       real_model:
@@ -96,6 +97,24 @@ jobs:
           VOCARET_LIB_DIR: ${{ github.workspace }}/native/dist
         run: cargo test --workspace
 
+      # The Node package speaks vocaret-cli's stream protocol: test the two
+      # together whenever either changes.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Test @vocaret/node against the built vocaret-cli
+        shell: bash
+        run: |
+          set -euo pipefail
+          exe="$PWD/native/dist/bin/vocaret-cli"
+          [ -f "$exe.exe" ] && exe="$exe.exe"
+          # Git Bash on Windows: hand Node a Windows path, not /d/a/...
+          if command -v cygpath > /dev/null; then exe=$(cygpath -m "$exe"); fi
+          npm ci
+          VOCARET_CLI="$exe" VOCARET_REQUIRE_CLI=1 npm test -w @vocaret/node
+
       # A convenience copy for a few days. Not fatal: an account that is out
       # of artifact storage must not turn a passing build red.
       - name: Upload install tree
@@ -173,6 +192,27 @@ jobs:
         env:
           VOCARET_LIB_DIR: ${{ github.workspace }}/native/dist-dispatch
         run: cargo test --workspace
+
+  # The crate as docs.rs builds it (no native library): lints, the unit tests
+  # that need no engine, and the documentation with warnings as errors.
+  rust-checks:
+    name: rust lints and docs
+    runs-on: ubuntu-24.04
+    env:
+      FEATURES: vocaret/serde,vocaret/log,vocaret/no-link
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Clippy
+        run: cargo clippy -p vocaret -p vocaret-sys --no-default-features --features "$FEATURES" --all-targets -- -D warnings
+      - name: Unit tests without the native library
+        run: cargo test -p vocaret --no-default-features --features "$FEATURES" --lib
+      - name: Documentation
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc -p vocaret --no-default-features --features "$FEATURES" --no-deps
 
   sanitizers:
     name: linux sanitizers (fake backend)

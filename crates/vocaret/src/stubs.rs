@@ -27,7 +27,9 @@ extern "C" fn vocaret_last_error_message() -> *const c_char {
 }
 #[no_mangle]
 extern "C" fn vocaret_abi_version() -> u32 {
-    0
+    // The real version, so that the ABI check passes and the first call that
+    // needs the library is the one that fails.
+    VOCARET_ABI_VERSION
 }
 #[no_mangle]
 extern "C" fn vocaret_version_string() -> *const c_char {

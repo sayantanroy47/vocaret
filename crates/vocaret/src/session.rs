@@ -3,7 +3,7 @@
 
 use crate::config::{init, Context, SessionConfig};
 use crate::error::{check, Error, Result};
-use crate::event::{ErrorEvent, Event, Level, TranscribeRequest, TranscribeResponse, Transcript};
+use crate::event::{ErrorEvent, Event, Join, Level, TranscribeRequest, TranscribeResponse, Transcript};
 use crate::ffi::{api_guard, contain_panic, current_callback, lock, timeout_ms, CallbackGuard, CallbackKind};
 use core::ffi::c_void;
 use core::fmt;
@@ -14,7 +14,7 @@ use core::ptr::NonNull;
 use core::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use core::task::{Context as TaskContext, Poll, Waker};
 use core::time::Duration;
-use futures_core::Stream;
+use futures_core::{FusedStream, Stream};
 use vocaret_sys as sys;
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Instant;
@@ -785,6 +785,11 @@ impl Collector {
                 if !t.text.is_empty() {
                     // The running transcript only changes with non-empty finals.
                     self.transcript.clone_from(&t.transcript);
+                    // A correction spoken as its own utterance carries the
+                    // corrected whole: it takes the place of the final before it.
+                    if t.join == Join::Replace {
+                        self.utterances.pop();
+                    }
                     self.utterances.push(t);
                 }
                 Ok(false)
@@ -943,6 +948,14 @@ impl Stream for Events {
     }
 }
 
+/// Once the stream has ended it stays ended, so it can go into `select!`
+/// without `.fuse()`.
+impl FusedStream for Events {
+    fn is_terminated(&self) -> bool {
+        self.done
+    }
+}
+
 impl Drop for Events {
     fn drop(&mut self) {
         self.notify.unregister(self.id);
@@ -991,6 +1004,9 @@ impl Iterator for BlockingEvents {
     type Item = Event;
 
     fn next(&mut self) -> Option<Event> {
+        if self.done {
+            return None;
+        }
         if let Err(e) = api_guard("BlockingEvents::next") {
             return self.end(e);
         }
@@ -1024,6 +1040,24 @@ mod tests {
     use super::*;
     use std::sync::atomic::AtomicUsize;
     use std::task::Wake;
+
+    fn final_event(text: &str, transcript: &str, join: Join) -> Event {
+        Event::Final(Transcript { text: text.into(), transcript: transcript.into(), join, ..Transcript::default() })
+    }
+
+    #[test]
+    fn transcribe_drops_the_final_a_correction_replaced() {
+        let mut c = Collector::default();
+        c.handle(final_event("Store the sessions in Redis.", "Store the sessions in Redis.", Join::First), true).unwrap();
+        // "No wait, Postgres." after a pause: the corrected whole, in place of the final before it.
+        let fixed = "Store the sessions in Postgres.";
+        c.handle(final_event(fixed, fixed, Join::Replace), true).unwrap();
+        c.handle(final_event("Then deploy.", "Store the sessions in Postgres. Then deploy.", Join::Sentence), true).unwrap();
+        let r = c.into_response(0, Instant::now());
+        assert_eq!(r.text, "Store the sessions in Postgres. Then deploy.");
+        assert_eq!(r.transcript, r.text);
+        assert_eq!(r.utterances.len(), 2);
+    }
 
     struct CountingWaker(AtomicUsize);
     impl Wake for CountingWaker {
