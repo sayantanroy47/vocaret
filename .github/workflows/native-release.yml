@@ -5,8 +5,8 @@
 # MANUAL ONLY: Actions -> native release -> Run workflow. Nothing runs on push.
 # The release is created as a draft; publishing it is a separate click.
 #
-# NOT YET RUN: like native.yml, this was written without access to a runner.
-# Run it once with `create_release` off and read the logs before relying on it.
+# First used for 1.0.0. With `create_release` off it builds, tests and uploads
+# the archives as workflow artifacts only: a way to check them beforehand.
 #
 # No speech model is ever part of an archive (models/README.md says where the
 # model comes from). The job refuses an install tree that contains one.

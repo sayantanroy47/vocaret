@@ -491,4 +491,4 @@ within a few hundred milliseconds of speech starting.
 - [ ] Stop calls `finish()`, Esc calls `cancel()`, the composer waits for `Finished`/`Cancelled`.
 - [ ] Vocabulary updated with `set_context` when the harness context changes.
 - [ ] Engine dropped off the UI thread at exit.
-- [ ] macOS: build and run the test suite before shipping there (not yet done in this repository).
+- [ ] macOS: CI builds and tests there on the test backend only; run your application with a real model before shipping (not done in this repository).
