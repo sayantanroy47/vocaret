@@ -8,7 +8,8 @@
 #   2. builds and tests the native install trees for six platforms,
 #   3. typechecks, tests and builds the npm packages,
 #   4. publishes a GitHub release with the archives and SHA256SUMS,
-#   5. publishes the npm packages (needs NPM_TOKEN, or npm trusted publishing),
+#   5. stages the npm packages (needs NPM_TOKEN, or npm trusted publishing);
+#      they go public when a maintainer approves them on npmjs.com,
 #   6. publishes the crates (needs CARGO_REGISTRY_TOKEN).
 #
 # Steps 5 and 6 skip a version that is already on its registry, so running
@@ -280,7 +281,7 @@ jobs:
           fi
 
   npm:
-    name: publish to npm
+    name: stage on npm
     if: needs.check.outputs.publish == 'true'
     needs: [check, native, web]
     runs-on: ubuntu-24.04
@@ -297,23 +298,27 @@ jobs:
           cache: npm
           registry-url: https://registry.npmjs.org
 
-      # Trusted publishing needs npm 11.5.1 or later.
+      # `npm stage` needs npm 11.15.0 or later.
       - run: npm install -g npm@latest
       - run: npm ci
       - run: npm run build
 
-      - name: Publish the packages that are not on npm yet
+      - name: Stage the packages that are not on npm yet
         shell: bash
         env:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           set -euo pipefail
-          # With NPM_TOKEN: a granular access token that may publish @vocaret
-          # packages and has "Bypass two-factor authentication" enabled (a
-          # token without it fails here with EOTP). Without NPM_TOKEN: npm
-          # trusted publishing, configured per package on npmjs.com for this
-          # repository and the workflow file release.yml.
+          # `npm stage publish` uploads a version without making it public,
+          # and never asks for a one-time password. A maintainer then approves
+          # each staged version with two-factor authentication: npmjs.com ->
+          # Staged Packages, or `npm stage approve <stage-id>`.
+          #
+          # With NPM_TOKEN: any granular access token that may write to the
+          # @vocaret packages. Without it: npm trusted publishing, configured
+          # per package on npmjs.com for this repository and release.yml.
           if [ -n "$NPM_TOKEN" ]; then export NODE_AUTH_TOKEN="$NPM_TOKEN"; else unset NODE_AUTH_TOKEN; fi
+          waiting=""
           for dir in mic-button composer node; do
             name=$(node -p "require('./packages/$dir/package.json').name")
             version=$(node -p "require('./packages/$dir/package.json').version")
@@ -321,9 +326,26 @@ jobs:
               echo "$name@$version is already on npm"
               continue
             fi
-            npm publish -w "$name" --access public --provenance
-            echo "published $name@$version"
+            # A version can be staged once; a second run finds it in the list.
+            staged=$(npm stage list "$name" 2>/dev/null || true)
+            if grep -qF -- "$version" <<<"$staged"; then
+              echo "$name@$version is already staged"
+            else
+              npm stage publish -w "$name" --access public --provenance
+            fi
+            waiting="$waiting $name@$version"
           done
+          if [ -n "$waiting" ]; then
+            {
+              echo "### Waiting for your approval on npm"
+              echo
+              echo "Staged, not public yet:"
+              for p in $waiting; do echo "- \`$p\`"; done
+              echo
+              echo "Approve them at npmjs.com (your account, Staged Packages), or list them with \`npm stage list\` and run \`npm stage approve <stage-id>\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice::Staged on npm and waiting for approval:$waiting"
+          fi
 
   crates:
     name: publish to crates.io
