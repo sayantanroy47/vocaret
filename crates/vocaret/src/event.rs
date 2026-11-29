@@ -170,12 +170,11 @@ pub struct Word {
 }
 
 /// What a voice command asks the host to do (`VOCARET_COMMAND_*`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(rename_all = "snake_case"))]
 #[non_exhaustive]
 pub enum CommandKind {
     /// "New line."
-    #[default]
     NewLine,
     /// "New paragraph."
     NewParagraph,
@@ -199,6 +198,14 @@ pub enum CommandKind {
     Clear,
     /// A value this version of the crate does not know.
     Unknown(u32),
+}
+
+/// `Unknown(0)`, which is no command (`VOCARET_COMMAND_NONE`): a defaulted
+/// [`Command`] must not read as an instruction to edit the draft.
+impl Default for CommandKind {
+    fn default() -> Self {
+        CommandKind::Unknown(0)
+    }
 }
 
 impl CommandKind {
@@ -361,7 +368,7 @@ impl Event {
             unsafe { cstr_lossy(ev.text) }
         };
         let language = chars_lossy(&ev.language);
-        // Fields appended in ABI pass 5: only read when the library's
+        // Fields appended after the first layout: only read when the library's
         // struct_size says they exist.
         let has_appended = ev.struct_size as usize
             >= core::mem::offset_of!(sys::vocaret_event, transcript)
@@ -399,20 +406,22 @@ impl Event {
                 Event::SpeechEnd { meta, audio_start_ms: ev.audio_start_ms, audio_end_ms: ev.audio_end_ms }
             }
             k if k == sys::VOCARET_EVENT_FINAL as i32 => {
-                // Fields appended in ABI pass 8.
-                let has_pass8 = ev.struct_size as usize
+                // The command fields and the word originals.
+                let has_command_fields = ev.struct_size as usize
                     >= core::mem::offset_of!(sys::vocaret_event, word_originals)
                         + core::mem::size_of::<*const *const core::ffi::c_char>();
-                let originals = if has_pass8 { ev.word_originals } else { core::ptr::null() };
+                let originals = if has_command_fields { ev.word_originals } else { core::ptr::null() };
                 // SAFETY: forwarded from this function's contract.
                 let words = unsafe { words_from_raw(ev.words, ev.word_count, originals) };
                 let (verbatim_text, join, transcript, transcript_stable_bytes) = appended();
-                let command = if has_pass8 {
+                let command = if has_command_fields {
                     CommandKind::from_c(ev.command).map(|kind| Command {
                         kind,
                         // SAFETY: as for `text`.
                         target: unsafe { cstr_lossy(ev.command_target) },
+                        // SAFETY: as for `text`.
                         replacement: unsafe { cstr_lossy(ev.command_replacement) },
+                        // SAFETY: as for `text`.
                         said: unsafe { cstr_lossy(ev.command_said) },
                     })
                 } else {

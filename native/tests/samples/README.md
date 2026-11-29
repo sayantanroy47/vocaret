@@ -1,7 +1,7 @@
 # Test audio
 
-16 kHz mono WAV, used by the native and Rust tests and by the demo
-(`apps/demo`, "Test audio").
+16 kHz mono WAV, used by the native and Rust tests and by the playground
+(`apps/playground`, "Test audio").
 
 | file | says | exercises |
 |---|---|---|

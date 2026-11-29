@@ -29,10 +29,12 @@ built into the library, so no VAD file is needed.
 It never runs bindgen: `src/bindings.rs` is pregenerated and checked in
 (`crates/vocaret-sys/scripts/regen-bindings.{ps1,sh}`).
 
-### Prebuilt, from an artifact store (recommended for apps and CI)
+### Prebuilt (recommended for apps and CI)
 
-Build the native core once per platform (`cmake --install ... --prefix dist`,
-see `native/README.md`) and publish the install tree:
+Every [release](https://github.com/sayantanroy47/vocaret/releases) has the
+native library prebuilt for each platform. Download the archive for yours
+(or build it: `cmake --install ... --prefix dist`, see `native/README.md`),
+and mirror it in your artifact store. It unpacks to an install tree:
 
 ```
 dist/include/vocaret.h
@@ -44,9 +46,9 @@ In the consuming build, unpack it and point `VOCARET_LIB_DIR` at the prefix or
 at its `lib/` directory. Nothing native is compiled then:
 
 ```sh
-curl -fsSL https://artifacts.example.internal/vocaret/1.0.0/windows-x64-md.zip -o vocaret.zip
-unzip vocaret.zip -d third_party/vocaret
-VOCARET_LIB_DIR=$PWD/third_party/vocaret cargo build --release
+curl -fsSLO https://github.com/sayantanroy47/vocaret/releases/download/v1.1.0/vocaret-1.1.0-linux-x64-avx2.tar.gz
+mkdir -p third_party && tar -xzf vocaret-1.1.0-linux-x64-avx2.tar.gz -C third_party
+VOCARET_LIB_DIR=$PWD/third_party/vocaret-1.1.0-linux-x64-avx2 cargo build --release
 ```
 
 Or set it per project in `.cargo/config.toml`:
@@ -56,9 +58,9 @@ Or set it per project in `.cargo/config.toml`:
 VOCARET_LIB_DIR = { value = "third_party/vocaret", relative = true }
 ```
 
-On Windows, publish one artifact per C runtime: `crt:md` (Rust's default) and,
-if you build with `-C target-feature=+crt-static`, a `crt:mt` build made with
-`-DVOCARET_MSVC_STATIC_CRT=ON`.
+On Windows the release archives use the dynamic C runtime (`crt:md`, Rust's
+default). If you build with `-C target-feature=+crt-static`, build the
+library yourself with `-DVOCARET_MSVC_STATIC_CRT=ON` (`crt:mt`).
 
 ### Vendored (feature `vendored`, default)
 
@@ -112,18 +114,16 @@ Downstream build scripts can read `DEP_VOCARET_INCLUDE` and `DEP_VOCARET_LIB_DIR
 use vocaret::{Engine, EngineConfig, Event, ModelConfig, SessionConfig};
 
 fn main() -> vocaret::Result<()> {
-    let mut config = EngineConfig::default();
-    config.num_threads = 4;          // compute threads per decode
-    config.max_parallel_decodes = 2; // sessions decoding at once
-    let engine = Engine::new(config)?;
+    let engine = Engine::new(EngineConfig::default())?;
 
     // BLOCKING: reads and builds the weights. Prefer load_model_async on UI threads.
     let model = engine.load_model(&ModelConfig::new("ultra", "models/ggml-parakeet-ultra-q6_k.bin"))?;
 
-    let mut sc = SessionConfig::new(model.id());
-    sc.input_sample_rate = 48_000; // whatever your capture produces
-    sc.context.vocabulary = vec!["kubectl".into(), "useState".into()];
-    let session = engine.open_session(&sc)?;
+    let config = SessionConfig::new(model.id())
+        .with_sample_rate(48_000)                  // whatever your capture produces
+        .with_languages(["en", "de"])
+        .with_vocabulary(["kubectl", "useState"]);
+    let session = engine.open_session(&config)?;
 
     // From the audio callback (non-blocking: copies and returns).
     session.push_audio(&vec![0.0f32; 480])?;
@@ -141,6 +141,20 @@ fn main() -> vocaret::Result<()> {
     }
     Ok(())
 }
+```
+
+The configs are plain structs with public fields. The `with_*` methods cover
+what most hosts set (`with_sample_rate`, `with_languages`, `with_vocabulary`,
+`with_context`, `with_cleanup`, `with_word_details`, `with_partials`,
+`with_vad_mode`, `with_overrun_policy`, `push_to_talk`; on `EngineConfig`,
+`with_num_threads`, `with_memory_budget` and `with_log`); assign any other
+field directly:
+
+```rust
+# fn f(model: &vocaret::Model) {
+let mut config = vocaret::SessionConfig::new(model.id()).push_to_talk();
+config.endpoint_silence_ms = 800;
+# }
 ```
 
 `Session::transcribe(&TranscribeRequest)` does push, finish and collect in one

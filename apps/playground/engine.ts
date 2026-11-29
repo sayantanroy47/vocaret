@@ -1,0 +1,214 @@
+// Dev-server bridge between the page and the native engine.
+//
+// The engine runs through @vocaret/node (one `vocaret-cli stream` process,
+// one live session). The page talks to it over HTTP:
+//
+//   GET  /api/events    server-sent events: status, engine events, levels, log lines
+//   POST /api/audio     raw int16 LE mono 16 kHz PCM, about 100 ms per request
+//   POST /api/context   {"context": "draft before caret", "vocab": ["Redis", ...]}
+//   POST /api/control   {"cmd": "finish" | "flush" | "reset" | "cancel"}
+//   POST /api/settings  {"cleanup": [...], "languages": [...], "pushToTalk": false} (restarts the engine)
+//   GET  /samples/*.wav native/tests/samples
+//
+// A host application does the same with its own transport: Electron IPC
+// instead of HTTP, for example. Where the binary and the model come from is
+// in scripts/paths.mjs (VOCARET_CLI and VOCARET_MODEL override it).
+import { copyFileSync, createReadStream, existsSync, rmSync } from 'node:fs';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { tmpdir } from 'node:os';
+import { basename, join, sep } from 'node:path';
+// By path, not by package name: the dev server then needs no build of the package.
+import { Engine, type CleanupRule, type ReadyInfo } from '../../packages/node/src/index.ts';
+import type { Plugin } from 'vite';
+import { findCli, findModel, root } from '../../scripts/paths.mjs';
+
+const SAMPLES = join(root, 'native/tests/samples');
+const RULES: CleanupRule[] = ['fillers', 'repeats', 'hygiene', 'self', 'symbols', 'commands', 'punct', 'numbers'];
+
+export interface Settings {
+  cleanup: CleanupRule[];
+  languages: string[];
+  pushToTalk: boolean;
+}
+
+/** The engine's state, replayed to every page that connects. */
+export type Status =
+  | { type: 'status'; state: 'starting' }
+  | { type: 'status'; state: 'ready'; info: ReadyInfo; model: string; settings: Settings }
+  | { type: 'status'; state: 'missing'; message: string; fix: string }
+  | { type: 'status'; state: 'stopped'; message: string };
+
+export function enginePlugin(): Plugin {
+  let engine: Engine | null = null;
+  let copy: string | null = null;
+  let status: Status = { type: 'status', state: 'starting' };
+  let settings: Settings = {
+    cleanup: ['fillers', 'repeats', 'hygiene', 'self', 'symbols', 'commands'],
+    languages: ['en'],
+    pushToTalk: false,
+  };
+  const clients = new Set<ServerResponse>();
+
+  const broadcast = (msg: object) => {
+    const line = `data: ${JSON.stringify(msg)}\n\n`;
+    for (const c of clients) c.write(line);
+  };
+  const setStatus = (s: Status) => {
+    status = s;
+    broadcast(s);
+    if (s.state === 'missing') console.error(`[vocaret] ${s.message}\n          ${s.fix}`);
+    if (s.state === 'stopped') console.error(`[vocaret] ${s.message}`);
+  };
+
+  // A local build is run from a copy: Windows locks a running .exe, which
+  // would block rebuilding native/ while the playground is open. A downloaded
+  // release is run in place (its engine libraries sit next to it).
+  const runnable = (cli: string) => {
+    if (!cli.startsWith(join(root, 'native') + sep)) return cli;
+    try {
+      copy = join(tmpdir(), `vocaret-playground-${process.pid}-${Date.now()}-${basename(cli)}`);
+      copyFileSync(cli, copy);
+      return copy;
+    } catch {
+      copy = null;
+      return cli;
+    }
+  };
+  const removeCopy = (path: string | null) => {
+    if (path) rmSync(path, { force: true });
+  };
+
+  const stop = async () => {
+    const e = engine;
+    const c = copy;
+    engine = null;
+    copy = null;
+    if (e) await e.stop();
+    removeCopy(c);
+  };
+
+  const start = async () => {
+    await stop();
+    setStatus({ type: 'status', state: 'starting' });
+    const cli = findCli();
+    const model = findModel();
+    if (!cli || !model) {
+      setStatus({
+        type: 'status',
+        state: 'missing',
+        message: !cli
+          ? 'The engine binary (vocaret-cli) was not found.'
+          : process.env.VOCARET_MODEL
+            ? `VOCARET_MODEL points at ${process.env.VOCARET_MODEL}, which does not exist.`
+            : 'No model file was found in models/.',
+        fix: 'Run `npm run setup` in the repository, then press Try again.',
+      });
+      return;
+    }
+    const e = new Engine({ cli: runnable(cli), model, ...settings, cleanup: settings.cleanup.length ? settings.cleanup : 'off' });
+    engine = e;
+    let lastLog = '';
+    // Every handler checks that its engine is still the current one: lines
+    // from a process that is being replaced must not reach the page.
+    e.on('event', (ev) => {
+      if (engine !== e) return;
+      if (ev.kind === 'final' && ev.text) console.log(`[final] ${ev.text}`);
+      broadcast({ type: 'event', ...ev });
+    });
+    e.on('level', (l) => engine === e && broadcast({ type: 'level', ...l }));
+    e.on('log', (text) => {
+      lastLog = text;
+      console.log(`[engine] ${text}`);
+      if (engine === e) broadcast({ type: 'log', text });
+    });
+    e.on('exit', (code) => {
+      if (engine !== e) return;
+      engine = null;
+      removeCopy(copy);
+      copy = null;
+      setStatus({ type: 'status', state: 'stopped', message: `The engine stopped (exit ${code}).${lastLog ? ` Last line: ${lastLog}` : ''}` });
+    });
+    try {
+      const info = await e.start();
+      if (engine !== e) return;
+      console.log(`[vocaret] ${info.backend} ${info.modelType}, loaded in ${info.modelLoadMs} ms: ${model}`);
+      setStatus({ type: 'status', state: 'ready', info, model: basename(model), settings });
+    } catch (err) {
+      if (engine !== e) return;
+      engine = null;
+      setStatus({ type: 'status', state: 'stopped', message: (err as Error).message });
+    }
+  };
+
+  const body = (req: IncomingMessage) =>
+    new Promise<Buffer>((ok, fail) => {
+      const parts: Buffer[] = [];
+      req.on('data', (d: Buffer) => parts.push(d));
+      req.on('end', () => ok(Buffer.concat(parts)));
+      req.on('error', fail);
+    });
+  const json = async (req: IncomingMessage) => JSON.parse(String(await body(req)) || '{}');
+
+  return {
+    name: 'vocaret-engine',
+    configureServer(server) {
+      void start();
+      server.httpServer?.on('close', () => void stop());
+      process.once('exit', () => removeCopy(copy));
+      server.middlewares.use(async (req, res, next) => {
+        const url = (req.url ?? '').split('?')[0];
+        const done = () => void res.writeHead(204).end();
+        try {
+          if (url === '/api/events' && req.method === 'GET') {
+            res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+            res.write(`data: ${JSON.stringify(status)}\n\n`);
+            clients.add(res);
+            req.on('close', () => clients.delete(res));
+            return;
+          }
+          if (req.method !== 'POST' && !url.startsWith('/samples/')) return next();
+          if (url === '/api/audio') {
+            engine?.pushAudio(await body(req));
+            return done();
+          }
+          if (url === '/api/context') {
+            const { context = '', vocab = [] } = await json(req);
+            engine?.setContext({ precedingText: String(context), vocabulary: (vocab as unknown[]).map(String) });
+            return done();
+          }
+          if (url === '/api/control') {
+            const { cmd } = await json(req);
+            if (cmd !== 'finish' && cmd !== 'flush' && cmd !== 'reset' && cmd !== 'cancel') throw new Error(`unknown cmd ${cmd}`);
+            engine?.[cmd as 'finish']();
+            return done();
+          }
+          if (url === '/api/settings') {
+            const next = await json(req);
+            settings = {
+              cleanup: Array.isArray(next.cleanup) ? RULES.filter((r) => next.cleanup.includes(r)) : settings.cleanup,
+              languages:
+                Array.isArray(next.languages) && next.languages.length && next.languages.every((l: unknown) => /^[a-z]{2}$/.test(String(l)))
+                  ? next.languages
+                  : settings.languages,
+              pushToTalk: typeof next.pushToTalk === 'boolean' ? next.pushToTalk : settings.pushToTalk,
+            };
+            void start();
+            return done();
+          }
+          const m = /^\/samples\/([\w-]+\.wav)$/.exec(url);
+          if (m && req.method === 'GET') {
+            const f = join(SAMPLES, m[1]);
+            if (!existsSync(f)) return next();
+            res.writeHead(200, { 'Content-Type': 'audio/wav' });
+            createReadStream(f).pipe(res);
+            return;
+          }
+        } catch (e) {
+          res.writeHead(400, { 'Content-Type': 'text/plain' }).end(String((e as Error).message));
+          return;
+        }
+        next();
+      });
+    },
+  };
+}

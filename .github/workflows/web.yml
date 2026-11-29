@@ -1,5 +1,5 @@
 # Typechecks, tests and builds the npm packages, and lists what each tarball
-# would contain. Publishing is a separate, manual workflow (npm-release.yml).
+# would contain. Publishing happens in release.yml, from a version tag.
 name: web
 
 on:
@@ -7,6 +7,7 @@ on:
     paths:
       - 'packages/**'
       - 'apps/**'
+      - 'scripts/**'
       - 'package.json'
       - 'package-lock.json'
       - 'tsconfig.base.json'
@@ -15,6 +16,7 @@ on:
     paths:
       - 'packages/**'
       - 'apps/**'
+      - 'scripts/**'
       - 'package.json'
       - 'package-lock.json'
       - 'tsconfig.base.json'
@@ -59,3 +61,4 @@ jobs:
         run: |
           npm pack -w @vocaret/mic-button --dry-run
           npm pack -w @vocaret/composer --dry-run
+          npm pack -w @vocaret/node --dry-run

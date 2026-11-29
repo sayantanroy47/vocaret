@@ -212,7 +212,7 @@ fn waker_drops_last_session_handle_on_library_thread() {
     again.push_audio(&tone(100)).expect("push");
 }
 
-/// Review F3: a render task holding `session.events()` must not keep the
+/// A render task holding `session.events()` must not keep the
 /// session open after the host drops its `Session`.
 #[test]
 fn events_stream_does_not_keep_the_session_open() {

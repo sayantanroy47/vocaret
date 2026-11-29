@@ -249,6 +249,20 @@ impl EngineConfig {
         EngineConfig::default()
     }
 
+    /// Compute threads per decode (0 = the physical core count, at most 8).
+    /// Lower it when the host runs other heavy work on the same cores.
+    pub fn with_num_threads(mut self, n: u32) -> Self {
+        self.num_threads = n;
+        self
+    }
+
+    /// Caps accounted memory (0 = unlimited). Loads and sessions that would
+    /// exceed it fail with [`Error::BudgetExceeded`](crate::Error::BudgetExceeded).
+    pub fn with_memory_budget(mut self, bytes: u64) -> Self {
+        self.memory_budget_bytes = bytes;
+        self
+    }
+
     /// Sets the log sink and level.
     pub fn with_log(mut self, level: LogLevel, f: impl Fn(LogLevel, &str) + Send + Sync + 'static) -> Self {
         self.log_level = level;
@@ -305,6 +319,13 @@ pub struct ModelConfig {
 impl ModelConfig {
     pub fn new(id: impl Into<String>, path: impl Into<String>) -> ModelConfig {
         ModelConfig { id: id.into(), path: path.into(), warmup: false }
+    }
+
+    /// Run a short dummy decode after loading, so the first real decode does
+    /// not pay for one-time setup.
+    pub fn with_warmup(mut self, on: bool) -> Self {
+        self.warmup = on;
+        self
     }
 
     pub(crate) fn to_raw(&self, base: sys::vocaret_model_config) -> Result<RawModelConfig> {
@@ -828,9 +849,96 @@ impl SessionConfig {
         }
     }
 
+    /// Sample rate of the audio you will push, in Hz (8000..192000). The
+    /// engine resamples; pass whatever the capture device delivers.
+    pub fn with_sample_rate(mut self, hz: u32) -> Self {
+        self.input_sample_rate = hz;
+        self
+    }
+
+    /// The languages the user speaks, as ISO-639-1 codes (`["en", "de"]`).
+    pub fn with_languages<I, S>(mut self, codes: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.languages = codes.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// Terms the user is likely to say, written as they should appear
+    /// (`context.vocabulary`). Replace them later with
+    /// [`Session::set_context`](crate::Session::set_context).
+    pub fn with_vocabulary<I, S>(mut self, terms: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.context.vocabulary = terms.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// Replaces the whole context (preceding text, vocabulary, boost).
+    pub fn with_context(mut self, context: Context) -> Self {
+        self.context = context;
+        self
+    }
+
+    /// Which cleanup rules edit the text. See [`Cleanup`].
+    pub fn with_cleanup(mut self, cleanup: Cleanup) -> Self {
+        self.cleanup = cleanup;
+        self
+    }
+
+    /// Fill [`Transcript::words`](crate::Transcript::words) on finals:
+    /// timings, confidence, and which words were corrected or removed.
+    pub fn with_word_details(mut self, on: bool) -> Self {
+        self.word_details = on;
+        self
+    }
+
+    /// `false` = finals only, no live text while the user speaks.
+    pub fn with_partials(mut self, on: bool) -> Self {
+        self.partials = on;
+        self
+    }
+
+    /// How the end of an utterance is detected. See [`VadMode`].
+    pub fn with_vad_mode(mut self, mode: VadMode) -> Self {
+        self.vad_mode = mode;
+        self
+    }
+
+    /// What happens when audio arrives faster than it is consumed.
+    pub fn with_overrun_policy(mut self, policy: OverrunPolicy) -> Self {
+        self.overrun_policy = policy;
+        self
+    }
+
+    /// Push-to-talk: no automatic endpointing ([`VadMode::Off`]). Everything
+    /// pushed between key press and release is one utterance; call
+    /// [`Session::flush`](crate::Session::flush) on release and wait for
+    /// [`Event::Flushed`](crate::Event::Flushed).
+    pub fn push_to_talk(mut self) -> Self {
+        self.vad_mode = VadMode::Off;
+        self
+    }
+
     pub(crate) fn to_raw(&self, base: sys::vocaret_session_config) -> Result<RawSessionConfig> {
         let model_id = cstring("model_id", &self.model_id)?;
-        let languages = opt_cstring("languages", &self.languages.join(","))?;
+        // One code per entry: "en,de" in a single entry is a mistake the C
+        // list would silently accept as two languages.
+        let mut codes = Vec::with_capacity(self.languages.len());
+        for code in &self.languages {
+            let code = code.trim();
+            if code.is_empty() || code.contains(',') {
+                return Err(Error::InvalidRequest {
+                    message: format!("languages: {code:?} is not one language code (give each language as its own entry)"),
+                });
+            }
+            codes.push(code);
+        }
+        let languages = opt_cstring("languages", &codes.join(","))?;
         let initial = match &self.initial_language {
             Some(l) => opt_cstring("initial_language", l)?,
             None => None,

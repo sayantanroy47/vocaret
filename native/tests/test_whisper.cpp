@@ -380,7 +380,7 @@ int main() {
         std::printf("[silero] %s\n", r.text.c_str());
         CHECK(wer(plain_whisper(models.back().second, jfk.mono), r.text) <= 0.15);
 
-        // 8. Regression (pass 2): tiny + Silero + en,de on a German FLEURS
+        // 8. Regression: tiny + Silero + en,de on a German FLEURS
         //    clip. The reduced encoder context made tiny call it English with
         //    p 0.99, and the English decode came back empty (whisper's
         //    no-speech skip). The pre-pass + combined decision and the
@@ -413,7 +413,7 @@ int main() {
             std::printf("fleurs-de-01677 regression skipped (tiny or bench clip missing)\n");
         }
 
-        // 9. Regression (pass 3): with Silero, speech right at the start of
+        // 9. Regression: with Silero, speech right at the start of
         //    the stream lost its first word(s) (Silero confirms speech ~0.5 s
         //    late with no context; start = onset - pre-roll cut into the
         //    word). The utterance must start at the stream start.

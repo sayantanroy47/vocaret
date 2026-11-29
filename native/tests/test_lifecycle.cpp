@@ -262,7 +262,7 @@ void test_destroy_with_live_sessions() {
     CHECK_ST(vocaret_session_push_audio(s1, &x, 1), VOCARET_ERR_SHUTDOWN);
     vocaret_event *e = nullptr;
     // Events queued before the destroy are still delivered, then SHUTDOWN,
-    // promptly, even with WAIT_FOREVER (R10).
+    // promptly, even with WAIT_FOREVER.
     for (vocaret_session *s : {s1, s2}) {
         const double t0 = t::now_ms();
         int drained = 0;

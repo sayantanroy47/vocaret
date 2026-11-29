@@ -65,7 +65,7 @@ fn session_config_appended_fields_default_to_zero_and_null() {
     assert_eq!(VOCARET_COMMIT_OFF, 0xFFFF_FFFF);
     assert_eq!(core::mem::offset_of!(vocaret_session_config, partial_model_id), 120);
     assert_eq!(core::mem::offset_of!(vocaret_session_config, commit_min_speech_ms), 132);
-    // Pass 5: cleanup + endpoint_open_silence_ms.
+    // Cleanup + endpoint_open_silence_ms.
     assert_eq!(v.cleanup, 0);
     assert_eq!(v.endpoint_open_silence_ms, 0);
     assert_eq!(core::mem::offset_of!(vocaret_session_config, cleanup), 136);
@@ -83,7 +83,7 @@ fn appended_event_and_model_info_layout() {
     assert_eq!(core::mem::offset_of!(vocaret_event, join), 104);
     assert_eq!(core::mem::offset_of!(vocaret_event, transcript_stable_bytes), 108);
     assert_eq!(core::mem::offset_of!(vocaret_event, transcript), 112);
-    // Pass 8: voice commands and per-word originals.
+    // Voice commands and per-word originals.
     assert_eq!(core::mem::offset_of!(vocaret_event, command), 120);
     assert_eq!(core::mem::offset_of!(vocaret_event, command_target), 128);
     assert_eq!(core::mem::offset_of!(vocaret_event, command_replacement), 136);

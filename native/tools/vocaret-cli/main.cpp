@@ -1,5 +1,5 @@
 // vocaret-cli: drives a session from WAV files (benchmark harness tool), or
-// one live session from stdin (`stream`, used by apps/demo).
+// one live session from stdin (`stream`, used by @vocaret/node and apps/playground).
 #include "vocaret.h"
 #ifndef VOCARET_CLI_NO_DEBUG
 #include "debug.h" // the engine's internal hooks: `langid` (not available through the dispatch loader)
@@ -769,13 +769,15 @@ int cmd_transcribe(const Options &o) {
 // ---------------------------------------------------------------- stream ----
 //
 // vocaret-cli stream: one live session fed from stdin, for a host process
-// (the demo server) that relays a browser microphone.
+// that captures the audio (packages/node wraps this protocol).
 //
 //   stdin: frames of [1 byte type][uint32 LE payload length][payload]
 //     'A'  audio: int16 LE mono samples at --rate (default 16000)
 //     'X'  context: the draft before the caret, a NUL byte, then vocabulary
 //          terms one per line (replaces the context; takes effect next decode)
-//     'F'  finish the take; after FINISHED the session resets for the next one
+//     'F'  finish the take; after FINISHED the session resets for the next one.
+//          Audio sent in between is kept and starts the next take
+//     'U'  flush: end the utterance in progress now, keep the take (FLUSHED answers)
 //     'R'  reset   'C' cancel (then reset)   'Q' quit
 //   stdout: JSON lines. {"type":"ready"}, then every event as `transcribe
 //     --json` prints it, and {"type":"level",...} about 30 times a second
@@ -855,16 +857,27 @@ int cmd_stream(const Options &opts) {
                     const int16_t v = int16_t(uint16_t(uint8_t(payload[2 * i])) | uint16_t(uint8_t(payload[2 * i + 1])) << 8);
                     pcm[i] = float(v) / 32768.0f;
                 }
-                live = true;
-                // Backpressure: wait for room rather than lose audio (bounded).
+                // Wait rather than lose audio (bounded). OVERRUN: the input
+                // buffer is full. INVALID_STATE: the previous take is still
+                // being finished (its last FINAL is decoding); this audio
+                // belongs to the next take, which starts when the main loop
+                // has seen FINISHED and reset the session.
                 vocaret_status ps = VOCARET_ERR_OVERRUN;
-                for (int tries = 0; tries < 400 && ps == VOCARET_ERR_OVERRUN; ++tries) {
+                int full = 0, finishing = 0;
+                while (true) {
                     ps = vocaret_session_push_audio(s, pcm.data(), pcm.size());
-                    // OK, or not accepting (finishing): drop
-                    if (ps == VOCARET_ERR_OVERRUN) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                    const bool retry = (ps == VOCARET_ERR_OVERRUN && ++full < 400) ||
+                                       (ps == VOCARET_ERR_INVALID_STATE && ++finishing < 6000);
+                    if (!retry) break;
+                    std::this_thread::sleep_for(std::chrono::milliseconds(5));
                 }
-                if (ps == VOCARET_ERR_OVERRUN)
+                if (ps == VOCARET_OK)
+                    live = true;
+                else if (ps == VOCARET_ERR_OVERRUN)
                     std::fprintf(stderr, "stream: the input buffer stayed full for 2 s; dropped %zu samples\n", pcm.size());
+                else
+                    std::fprintf(stderr, "stream: push_audio: %s; dropped %zu samples\n", vocaret_status_string(ps),
+                                 pcm.size());
                 break;
             }
             case 'X': {
@@ -915,8 +928,10 @@ int cmd_stream(const Options &opts) {
             const int kind = ev->kind;
             vocaret_event_free(ev);
             if (kind == VOCARET_EVENT_FINISHED || kind == VOCARET_EVENT_CANCELLED) {
-                vocaret_session_reset(s); // ready for the next take
+                // Ready for the next take. `live` first: the reader sets it
+                // again once a push is accepted, which is after the reset.
                 live = false;
+                vocaret_session_reset(s);
             }
         }
         const double now = now_ms();

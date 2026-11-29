@@ -206,7 +206,7 @@ typedef struct vocaret_engine_config {
     /* Decode worker threads, i.e. how many sessions decode at once. 0 = 1. Max 8.
      * Worst-case compute threads = num_threads * max_parallel_decodes. */
     uint32_t max_parallel_decodes;
-    /* Open sessions allowed at once. 0 = 16. */
+    /* Open sessions allowed at once. 0 = 16. Max 4096. */
     uint32_t max_sessions;
     /* Cap on accounted memory (weights + decode states + session buffers).
      * 0 = unlimited. */
@@ -310,11 +310,11 @@ typedef struct vocaret_model_info {
     uint32_t vocab_size;
     uint32_t load_ms;
     char id[64];
-    char type[32];              /* e.g. "large-v3-turbo", "parakeet-tdt-0.6b-v3" */
+    char type[32];              /* e.g. "parakeet-tdt-0.6b-v3", "large-v3-turbo" */
 
     /* ---- Appended fields. Callers built against an older header pass a
      * smaller struct_size and simply do not receive them. ---- */
-    char family[16];            /* backend: "whisper", "parakeet" or "fake" */
+    char family[16];            /* backend: "parakeet", "whisper" or "fake" */
     uint32_t capabilities;      /* VOCARET_MODEL_CAP_* */
     uint32_t reserved_;         /* explicit padding; 0 */
 } vocaret_model_info;
@@ -361,13 +361,16 @@ typedef struct vocaret_context {
     uint32_t struct_size;
     uint32_t vocabulary_count;
     /* Text immediately before the caret (the draft so far). Used to condition
-     * the decoder; only the tail that fits the prompt budget is used. */
+     * the decoder; only the tail that fits the prompt budget is used (at most
+     * the last 2048 bytes are kept). */
     const char *preceding_text;
     /* Terms the user is likely to say: identifiers, file names, product names,
-     * people. Written as they should appear in the output. */
+     * people. Written as they should appear in the output. At most 1000 terms
+     * of at most 256 bytes each. */
     const char *const *vocabulary;
     /* Logit boost for tokens that continue a vocabulary term.
-     * 0 = default (see docs), negative = prompt-only biasing, no logit boost. */
+     * 0 = default (2.0), negative = prompt-only biasing, no logit boost.
+     * At most 20. */
     float vocabulary_boost;
     uint32_t reserved_;
 } vocaret_context;
@@ -401,16 +404,16 @@ typedef struct vocaret_session_config {
     const char *initial_language;
 
     int32_t partials;             /* *_init: 1. 0 = finals only (a real value, not "default") */
-    uint32_t partial_interval_ms; /* minimum gap between partial decodes. 0 = 300 */
-    uint32_t endpoint_silence_ms; /* trailing silence that ends an utterance. 0 = 650 */
-    uint32_t min_speech_ms;       /* shorter bursts are ignored. 0 = 160 */
-    uint32_t pre_roll_ms;         /* audio kept before speech onset. 0 = 240 */
+    uint32_t partial_interval_ms; /* minimum gap between partial decodes. 0 = 300. Range 50..10000 */
+    uint32_t endpoint_silence_ms; /* trailing silence that ends an utterance. 0 = 650. Range 100..10000 */
+    uint32_t min_speech_ms;       /* shorter bursts are ignored. 0 = 160. Range 20..5000 */
+    uint32_t pre_roll_ms;         /* audio kept before speech onset. 0 = 240. Range 1..2000 */
     /* Longest stretch of audio decoded at once. When the current phrase
      * reaches it, it is committed at the quietest recent point and the
      * utterance continues (no utterance split). */
     uint32_t max_utterance_ms;    /* forced cut. 0 = 24000. Range 2000..28000 */
     int32_t vad_mode;             /* vocaret_vad_mode */
-    float vad_threshold;          /* 0 = default */
+    float vad_threshold;          /* speech probability, below 1. 0 = default (0.5) */
 
     int32_t quality;              /* vocaret_quality. *_init: BALANCED; 0 here is FAST, not "default" */
     int32_t word_details;         /* 1 = fill vocaret_event.words on finals */
@@ -419,7 +422,7 @@ typedef struct vocaret_session_config {
     /* "Unprocessed" = pushed but not yet consumed by the ingest thread; it
      * normally drains in milliseconds and backs up only while the session
      * is paused (full event queue, or an utterance waiting on a decode). */
-    uint32_t max_buffered_audio_ms; /* unprocessed input cap. 0 = 30000 */
+    uint32_t max_buffered_audio_ms; /* unprocessed input cap. 0 = 30000. Range 100..600000 */
     /* REJECT is all-or-nothing: a chunk that does not fit in the remaining
      * space (including one larger than max_buffered_audio_ms) returns
      * VOCARET_ERR_OVERRUN and nothing is taken. */
@@ -427,7 +430,7 @@ typedef struct vocaret_session_config {
     /* Queue full: FINAL and terminal events are never dropped; decoding for
      * the session pauses until the host polls. OVERRUN and ERROR events
      * coalesce in place (dropped_ms accumulates, the latest error is kept). */
-    uint32_t max_queued_events;     /* 0 = 64. Minimum 8 */
+    uint32_t max_queued_events;     /* 0 = 64. Range 8..65536 */
 
     vocaret_context context;
 
@@ -456,7 +459,6 @@ typedef struct vocaret_session_config {
      * 0 = default (2000). Range 500..20000. */
     uint32_t commit_min_speech_ms;
 
-    /* ---- Appended in pass 5. ---- */
     /* Cleanup ("polish") stage, VOCARET_CLEANUP_* bits: rule-based edits of
      * the text, language-aware for English and German. 0 = default
      * (VOCARET_CLEANUP_DEFAULT: FILLERS | REPEATS | HYGIENE |
@@ -474,8 +476,9 @@ typedef struct vocaret_session_config {
      * sentence then does not end the utterance. With sentence punctuation
      * endpoint_silence_ms applies. Needs partials (or the speculative final's
      * text) to know; without any decode text endpoint_silence_ms applies.
-     * 0 = default (1000); VOCARET_ENDPOINT_OPEN_OFF = always
-     * endpoint_silence_ms. Range endpoint_silence_ms..10000. */
+     * 0 = default (1000, or endpoint_silence_ms when that is longer);
+     * VOCARET_ENDPOINT_OPEN_OFF = always endpoint_silence_ms. Range
+     * endpoint_silence_ms..10000. */
     uint32_t endpoint_open_silence_ms;
 } vocaret_session_config;
 
@@ -535,7 +538,12 @@ VOCARET_API void vocaret_session_close(vocaret_session *session);
 VOCARET_API vocaret_status vocaret_session_wake(vocaret_session *session);
 
 /* Append mono PCM at input_sample_rate. Copies and returns; never waits on
- * inference. Any chunk size. Float samples are expected in [-1, 1]. */
+ * inference. Any chunk size. Float samples are expected in [-1, 1].
+ * Push from one thread at a time: concurrent pushes on one session are safe
+ * but their audio interleaves in blocks. A push that runs at the same time as
+ * finish, reset or cancel on another thread may be taken in part (the blocks
+ * copied before that call took effect); the status it returns then describes
+ * the rest. */
 VOCARET_API vocaret_status vocaret_session_push_audio(vocaret_session *session,
                                                          const float *samples, size_t sample_count);
 VOCARET_API vocaret_status vocaret_session_push_audio_i16(vocaret_session *session,
@@ -614,7 +622,11 @@ typedef enum vocaret_event_kind {
 
 typedef struct vocaret_word {
     const char *text;
-    uint32_t start_ms; /* relative to the session's audio clock */
+    /* Relative to the session's audio clock: the audio taken in since open or
+     * the last reset. The clock is 32-bit milliseconds, so one generation
+     * that takes in more than about 24 days of audio reports wrong times
+     * after that; reset the session before then. */
+    uint32_t start_ms;
     uint32_t end_ms;
     float confidence;  /* 0..1 */
     uint32_t flags;    /* VOCARET_WORD_FLAG_* */
@@ -650,7 +662,7 @@ typedef struct vocaret_event {
     int32_t status;          /* ERROR: vocaret_status */
     const char *message;     /* ERROR: detail. Never NULL */
 
-    /* ---- Appended in pass 5. A host built against an older header simply
+    /* ---- Appended fields. A host built against an older header simply
      * does not read them (struct_size tells which fields exist). ---- */
     /* PARTIAL, FINAL: the decoder's text before the cleanup stage (equal to
      * `text` when cleanup is off or changed nothing). Never NULL. */
@@ -677,7 +689,6 @@ typedef struct vocaret_event {
      * ("" for other kinds). */
     const char *transcript;
 
-    /* ---- Appended in pass 8. ---- */
     /* FINAL only: a voice command spoken as the last sentence of the
      * utterance (VOCARET_COMMAND_*), 0 = none. Its words are not in `text`
      * or `transcript` (they stay in `words`, flagged REMOVED). The host first

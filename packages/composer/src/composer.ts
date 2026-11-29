@@ -1053,6 +1053,7 @@ export class Composer {
     if (this.destroyed) return;
     this.closePopover(false);
     this.destroyed = true;
+    this.composing = false; // its compositionend listener goes away below
     this.cleanup.forEach((f) => f());
     this.cleanup.length = 0;
     this.observers.forEach((o) => o.disconnect());

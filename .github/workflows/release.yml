@@ -1,0 +1,360 @@
+# One release for everything, from one tag.
+#
+#   npm run release -- 1.2.0      set the version everywhere (then commit, merge to main)
+#   git tag v1.2.0 && git push origin v1.2.0
+#
+# The tag starts this workflow, which
+#   1. checks that every version in the tree equals the tag,
+#   2. builds and tests the native install trees for six platforms,
+#   3. typechecks, tests and builds the npm packages,
+#   4. publishes a GitHub release with the archives and SHA256SUMS,
+#   5. publishes the npm packages (needs NPM_TOKEN, or npm trusted publishing),
+#   6. publishes the crates (needs CARGO_REGISTRY_TOKEN).
+#
+# Steps 5 and 6 skip a version that is already on its registry, so running
+# the workflow again after a failure finishes what is missing. To rehearse
+# without publishing anything: Actions -> release -> Run workflow, with
+# "publish" off.
+#
+# No speech model is ever part of an archive (models/README.md says where the
+# model comes from). The build refuses an install tree that contains one.
+#
+# x86-64 archives come in two kinds (native/README.md, "Run-time SIMD
+# dispatch"):
+#   dispatch  a small loader to link plus two engine libraries to ship
+#             (vocaret-avx2, vocaret-sse4); picks one from the CPU at run
+#             time, so it starts on every x86-64 machine
+#   avx2      one static library set; needs AVX2 + FMA + F16C (Intel Haswell
+#             2013 / AMD Zen and later) and refuses to start elsewhere
+
+name: release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, without the "v" (must equal the version in the tree)
+        type: string
+        required: true
+      publish:
+        description: Publish the GitHub release, the npm packages and the crates (off = build and check only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One release at a time; never cancel a publish that is half done.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: versions
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      publish: ${{ steps.v.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: v
+        name: Version and mode
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            version="${GITHUB_REF_NAME#v}"
+            publish=true
+          else
+            version="$INPUT_VERSION"
+            publish="$INPUT_PUBLISH"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "Releasing $version (publish: $publish)"
+
+      - name: Every version in the tree equals ${{ steps.v.outputs.version }}
+        run: node scripts/release.mjs --check "${{ steps.v.outputs.version }}"
+
+  native:
+    name: ${{ matrix.name }}
+    needs: check
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows-x64-dispatch, os: windows-2022, source: native/dispatch, cmake_args: '' }
+          - { name: windows-x64-avx2, os: windows-2022, source: native, cmake_args: '-DVOCARET_X86_BASELINE=avx2' }
+          - { name: linux-x64-dispatch, os: ubuntu-22.04, source: native/dispatch, cmake_args: '' }
+          - { name: linux-x64-avx2, os: ubuntu-22.04, source: native, cmake_args: '-DVOCARET_X86_BASELINE=avx2' }
+          - { name: macos-arm64, os: macos-15, source: native, cmake_args: '-DVOCARET_GPU=off' }
+          - { name: macos-x64-avx2, os: macos-15-intel, source: native, cmake_args: '-DVOCARET_X86_BASELINE=avx2' }
+    env:
+      NAME: vocaret-${{ needs.check.outputs.version }}-${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+
+      - name: Install Ninja
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            Linux) sudo apt-get update && sudo apt-get install -y ninja-build ;;
+            macOS) brew install ninja ;;
+            Windows) choco install ninja -y ;;
+          esac
+
+      - name: Configure
+        run: cmake -S ${{ matrix.source }} -B native/build -G Ninja -DCMAKE_BUILD_TYPE=Release ${{ matrix.cmake_args }}
+
+      - name: Build
+        run: cmake --build native/build
+
+      # The tests that need a model file are skipped: there is none here.
+      - name: Test
+        run: ctest --test-dir native/build --output-on-failure
+
+      - name: Install
+        run: cmake --install native/build --prefix "dist/${{ env.NAME }}"
+
+      - name: Refuse model files and oversized archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "dist/$NAME"
+          bad=$(find . -type f \( -name '*.bin' -o -name '*.gguf' -o -name '*.onnx' -o -name '*.safetensors' \) | head -5)
+          big=$(find . -type f -size +60M | head -5)
+          if [ -n "$big" ]; then
+            echo "::error::unexpectedly large files in the install tree: $big"
+            exit 1
+          fi
+          if [ -n "$bad" ]; then
+            echo "::error::model files in the install tree: $bad"
+            exit 1
+          fi
+          for f in include/vocaret.h lib/vocaret-link.txt share/licenses/vocaret/LICENSE \
+                   share/licenses/vocaret/THIRD_PARTY_NOTICES.md; do
+            [ -f "$f" ] || { echo "::error::missing from the install tree: $f"; exit 1; }
+          done
+          echo "Install tree:"
+          find . -type f | sort
+          echo "Link manifest:"
+          cat lib/vocaret-link.txt
+
+      - name: Link check (plain C consumer, manifest only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S native/tools/link-check -B native/build-linkcheck -G Ninja \
+            -DVOCARET_DIST="$PWD/dist/$NAME" -DCMAKE_BUILD_TYPE=Release
+          cmake --build native/build-linkcheck
+          exe=native/build-linkcheck/link_check
+          [ -f "$exe.exe" ] && exe="$exe.exe"
+          # A dispatch tree: tell the loader where its engine libraries are.
+          if [ -d "dist/$NAME/bin" ] && ls "dist/$NAME/bin" | grep -q 'vocaret-avx2'; then
+            export VOCARET_LIBRARY_DIR="$PWD/dist/$NAME/bin"
+          elif ls "dist/$NAME/lib" | grep -q 'libvocaret-avx2'; then
+            export VOCARET_LIBRARY_DIR="$PWD/dist/$NAME/lib"
+          fi
+          "$exe"
+
+      # The installed vocaret-cli, driven the way a Node host drives it.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Test @vocaret/node against the installed vocaret-cli
+        shell: bash
+        run: |
+          set -euo pipefail
+          exe="$PWD/dist/$NAME/bin/vocaret-cli"
+          [ -f "$exe.exe" ] && exe="$exe.exe"
+          # Git Bash on Windows: hand Node a Windows path, not /d/a/...
+          if command -v cygpath > /dev/null; then exe=$(cygpath -m "$exe"); fi
+          npm ci
+          VOCARET_CLI="$exe" VOCARET_REQUIRE_CLI=1 npm test -w @vocaret/node
+
+      - name: Archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            7z a -tzip "$NAME.zip" "$NAME" > /dev/null
+            archive="$NAME.zip"
+          else
+            tar -czf "$NAME.tar.gz" "$NAME"
+            archive="$NAME.tar.gz"
+          fi
+          if command -v sha256sum > /dev/null; then sha256sum "$archive" > "$archive.sha256"
+          else shasum -a 256 "$archive" > "$archive.sha256"; fi
+          cat "$archive.sha256"
+          ls -l "$archive"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: |
+            dist/${{ env.NAME }}.zip
+            dist/${{ env.NAME }}.tar.gz
+            dist/${{ env.NAME }}.*.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+  web:
+    name: npm packages
+    needs: check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+      - name: Tarball contents
+        run: |
+          npm pack -w @vocaret/mic-button --dry-run
+          npm pack -w @vocaret/composer --dry-run
+          npm pack -w @vocaret/node --dry-run
+
+  github-release:
+    name: GitHub release
+    if: needs.check.outputs.publish == 'true'
+    needs: [check, native, web]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # create the release and upload its assets
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+
+      - name: Checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd assets
+          cat ./*.sha256 > SHA256SUMS
+          rm ./*.sha256
+          sha256sum -c SHA256SUMS
+          ls -l
+
+      - name: Release notes from CHANGELOG.md
+        run: node scripts/release.mjs --notes "$VERSION" > notes.md
+
+      - name: Create the release, or add the archives to an existing one
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            gh release upload "v$VERSION" assets/* --clobber
+          else
+            gh release create "v$VERSION" assets/* --target "$GITHUB_SHA" --title "Vocaret $VERSION" --notes-file notes.md
+          fi
+
+  npm:
+    name: publish to npm
+    if: needs.check.outputs.publish == 'true'
+    needs: [check, native, web]
+    runs-on: ubuntu-24.04
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # provenance, and npm trusted publishing
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          registry-url: https://registry.npmjs.org
+
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install -g npm@latest
+      - run: npm ci
+      - run: npm run build
+
+      - name: Publish the packages that are not on npm yet
+        shell: bash
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          # With NPM_TOKEN: a granular access token that may publish @vocaret
+          # packages and has "Bypass two-factor authentication" enabled (a
+          # token without it fails here with EOTP). Without NPM_TOKEN: npm
+          # trusted publishing, configured per package on npmjs.com for this
+          # repository and the workflow file release.yml.
+          if [ -n "$NPM_TOKEN" ]; then export NODE_AUTH_TOKEN="$NPM_TOKEN"; else unset NODE_AUTH_TOKEN; fi
+          for dir in mic-button composer node; do
+            name=$(node -p "require('./packages/$dir/package.json').name")
+            version=$(node -p "require('./packages/$dir/package.json').version")
+            if [ -n "$(npm view "$name@$version" version 2>/dev/null || true)" ]; then
+              echo "$name@$version is already on npm"
+              continue
+            fi
+            npm publish -w "$name" --access public --provenance
+            echo "published $name@$version"
+          done
+
+  crates:
+    name: publish to crates.io
+    if: needs.check.outputs.publish == 'true'
+    needs: [check, native, web]
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Publish vocaret-sys, then vocaret
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$CARGO_REGISTRY_TOKEN" ]; then
+            echo "::warning::CARGO_REGISTRY_TOKEN is not set: the crates were not published. Add the secret and run this workflow again."
+            exit 0
+          fi
+          on_crates_io() {
+            curl -fsS -A "vocaret-release (github.com/$GITHUB_REPOSITORY)" "https://crates.io/api/v1/crates/$1/$VERSION" > /dev/null 2>&1
+          }
+          # The native sources have to be inside the crate to be packaged.
+          sh crates/vocaret-sys/scripts/package-native.sh
+          for crate in vocaret-sys vocaret; do
+            if on_crates_io "$crate"; then
+              echo "$crate $VERSION is already on crates.io"
+              continue
+            fi
+            # --no-verify: the verification build would compile the whole
+            # native library again; the native job has built and tested it.
+            cargo publish -p "$crate" --allow-dirty --no-verify
+            echo "published $crate $VERSION"
+          done

@@ -9,7 +9,7 @@ repository.workspace = true
 homepage.workspace = true
 documentation = "https://docs.rs/vocaret"
 readme = "README.md"
-keywords = ["speech-to-text", "dictation", "stt", "streaming", "whisper"]
+keywords = ["speech-to-text", "dictation", "stt", "streaming", "parakeet"]
 categories = ["multimedia::audio", "api-bindings"]
 include = ["src/**", "examples/**", "tests/**", "Cargo.toml", "README.md", "LICENSE", "NOTICE"]
 

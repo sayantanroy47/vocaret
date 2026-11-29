@@ -19,7 +19,7 @@ Unmapped source tensors (Ultra's voice-activity head `vad.*`) are dropped and
 listed.
 
 ```sh
-PY=.tools/venv-ort/Scripts/python.exe          # needs numpy + gguf
+PY=python                                      # needs numpy + gguf (pip install numpy gguf)
 C=native/tools/convert/parakeet_gguf_to_ggml.py
 # 1. derive the mapping (written to parakeet-tdt-v3-gguf-map.json, checked in)
 $PY $C map models/ggml-parakeet-tdt-0.6b-v3-f16.bin models/tcpp-parakeet-tdt-0.6b-v3-F16.gguf \

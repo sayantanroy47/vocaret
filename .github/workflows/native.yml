@@ -1,8 +1,6 @@
-# Builds the native core and the Rust crates on the three target platforms.
-#
-# First run 2026-11-28: the native build, its tests, the install tree, the
-# plain-C link check and the Rust tests pass on Linux x64 (gcc), macOS arm64
-# (Metal and CPU-only) and macOS x64.
+# Builds and tests the native core and the Rust crates on Windows x64, Linux
+# x64, macOS arm64 (Metal and CPU-only) and macOS x64: the native tests, the
+# install tree, the plain-C link check and the Rust tests.
 #
 # whisper.cpp is fetched by CMake at the pinned commit. Behind a proxy, mirror
 # it and pass -DVOCARET_WHISPER_DIR=<checkout> instead.

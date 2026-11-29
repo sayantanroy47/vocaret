@@ -3,22 +3,24 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Vocaret · engine test bench</title>
+    <title>Vocaret playground</title>
   </head>
   <body>
     <div class="shell">
       <main class="chat">
         <header class="bar">
-          <div class="brand"><span class="mark"></span>Vocaret <span class="sub">engine test bench</span></div>
+          <div class="brand"><span class="mark"></span>Vocaret <span class="sub">playground</span></div>
           <div class="engine" id="engine-status" data-state="starting">Starting engine…</div>
         </header>
 
+        <div class="setup" id="setup" hidden>
+          <strong id="setup-message"></strong>
+          <span id="setup-fix"></span>
+          <button id="restart">Try again</button>
+        </div>
+
         <ol class="thread" id="thread">
-          <li class="msg hint">
-            Click the mic (or press <kbd>Alt</kbd>+<kbd>Space</kbd>) and talk; click again to stop. Try
-            “move sessions to Redis, no wait, Postgres”, “open source slash app dot tsx”, or a command on its own:
-            “Replace Redis with Postgres.” Hover an underlined word for suggestions.
-          </li>
+          <li class="msg hint" id="hint"></li>
         </ol>
 
         <section class="composer">
@@ -26,6 +28,7 @@
           <div class="live" id="live" aria-live="polite"></div>
           <div class="tools">
             <span class="status" id="status"></span>
+            <button class="hold" id="hold" hidden>Hold to talk</button>
             <vocaret-mic id="mic" preset="glass" visual="bars" size="40" label="Dictate"></vocaret-mic>
             <button class="send" id="send" disabled>Send</button>
           </div>
@@ -34,13 +37,22 @@
 
       <aside class="side">
         <section>
-          <h2>Harness context</h2>
-          <p class="note">Terms the harness knows: files, symbols, agents, commands. One per line. Sent with the draft before each take; they bias the decoder.</p>
-          <textarea id="vocab" class="vocab-input" rows="8" spellcheck="false"></textarea>
-        </section>
-
-        <section>
-          <h2>Cleanup</h2>
+          <h2>Session</h2>
+          <div class="row">
+            <label class="field">Mode
+              <select id="mode">
+                <option value="auto">Hands-free (pauses end an utterance)</option>
+                <option value="ptt">Push-to-talk (release ends it)</option>
+              </select>
+            </label>
+            <label class="field">Languages
+              <select id="lang">
+                <option value="en">English</option>
+                <option value="de">German</option>
+                <option value="en,de">English + German</option>
+              </select>
+            </label>
+          </div>
           <div class="toggles" id="toggles">
             <label><input type="checkbox" data-rule="fillers,repeats" checked /> Fillers &amp; stutters</label>
             <label><input type="checkbox" data-rule="self" checked /> Self-correction</label>
@@ -49,13 +61,29 @@
             <label><input type="checkbox" data-rule="punct" /> Spoken punctuation</label>
             <label><input type="checkbox" data-rule="numbers" /> Numbers</label>
           </div>
-          <label class="lang">Languages
-            <select id="lang">
-              <option value="en">English</option>
-              <option value="en,de">English + German</option>
-            </select>
-          </label>
-          <p class="note">Changing these restarts the engine.</p>
+          <p class="note">Changing these restarts the engine (about a second).</p>
+        </section>
+
+        <section>
+          <h2>Vocabulary</h2>
+          <p class="note">Terms your application knows: files, symbols, product names. One per line. Sent before each take.</p>
+          <textarea id="vocab" class="vocab-input" rows="6" spellcheck="false"></textarea>
+        </section>
+
+        <section>
+          <h2>Test audio</h2>
+          <p class="note">Recorded clips, fed into the live session at real-time speed. No microphone needed.</p>
+          <div class="samples">
+            <button data-sample="a.wav" title="Redis, no wait, actually Postgres; use state hook">Correction</button>
+            <button data-sample="b.wav" title="kubectl rollout, payment service">Vocabulary</button>
+            <button data-sample="correction-pause.wav" title="Meet on Tuesday. (pause) No, wait, on Wednesday.">Correction after a pause</button>
+            <button data-sample="correction-numbers.wav" title="30 seconds, sorry, 60 seconds">Numbers</button>
+            <button data-sample="spoken-symbols.wav" title="npm test dash dash watch; source slash components slash app dot tsx; slash compact">Spoken symbols</button>
+            <button data-sample="command-replace.wav" title="We should store the sessions in the cache. (pause) Replace cache with Redis.">Replace command</button>
+            <button data-sample="command-list.wav" title="Before merging: run the tests, update the changelog and ping the planner. (pause) Make that a numbered list.">List command</button>
+            <button data-sample="command-lines.wav" title="First, the build is green. (pause) New line. (pause) Second, the docs are updated.">New line</button>
+            <label class="file">Your own file…<input type="file" id="wavfile" accept="audio/*" hidden /></label>
+          </div>
         </section>
 
         <section>
@@ -72,23 +100,23 @@
         </section>
 
         <section>
-          <h2>Test audio</h2>
-          <p class="note">Played into the same live session at real-time speed.</p>
-          <div class="samples">
-            <button data-sample="a.wav" title="Redis, no wait, actually Postgres; use state hook">Correction</button>
-            <button data-sample="b.wav" title="kubectl rollout, payment service">Vocabulary</button>
-            <button data-sample="correction-pause.wav" title="Meet on Tuesday. (pause) No, wait, on Wednesday.">Correction after a pause</button>
-            <button data-sample="correction-numbers.wav" title="30 seconds, sorry, 60 seconds">Numbers</button>
-            <button data-sample="spoken-symbols.wav" title="npm test dash dash watch; source slash components slash app dot tsx; slash compact">Spoken symbols</button>
-            <button data-sample="command-replace.wav" title="We should store the sessions in the cache. (pause) Replace cache with Redis.">Replace command</button>
-            <button data-sample="command-list.wav" title="Before merging: run the tests, update the changelog and ping the planner. (pause) Make that a numbered list.">List command</button>
-            <button data-sample="command-lines.wav" title="First, the build is green. (pause) New line. (pause) Second, the docs are updated.">New line</button>
-            <label class="file">WAV file…<input type="file" id="wavfile" accept="audio/*" hidden /></label>
-          </div>
+          <h2>The same settings in code
+            <span class="tabs" id="code-tabs">
+              <button class="tab" data-code="node" aria-pressed="true">Node</button>
+              <button class="tab" data-code="rust" aria-pressed="false">Rust</button>
+            </span>
+          </h2>
+          <pre class="code" id="code"></pre>
         </section>
 
         <section class="log-section">
-          <h2>Finals <button class="clear" id="clear-log">clear</button></h2>
+          <h2>Events
+            <span class="tabs">
+              <label class="inline"><input type="checkbox" id="all-events" /> all</label>
+              <button class="clear" id="clear-log">clear</button>
+            </span>
+          </h2>
+          <div class="stats" id="stats"></div>
           <div class="legend">
             <span class="w vocab">vocabulary</span><span class="w uncertain">unsure</span><span class="w removed">removed</span>
           </div>

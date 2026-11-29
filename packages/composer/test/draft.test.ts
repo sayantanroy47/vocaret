@@ -465,6 +465,29 @@ describe('choose', () => {
     d.choose(d.liveSpans()[0].id, 'readies');
     expect(d.caret).toBe('Check readies now.'.length);
   });
+
+  it('survives the rest of the take', () => {
+    const words = [
+      { text: 'Check', confidence: 0.9, flags: 0 },
+      { text: 'readies', confidence: 0.3, flags: WORD_UNCERTAIN },
+      { text: 'now.', confidence: 0.9, flags: 0 },
+    ];
+    // A shorter and a longer alternative: both change the length of the live text.
+    for (const [alt, want] of [
+      ['Redis', 'Check Redis now.'],
+      ['the readiness probe', 'Check the readiness probe now.'],
+    ]) {
+      const d = take('', ['Redis']);
+      d.handle(final('Check readies now.', { words }));
+      d.choose(d.liveSpans()[0].id, alt);
+      expect(d.value).toBe(want);
+      d.handle(partial('Check readies now. Then ship'));
+      expect(d.value).toBe(`${want} Then ship`);
+      d.handle(final('Check readies now. Then ship it.', { text: 'Then ship it.' }));
+      d.handle({ kind: 'finished' });
+      expect(d.value).toBe(`${want} Then ship it.`);
+    }
+  });
 });
 
 describe('text helpers', () => {
