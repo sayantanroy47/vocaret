@@ -2,7 +2,8 @@
 // One version for everything: the native library, the crates and the npm
 // packages are released together from one tag.
 //
-//   npm run release -- 1.3.0          version everywhere, changelog, commit, tag v1.3.0
+//   npm run release -- 1.3.0          version everywhere (manifests and the docs
+//                                     that quote one), changelog, commit, tag v1.3.0
 //   npm run release -- 1.3.0 --push   the same, then push the branch and the tag
 //
 // Write the notes for the next version under "## Unreleased" in CHANGELOG.md
@@ -33,7 +34,18 @@ const PLACES = [
   ['packages/composer/package.json', /("version": ")([^"]+)/],
   ['packages/node/package.json', /("version": ")([^"]+)/],
 ];
-const CHANGED = [...new Set(PLACES.map(([file]) => file)), 'package-lock.json', 'CHANGELOG.md'];
+/** Docs that quote a version in something a reader copies: a dependency line, a download URL. */
+const DOCS = ['README.md', 'INTEGRATION.md', 'crates/vocaret/README.md', 'crates/vocaret-sys/README.md'];
+const CHANGED = [...new Set(PLACES.map(([file]) => file)), 'package-lock.json', 'CHANGELOG.md', ...DOCS];
+
+/** `text` with the versions it quotes set to `version`. */
+function withDocVersions(text, version) {
+  const minor = version.split('.').slice(0, 2).join('.');
+  return text
+    .replace(/(vocaret(?:-sys)? = ")\d+\.\d+(")/g, `$1${minor}$2`)
+    .replace(/(releases\/download\/v)\d+\.\d+\.\d+/g, `$1${version}`)
+    .replace(/(vocaret-)\d+\.\d+\.\d+(-(?:windows|linux|macos))/g, `$1${version}$2`);
+}
 
 function versions() {
   return PLACES.map(([file, pattern]) => {
@@ -116,6 +128,11 @@ if (withGit) {
 for (const [file, pattern] of PLACES) {
   const before = read(file);
   writeFileSync(join(root, file), before.replace(pattern, `$1${version}`));
+}
+for (const file of DOCS) {
+  const before = read(file);
+  const after = withDocVersions(before, version);
+  if (after !== before) writeFileSync(join(root, file), after);
 }
 if (!hasNotes) {
   const today = new Date().toISOString().slice(0, 10);
