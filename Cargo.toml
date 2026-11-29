@@ -7,8 +7,8 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.77"
 license = "Apache-2.0"
-repository = "https://github.com/sayantanroy47/parlance"
-homepage = "https://github.com/sayantanroy47/parlance"
+repository = "https://github.com/sayantanroy47/vocaret"
+homepage = "https://github.com/sayantanroy47/vocaret"
 
 [workspace.dependencies]
 vocaret-sys = { path = "crates/vocaret-sys", version = "0.1.0", default-features = false }

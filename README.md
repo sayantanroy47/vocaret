@@ -10,8 +10,7 @@ harness embeds.
 The project was called Parlance until the first release: that name was taken
 on npm. Every identifier follows the new name (`vocaret_*` in C, the
 `vocaret` crates, `@vocaret/*` on npm, `<vocaret-mic>`, `VOCARET_*`
-environment variables, `vocaret-cli`). The GitHub repository still has the
-old name.
+environment variables, `vocaret-cli`) and so does the GitHub repository.
 
 (An earlier, browser-only TypeScript generation, `@parlance/core`, `react`,
 `whisper` and its demo, was removed; it is in the git history.)

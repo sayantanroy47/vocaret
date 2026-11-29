@@ -14,12 +14,12 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sayantanroy47/parlance.git",
+    "url": "git+https://github.com/sayantanroy47/vocaret.git",
     "directory": "packages/composer"
   },
-  "homepage": "https://github.com/sayantanroy47/parlance/tree/main/packages/composer#readme",
+  "homepage": "https://github.com/sayantanroy47/vocaret/tree/main/packages/composer#readme",
   "bugs": {
-    "url": "https://github.com/sayantanroy47/parlance/issues"
+    "url": "https://github.com/sayantanroy47/vocaret/issues"
   },
   "publishConfig": {
     "access": "public"
