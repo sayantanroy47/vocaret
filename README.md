@@ -250,17 +250,29 @@ git tag v1.2.0 && git push origin v1.2.0
 The tag starts [.github/workflows/release.yml](.github/workflows/release.yml).
 It checks the versions, builds and tests the native library on six platforms,
 tests and builds the npm packages, and then publishes: a GitHub release with
-the archives and `SHA256SUMS`, the npm packages, and the crates. A version
+the archives and `SHA256SUMS`, the crates, and the npm packages. A version
 already on a registry is skipped, so running the workflow again after a
 failure finishes what is missing. To rehearse without publishing, start the
 workflow from the Actions tab with "publish" off.
 
+The npm packages take one more step, by hand. The workflow stages them
+(`npm stage publish`): they are uploaded but not public. Approve them with
+two-factor authentication on npmjs.com (your account, Staged Packages), or
+from a terminal:
+
+```sh
+npm stage list                  # the staged versions and their ids
+npm stage approve <stage-id>    # asks for the one-time password
+```
+
 Secrets, set once, as repository secrets or in the `npm` environment (both
 publishing jobs run in it):
 
-- `NPM_TOKEN`: an npm granular access token that can publish `@vocaret`
-  packages, with "Bypass two-factor authentication" enabled. (Or configure
-  npm trusted publishing for the three packages and leave the secret unset.)
+- `NPM_TOKEN`: an npm granular access token with read and write access to
+  the `@vocaret` packages. It does not need to bypass two-factor
+  authentication, because staging never asks for a one-time password. (Or
+  configure npm trusted publishing for the three packages and leave the
+  secret unset.)
 - `CARGO_REGISTRY_TOKEN`: a crates.io token with the publish scope. Without
   it the crates step is skipped with a warning.
 
