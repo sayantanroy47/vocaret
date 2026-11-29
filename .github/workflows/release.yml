@@ -266,12 +266,15 @@ jobs:
       - name: Release notes from CHANGELOG.md
         run: node scripts/release.mjs --notes "$VERSION" > notes.md
 
-      - name: Create the release, or add the archives to an existing one
+      # A release that exists is left alone: its archives and checksums are
+      # public, and a run started again to finish npm or crates must not
+      # replace them with a rebuild.
+      - name: Create the release
         shell: bash
         run: |
           set -euo pipefail
           if gh release view "v$VERSION" > /dev/null 2>&1; then
-            gh release upload "v$VERSION" assets/* --clobber
+            echo "Release v$VERSION already exists; its archives are unchanged."
           else
             gh release create "v$VERSION" assets/* --target "$GITHUB_SHA" --title "Vocaret $VERSION" --notes-file notes.md
           fi
