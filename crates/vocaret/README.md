@@ -248,11 +248,10 @@ core's loader thread.
   closed when the last native call in flight has returned. No call ever runs
   on a freed handle, and the host never has to join its polling thread first.
   The iterator doesn't keep the session open.
-  The only exception is closing from inside a library callback (e.g. a waker
-  that drops the last handle), where the header allows no wake. From the
-  session's own notify hook the parked waiter is released by the event that
-  fired the hook; from a log or load callback it stays parked until the
-  session's next event, so do not drop the last handle there.
+  The only exception is closing from inside a log callback or another
+  session's waker, where the header allows no call into the library. The
+  session is marked closed at once, and the wake and the native close happen
+  at the next API call made outside a callback, on whichever thread makes it.
   Closing wakes the session's streams, which runs their wakers on the closing
   thread, and waits for a waker of this session that is running on another
   thread: a waker must not block on a lock the closing thread holds.

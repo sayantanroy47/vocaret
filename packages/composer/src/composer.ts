@@ -1,6 +1,6 @@
 import { Draft, type DraftOptions, type Effect, type EngineEvent, type Span } from './draft';
 import { placePopover, type Rect } from './place';
-import { mergeEdits } from './text';
+import { diffEdit, mergeEdits } from './text';
 
 export interface ComposerOptions extends DraftOptions {
   /** "Send it" was said: submit the draft. */
@@ -289,6 +289,8 @@ export class Composer {
   private covered = false;
   /** The textarea and the shadow hosts it sits in (what `elementFromPoint` reports for it). */
   private selfChain: Element[] | null = null;
+  /** The textarea's ancestors (through shadow hosts) when it was last looked at: a change means it was moved. */
+  private placement: Node[] = [];
   private readonly cleanup: (() => void)[] = [];
 
   constructor(textarea: HTMLTextAreaElement, opts: ComposerOptions = {}) {
@@ -328,11 +330,12 @@ export class Composer {
       layer.append(mirror);
       this.layer = layer;
       this.mirror = mirror;
-      // Something can come to cover the textarea (a dialog, a menu) without any
-      // event reaching the composer: look again a few times a second while
-      // there are marks to draw, or marks left out because they were covered.
+      // Something can come to cover the textarea (a dialog, a menu), or it
+      // can be moved to another place in the page, without any event reaching
+      // the composer: look again a few times a second while there are marks
+      // to draw, also ones that are left out now (covered, or clipped away).
       const watch = setInterval(() => {
-        if (this.marks.size || this.covered) this.schedule();
+        if ((this.marks.size || this.covered || this.draft.spans.length) && this.el.isConnected) this.schedule();
       }, 250);
       this.cleanup.push(() => clearInterval(watch));
     }
@@ -434,8 +437,9 @@ export class Composer {
   /** One engine event (partial, final, finished, cancelled; others are ignored). */
   handle(ev: EngineEvent): Effect {
     this.sync();
+    const keep = this.userSelection();
     const effect = this.draft.handle(ev);
-    this.write();
+    this.write(keep);
     if (effect.send) this.opts.onSend?.();
     if (effect.command || effect.send) this.opts.onEffect?.(effect);
     return effect;
@@ -505,11 +509,26 @@ export class Composer {
     return [this.el.selectionStart ?? this.draft.caret, this.el.selectionEnd ?? this.draft.caret];
   }
 
-  private write() {
+  /**
+   * During a take the caret follows the dictation for as long as it sits
+   * where the take writes next. Once the user has put it somewhere else, or
+   * selected something, it is theirs: this returns that selection, which
+   * `write()` then keeps. Null while the caret is following.
+   */
+  private userSelection(): [number, number] | null {
+    const at = this.draft.takeCaret;
+    if (at === null || this.composing) return null;
+    const [start, end] = this.selection();
+    return start === end && start === at ? null : [start, end];
+  }
+
+  /** `keep`: a selection of the user's to preserve across the change (see `userSelection`). */
+  private write(keep: [number, number] | null = null) {
     // Writing to a textarea during an IME composition cancels it.
     if (this.composing) return;
     const { value, caret } = this.draft;
-    if (this.el.value !== value) {
+    const old = this.el.value;
+    if (old !== value) {
       this.el.value = value;
       // Frameworks that control the field listen for input events.
       this.writing = true;
@@ -519,7 +538,14 @@ export class Composer {
         this.writing = false;
       }
     }
-    if (this.isFocused() || this.draft.takeActive) this.el.setSelectionRange(caret, caret);
+    if (keep) {
+      // Assigning `value` moved the selection to the end: put it back where
+      // it was, shifted by what changed before it.
+      const e = diffEdit(old, value);
+      const map = (p: number) =>
+        !e || p <= e.start ? p : p >= e.start + e.removed ? p + e.inserted - e.removed : e.start + e.inserted;
+      this.el.setSelectionRange(map(keep[0]), map(keep[1]));
+    } else if (this.isFocused() || this.draft.takeActive) this.el.setSelectionRange(caret, caret);
     this.schedule();
   }
 
@@ -546,6 +572,23 @@ export class Composer {
     const parent = isShadow(root) ? root : root.body;
     if (layer.parentNode !== parent) {
       parent.appendChild(layer);
+      this.dirty = true;
+    }
+    // Moved to another place in the tree (also with one of its ancestors):
+    // the ancestors that clip it and the elements that count as "itself" for
+    // hit testing were worked out for the old place.
+    let moved = false;
+    let i = 0;
+    for (let n: Node | null = this.el.parentNode; n; n = isShadow(n) ? n.host : n.parentNode) {
+      if (this.placement[i] !== n) {
+        this.placement[i] = n;
+        moved = true;
+      }
+      i++;
+    }
+    if (moved || this.placement.length !== i) {
+      this.placement.length = i;
+      this.selfChain = null;
       this.dirty = true;
     }
     if (this.opts.injectStyles !== false) injectCss(root);
@@ -661,7 +704,8 @@ export class Composer {
       layer.style.visibility = 'hidden';
       this.hits = [];
       this.clip = null;
-      if (this.composing) this.closePopover(false);
+      // Also when the textarea left the document: its popover has nothing to point at.
+      if (this.composing || !el.isConnected) this.closePopover(false);
       return;
     }
     this.sync();

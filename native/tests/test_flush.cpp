@@ -331,6 +331,47 @@ void test_no_polling() {
     vocaret_session_close(s);
 }
 
+void test_vad_failure() {
+    // The Silero VAD can fail while a session runs; the session reports it
+    // once and goes on with the energy VAD. Also when it fails in the round
+    // that ends an utterance at a flush() point: FLUSHED still answers, speech
+    // pushed afterwards is transcribed, and the take finishes.
+    if (std::strstr(vocaret_build_info(), "fake-only")) return; // this build has no Silero
+    t::Engine eng;
+    eng.load("m", "fake:");
+    vocaret_session_config c = t::session_config();
+    c.vad_mode = VOCARET_VAD_SILERO;
+    c.partials = 0;
+    vocaret_session *s = t::open(eng.e, c);
+    // Audio that is not a whole number of Silero frames, taken in full by the
+    // ingest thread before the flush: the run that fails is then the one for
+    // the last, padded frame at the flush point.
+    t::push_all(s, t::tone(1.01));
+    t::sleep_ms(400);
+    vocaret_debug_inject_fault(4, 1);
+    CHECK_ST(vocaret_session_flush(s), VOCARET_OK);
+    auto evs = until_flushed(s);
+    CHECK_EQ(count(evs, VOCARET_EVENT_FLUSHED), 1);
+    int errors = count(evs, VOCARET_EVENT_ERROR);
+
+    // The energy VAD takes a tone for speech.
+    t::push_all(s, t::tone(1.0, 330.0));
+    CHECK_ST(vocaret_session_flush(s), VOCARET_OK);
+    evs = until_flushed(s);
+    vocaret_debug_inject_fault(4, 0);
+    errors += count(evs, VOCARET_EVENT_ERROR);
+    CHECK_EQ(errors, 1);
+    CHECK_EQ(count(evs, VOCARET_EVENT_FLUSHED), 1);
+    CHECK_EQ(count(evs, VOCARET_EVENT_FINAL), 1);
+    const size_t fin = nth(evs, VOCARET_EVENT_FINAL);
+    if (fin < evs.size()) CHECK(evs[fin].audio_end >= 1900); // on the take's clock, after the first second
+
+    CHECK_ST(vocaret_session_finish(s), VOCARET_OK);
+    auto rest = t::poll_until(s, [](const t::Ev &e) { return e.kind == VOCARET_EVENT_FINISHED; }, 15000);
+    CHECK(!rest.empty() && rest.back().kind == VOCARET_EVENT_FINISHED);
+    vocaret_session_close(s);
+}
+
 } // namespace
 
 #define RUN(f) (std::fprintf(stderr, "-- %s\n", #f), std::fflush(stderr), f)
@@ -343,6 +384,7 @@ int main() {
     RUN(test_flush_then_finish());
     RUN(test_states_and_limit());
     RUN(test_no_polling());
+    RUN(test_vad_failure());
     auto c = t::counts();
     CHECK_EQ(c.sessions, 0);
     CHECK_EQ(c.events, 0);

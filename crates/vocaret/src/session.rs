@@ -79,7 +79,8 @@ impl NotifyShared {
     /// its *own* session, which is what [`SessionInner`]'s drop then does; the
     /// trampoline holds its own `Arc` so this `NotifyShared` outlives the call.
     /// Dropping a *different* session or the last `Engine` handle in here is
-    /// not allowed by the header: those are deferred or leaked instead.
+    /// not allowed by the header: the session is closed by the next API call
+    /// outside a callback ([`run_deferred`]), the engine is leaked.
     pub(crate) fn wake_all(&self) {
         let wakers: Vec<Waker> = lock(&self.wakers).iter().map(|(_, w)| w.clone()).collect();
         for w in wakers {
@@ -161,6 +162,63 @@ unsafe impl Send for SessionInner {}
 // concurrent calls the header allows.
 unsafe impl Sync for SessionInner {}
 
+/// What a thread wanted to do with a session while it was inside a library
+/// callback that may not do it (vocaret.h: a log callback calls nothing, a
+/// notify hook only closes its own session). The next API call made outside a
+/// callback, on whichever thread, does it; see [`run_deferred`].
+enum Deferred {
+    /// Release a parked poll of a session that was closed.
+    Wake(Weak<SessionInner>),
+    /// Close a native session whose owner is gone. `notify` is what the
+    /// session's hook points at; it lives until the session is closed.
+    Close { raw: NonNull<sys::vocaret_session>, notify: Arc<NotifyShared> },
+}
+
+// SAFETY: a session handle may be used from any thread (vocaret.h,
+// "Threads"); `Close` holds the only reference to its handle.
+unsafe impl Send for Deferred {}
+
+static DEFERRED: Mutex<Vec<Deferred>> = Mutex::new(Vec::new());
+/// Length of `DEFERRED`, so that the usual case costs one atomic load.
+static DEFERRED_PENDING: AtomicUsize = AtomicUsize::new(0);
+
+fn defer(work: Deferred) {
+    let mut list = lock(&DEFERRED);
+    list.push(work);
+    DEFERRED_PENDING.store(list.len(), Ordering::SeqCst);
+}
+
+/// Does what callbacks had to leave undone. Called at every API entry point,
+/// which is never inside a callback.
+pub(crate) fn run_deferred() {
+    if DEFERRED_PENDING.load(Ordering::SeqCst) == 0 {
+        return;
+    }
+    let work = {
+        let mut list = lock(&DEFERRED);
+        DEFERRED_PENDING.store(0, Ordering::SeqCst);
+        core::mem::take(&mut *list)
+    };
+    for item in work {
+        match item {
+            Deferred::Wake(session) => {
+                if let Some(inner) = session.upgrade() {
+                    inner.wake_counted();
+                }
+            }
+            Deferred::Close { raw, notify } => {
+                // SAFETY: the SessionInner that owned `raw` is gone, so no
+                // call is in flight and none follows; see `close_native`.
+                unsafe {
+                    let _ = sys::vocaret_session_set_notify(raw.as_ptr(), None, core::ptr::null_mut());
+                    sys::vocaret_session_close(raw.as_ptr());
+                }
+                drop(notify); // the hook can no longer run
+            }
+        }
+    }
+}
+
 /// A counted native call; leaving may close the handle.
 struct InFlight<'a>(&'a SessionInner);
 
@@ -187,43 +245,63 @@ impl SessionInner {
         self.gate.load(Ordering::SeqCst) & CLOSED != 0
     }
 
-    fn request_close(&self) {
+    fn request_close(this: &Arc<SessionInner>) {
         // Count ourselves as a call so the handle stays alive for the wake.
-        let prev = self.gate.fetch_add(1, Ordering::SeqCst);
-        let call = InFlight(self);
+        let prev = this.gate.fetch_add(1, Ordering::SeqCst);
+        let call = InFlight(this);
         if prev & DONE != 0 {
             return; // already closed natively
         }
-        let was = self.gate.fetch_or(CLOSED, Ordering::SeqCst);
+        let was = this.gate.fetch_or(CLOSED, Ordering::SeqCst);
         if was & CLOSED == 0 {
-            if current_callback().is_none() {
-                // SAFETY: the handle is live (we are a counted call, and DONE
-                // can only be claimed with zero calls); wake never frees and
-                // may run concurrently with any call, including a parked poll.
-                // Not called from library callbacks (the notify hook may only
-                // set_notify(NULL)/close; log/load callbacks nothing). There a
-                // parked poll is released by the very event that fired the hook.
-                let _ = unsafe { sys::vocaret_session_wake(self.raw.as_ptr()) };
+            match current_callback() {
+                // A load callback may call anything but engine_destroy.
+                None | Some((CallbackKind::Load, _)) => {
+                    // SAFETY: the handle is live (we are a counted call, and
+                    // DONE can only be claimed with zero calls); wake never
+                    // frees and may run concurrently with any call, including
+                    // a parked poll.
+                    let _ = unsafe { sys::vocaret_session_wake(this.raw.as_ptr()) };
+                }
+                // A log callback and a notify hook may not wake. A poll that
+                // is parked now is released by the next API call made outside
+                // a callback, on any thread.
+                Some(_) => defer(Deferred::Wake(Arc::downgrade(this))),
             }
             // Pending streams must observe the close.
-            self.notify.wake_all();
+            this.notify.wake_all();
         }
         drop(call); // the last call out closes the native handle
+    }
+
+    /// Releases a parked poll, as a counted call so that the handle is alive
+    /// for it; leaving may close the native handle.
+    fn wake_counted(&self) {
+        let prev = self.gate.fetch_add(1, Ordering::SeqCst);
+        let call = InFlight(self);
+        if prev & DONE == 0 {
+            // SAFETY: the handle is live (we are a counted call, and DONE can
+            // only be claimed with zero calls); wake never frees and may run
+            // concurrently with any call, including a parked poll.
+            let _ = unsafe { sys::vocaret_session_wake(self.raw.as_ptr()) };
+        }
+        drop(call);
     }
 
     /// Whether this thread may call set_notify/close on this handle now.
     fn may_close_here(&self) -> bool {
         match current_callback() {
-            None => true,
+            // A load callback may call anything but engine_destroy.
+            None | Some((CallbackKind::Load, _)) => true,
             // Only the session's own notify hook may close it.
             Some((CallbackKind::Notify, tag)) => tag == Arc::as_ptr(&self.notify) as usize,
-            Some(_) => false,
+            Some((CallbackKind::Log, _)) => false,
         }
     }
 
     fn try_close_native(&self) {
         if !self.may_close_here() {
-            return; // deferred to the next leaving call or to Drop
+            return; // left to the next leaving call or to Drop
         }
         if self.gate.compare_exchange(CLOSED, CLOSED | DONE, Ordering::SeqCst, Ordering::SeqCst).is_ok() {
             // SAFETY: CLOSED with zero calls in flight, claimed exactly once
@@ -261,10 +339,10 @@ impl Drop for SessionInner {
             // SAFETY: `&mut self`: no other reference, so no call in flight.
             unsafe { self.close_native() };
         } else {
-            // Dropped inside a log/load callback or another session's notify
-            // hook, where the header forbids vocaret calls. Leak the handle,
-            // and the notify state its hook may still point at.
-            core::mem::forget(Arc::clone(&self.notify));
+            // Dropped inside a log callback or another session's notify hook,
+            // where the header forbids the calls that close a session. The
+            // next API call outside a callback closes it.
+            defer(Deferred::Close { raw: self.raw, notify: Arc::clone(&self.notify) });
         }
     }
 }
@@ -383,7 +461,7 @@ impl Drop for Session {
         if self.inner.handles.fetch_sub(1, Ordering::SeqCst) == 1 {
             // The last user handle: close (wakes parked pollers; the native
             // close happens once no call is in flight).
-            self.inner.request_close();
+            SessionInner::request_close(&self.inner);
         }
     }
 }
@@ -457,7 +535,7 @@ impl Session {
     /// dropping it); from any other library callback the native close is
     /// deferred until the last handle is dropped.
     pub fn close(&self) {
-        self.inner.request_close();
+        SessionInner::request_close(&self.inner);
     }
 
     /// `true` once [`close`](Self::close) was called on any clone.

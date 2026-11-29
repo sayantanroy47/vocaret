@@ -10,7 +10,8 @@ use vocaret::{
 };
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::thread;
+use std::time::{Duration, Instant};
 
 const MAIN: &str = "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa \
                     quebec romeo sierra tango uniform victor whiskey xray yankee zulu";
@@ -179,6 +180,90 @@ fn api_calls_from_the_log_handler_are_refused() {
     for r in results.iter() {
         assert!(r.contains("CallbackReentry"), "{r}");
     }
+}
+
+/// A log callback may not call the library, so a session whose last handle
+/// is dropped there cannot be closed on the spot. The next API call outside
+/// a callback closes it; it does not stay open for the life of the process.
+#[test]
+fn a_session_dropped_inside_the_log_handler_is_closed_by_the_next_call() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let slot: Arc<Mutex<Option<vocaret::Session>>> = Arc::new(Mutex::new(None));
+    let dropped = Arc::new(AtomicBool::new(false));
+    let (s2, d2) = (Arc::clone(&slot), Arc::clone(&dropped));
+    let mut cfg = EngineConfig::default().with_log(LogLevel::Debug, move |_level, _line| {
+        let taken = s2.lock().unwrap().take();
+        if let Some(session) = taken {
+            drop(session); // the only handle, inside the callback
+            d2.store(true, Ordering::SeqCst);
+        }
+    });
+    cfg.num_threads = 1;
+    let engine = Engine::new(cfg).expect("engine");
+    let model = engine.load_model(&ModelConfig::new("fake", "fake:")).expect("load");
+    let session = engine.open_session(&session_config(&model)).expect("open");
+    assert_eq!(engine.stats().expect("stats").sessions_open, 1);
+    *slot.lock().unwrap() = Some(session);
+
+    // A blocking load logs on this thread: the closure drops the session there.
+    let _ = engine.load_model(&ModelConfig::new("fake2", "fake:")).expect("load");
+    assert!(dropped.load(Ordering::SeqCst), "no log line arrived during the load");
+
+    // stats() is an API call outside a callback: the session is closed by it.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while engine.stats().expect("stats").sessions_open != 0 {
+        assert!(Instant::now() < deadline, "the session dropped in the log handler was never closed");
+        thread::sleep(Duration::from_millis(10));
+    }
+    loop {
+        match engine.unload_model(&model) {
+            Ok(()) => break,
+            Err(Error::ModelInUse { .. }) if Instant::now() < deadline => thread::sleep(Duration::from_millis(10)),
+            Err(e) => panic!("unload after the session was closed: {e:?}"),
+        }
+    }
+    engine.shutdown();
+}
+
+/// `close()` inside a log callback cannot wake a thread parked in a blocking
+/// poll. The next API call outside a callback does.
+#[test]
+fn a_poll_parked_while_the_session_is_closed_in_the_log_handler_is_released() {
+    use std::sync::mpsc;
+    let slot: Arc<Mutex<Option<vocaret::Session>>> = Arc::new(Mutex::new(None));
+    let s2 = Arc::clone(&slot);
+    let mut cfg = EngineConfig::default().with_log(LogLevel::Debug, move |_level, _line| {
+        let taken = s2.lock().unwrap().take();
+        if let Some(session) = taken {
+            session.close();
+        }
+    });
+    cfg.num_threads = 1;
+    let engine = Engine::new(cfg).expect("engine");
+    let model = engine.load_model(&ModelConfig::new("fake", "fake:")).expect("load");
+    let session = engine.open_session(&session_config(&model)).expect("open");
+
+    let (done, ended) = mpsc::channel();
+    let poller = {
+        let session = session.clone();
+        thread::spawn(move || {
+            let events = session.blocking_events();
+            drop(session); // the iterator does not keep the session open
+            let n = events.count();
+            let _ = done.send(n);
+        })
+    };
+    thread::sleep(Duration::from_millis(200)); // let it park
+    *slot.lock().unwrap() = Some(session.clone());
+    let _ = engine.load_model(&ModelConfig::new("fake2", "fake:")).expect("load");
+    assert!(slot.lock().unwrap().is_none(), "no log line arrived during the load");
+    assert!(session.is_closed());
+
+    let _ = engine.stats(); // any API call outside a callback
+    ended.recv_timeout(Duration::from_secs(10)).expect("the parked poll was not released");
+    poller.join().expect("poller");
+    drop(session);
+    engine.shutdown();
 }
 
 // ---------------------------------------------------------------------------

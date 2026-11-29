@@ -26,7 +26,8 @@ void vocaret_debug_get_counts(vocaret_debug_counts *out);
 
 /* Fault injection: the next `count` passes through `site` throw
  * std::bad_alloc inside the library (1 = publishing a decode result,
- * 2 = building a decode job in a worker, 3 = an ingest round). */
+ * 2 = building a decode job in a worker, 3 = an ingest round). Site 4 makes
+ * the next `count` runs of the Silero VAD fail instead. */
 void vocaret_debug_inject_fault(int site, int count);
 
 /* Elastic audio_ctx tuning for experiments/tests (whisper backend only):

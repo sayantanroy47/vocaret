@@ -123,10 +123,14 @@ pub(crate) fn in_callback() -> bool {
 }
 
 /// Fails if called from inside any library callback: every API entry point
-/// calls this first.
+/// calls this first. Outside one, it first does what earlier callbacks had to
+/// leave undone (a session dropped inside a log callback is closed here).
 pub(crate) fn api_guard(api: &str) -> Result<()> {
     match current_callback() {
-        None => Ok(()),
+        None => {
+            crate::session::run_deferred();
+            Ok(())
+        }
         Some((kind, _)) => Err(Error::CallbackReentry {
             message: format!("`{api}` called from inside a vocaret {} callback", kind.name()),
         }),

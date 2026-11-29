@@ -4,6 +4,32 @@ Notable changes to the native engine, the Rust crates and the npm packages.
 `1.0.0` is the first release; nothing was published before it. The entries
 below describe it against the development tree it grew from.
 
+## Unreleased
+
+### Fixed
+
+- Native: when the Silero voice-activity model fails while a session runs,
+  the session falls back to the energy detector within the same round. At a
+  `flush()` point the last few milliseconds before the point could otherwise
+  end up in the next utterance.
+- `@vocaret/composer`: a correction spoken after a voice command ("Meet on
+  Tuesday." / "New line." / "No wait, Wednesday.") left stray characters in
+  the draft; the committed sentence is now corrected in place. The caret no
+  longer jumps back to the dictated text on every event once the user has
+  put it somewhere else. A textarea moved to another container or into a
+  shadow root keeps correct clipping and its underlines, and its popover
+  closes when it leaves the document.
+- Rust: a session whose last handle was dropped inside a log callback (or
+  another session's waker) stayed open for the life of the process, and a
+  thread parked in a blocking poll was not released by a `close()` made
+  there. Both now happen at the next API call outside a callback. Dropping
+  or closing inside a model-load callback takes effect at once.
+
+### Changed
+
+- `vocaret.h` states that the number of queued events is capped, not their
+  size: an event carries the transcript of its whole generation.
+
 ## 1.2.0 (2026-11-29)
 
 ### Added

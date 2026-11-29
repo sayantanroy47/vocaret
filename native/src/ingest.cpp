@@ -859,37 +859,45 @@ bool Engine::ingest_round(Session &s, const std::shared_ptr<Session> &sp) {
                 is.flushed = true;
             }
         }
-        const size_t F = size_t(is.frame);
-        const size_t n_frames = is.staging.size() / F;
-        if (n_frames > 0) {
+        // Twice at most: when Silero fails, the same audio is framed again
+        // for the energy VAD in this round. It must not wait for the next
+        // one: at a flush() point that round only ends the utterance, and
+        // the audio before the point would end up after it.
+        for (int attempt = 0; attempt < 2; ++attempt) {
+            const size_t F = size_t(is.frame);
+            const size_t n_frames = is.staging.size() / F;
+            if (n_frames == 0) break;
             is.frames.assign(is.staging.begin(), is.staging.begin() + static_cast<std::ptrdiff_t>(n_frames * F));
             is.staging.erase(is.staging.begin(), is.staging.begin() + static_cast<std::ptrdiff_t>(n_frames * F));
             is.frame_probs.resize(n_frames);
-            if (!is.vad->process(is.frames.data(), static_cast<int>(n_frames), is.frame_probs.data())) {
-                // Silero failed: fall back to the energy VAD for this session
-                // and re-frame the same audio with the new frame size.
-                is.vad.reset(new EnergyVad());
-                is.silero = false;
-                is.frame = is.vad->frame_samples();
-                is.report_vad_error = true;
-                is.staging.insert(is.staging.begin(), is.frames.begin(), is.frames.end());
-                is.frames.clear();
-                is.frame_probs.clear();
-                if (is.flushed) {
-                    // The final padding was sized for the old frame; without
-                    // re-padding, a remainder would stay in `staging` for
-                    // ever and the session would never report FINISHED.
-                    const size_t rem = is.staging.size() % size_t(is.frame);
-                    if (rem) is.staging.insert(is.staging.end(), size_t(is.frame) - rem, 0.0f);
-                }
-                return true;
+            if (is.vad->process(is.frames.data(), static_cast<int>(n_frames), is.frame_probs.data())) {
+                // Voicing: the energy VAD reports harmonic frames; Silero has no
+                // such output and rejects noise itself, so its speech frames count.
+                is.frame_voiced.resize(n_frames);
+                const uint8_t *v = is.vad->voiced();
+                for (size_t i = 0; i < n_frames; ++i)
+                    is.frame_voiced[i] = v ? v[i] : uint8_t(is.frame_probs[i] >= cfg.vad_threshold ? 1 : 0);
+                break;
             }
-            // Voicing: the energy VAD reports harmonic frames; Silero has no
-            // such output and rejects noise itself, so its speech frames count.
-            is.frame_voiced.resize(n_frames);
-            const uint8_t *v = is.vad->voiced();
-            for (size_t i = 0; i < n_frames; ++i)
-                is.frame_voiced[i] = v ? v[i] : uint8_t(is.frame_probs[i] >= cfg.vad_threshold ? 1 : 0);
+            // The VAD failed: put the audio back. From Silero, fall back to
+            // the energy VAD for the rest of the session.
+            is.staging.insert(is.staging.begin(), is.frames.begin(), is.frames.end());
+            is.frames.clear();
+            is.frame_probs.clear();
+            is.frame_voiced.clear();
+            if (!is.silero) return true; // the energy VAD does not fail; try again next round
+            is.vad.reset(new EnergyVad());
+            is.silero = false;
+            is.frame = is.vad->frame_samples();
+            is.report_vad_error = true;
+            if (is.flushed || is.cut_due) {
+                // The padding at the end of the input (or at the flush point)
+                // was sized for the old frame; without re-padding, a
+                // remainder would stay in `staging`: lost at a flush point,
+                // and at the end the session would never report FINISHED.
+                const size_t rem = is.staging.size() % size_t(is.frame);
+                if (rem) is.staging.insert(is.staging.end(), size_t(is.frame) - rem, 0.0f);
+            }
         }
     }
 

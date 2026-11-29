@@ -6,6 +6,9 @@ Binds a `<textarea>` to the Vocaret engine. Zero runtime dependencies, ESM.
   where the caret was when the mic turned on, including a correction that
   replaced an earlier utterance (the engine's transcript already carries it).
   The tail the engine may still change gets a faint wash until it settles.
+- **The caret stays yours.** It follows the dictated text while it sits at
+  the end of it. Click or type somewhere else during a take and it stays
+  there; the dictation goes on where it was.
 - **Voice commands.** The engine reports a command spoken as a sentence of its
   own (`vocaret_event.command`); the composer applies it to the draft:
   "Replace X with Y." (finds `useState` for "use state" and keeps the
