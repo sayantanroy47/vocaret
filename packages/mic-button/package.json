@@ -1,6 +1,6 @@
 {
   "name": "@vocaret/mic-button",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Audio-reactive dictation mic button: a <vocaret-mic> custom element with a ribbon pill and six visualisations, fully configurable. Zero runtime dependencies, Canvas 2D, ESM.",
   "keywords": [
     "dictation",

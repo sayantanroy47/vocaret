@@ -1,10 +1,10 @@
 # Changelog
 
 Notable changes to the native engine, the Rust crates and the npm packages.
-Nothing has been published yet; `0.1.0` is the first version intended for
-release.
+`1.0.0` is the first release; nothing was published before it. The entries
+below describe it against the development tree it grew from.
 
-## 0.1.0 (unreleased)
+## 1.0.0 (2026-11-29)
 
 ### Name
 
