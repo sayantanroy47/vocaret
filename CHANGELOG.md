@@ -4,6 +4,81 @@ Notable changes to the native engine, the Rust crates and the npm packages.
 `1.0.0` is the first release; nothing was published before it. The entries
 below describe it against the development tree it grew from.
 
+## Unreleased
+
+### Added
+
+- `@vocaret/node`: `install()` and the `npx @vocaret/node install` command
+  download the engine build for a platform from the matching GitHub release
+  and a Parakeet model, check both against their SHA-256 and unpack them.
+  `Engine` and `transcribeFile` then find them without a `cli` or `model`
+  option (`new Engine()`), also through `VOCARET_MODEL` and a `dir` option.
+  `install()` takes your own model as `{ url, sha256 }`, a `mirror` for the
+  release archives, another `platform`/`arch`, and reports progress.
+  `npx @vocaret/node transcribe file.wav` checks an installation.
+- `@vocaret/node`: a `rejected` listener for calls the session refused (a
+  `flush()` while the take is finishing, for example), named values for the
+  numeric event fields (`Command`, `Join`, `WordFlag`), and
+  `splitTranscript(event)`, which returns the settled text and the live tail.
+- The playground: a model list with Parakeet first, a microphone list, Esc
+  (or the Cancel button) to cancel a take, a download button when the engine
+  or the model is missing, and "copy JSON" for the events of a take.
+- Rust: `SessionConfig::with_endpoint_silence_ms`,
+  `with_endpoint_open_silence`, `with_initial_language` and `with_quality`;
+  `EngineConfig::with_log_handler` and `with_max_parallel_decodes`. `Events`
+  implements `FusedStream`. `abi_version()`, `version()`, `build_info()` and
+  `status_string()` now appear in the documentation on docs.rs.
+- `npm run release -- <version> --push` does the whole release: versions,
+  the changelog heading (from `## Unreleased`), commit, tag and push. The
+  release workflow downloads the published archives through `@vocaret/node`
+  on Windows, Linux and macOS and runs the engine before anything is staged
+  on npm. `npm run check` runs typecheck, tests and build.
+
+### Fixed
+
+- Native: one `push_audio` call larger than the whole input buffer, under
+  `DROP_OLDEST`, could let a `flush()` point or the gap it left be applied in
+  the wrong place relative to audio that was still buffered.
+- Native: `vocaret_engine_destroy` could wait for a whole decode when it ran
+  at the moment a worker had picked a job but not yet started it.
+- Native: a failed phrase commit could put one event more than
+  `max_queued_events` in the queue.
+- Run-time dispatch on Windows: when the engine libraries are not next to the
+  loader, the last attempt no longer searches the current directory or
+  `PATH` (use `VOCARET_LIBRARY_DIR` for another location).
+- `vocaret-cli stream`: a command the session refused was dropped without a
+  word, so a host waiting for `flushed` or `finished` waited for ever; it is
+  now answered with a `rejected` line. A reset sent by the host right after
+  `finished` could be followed by the CLI's own reset, which discarded the
+  take that had just begun. A frame that is not valid input now ends the
+  process with status 2 after finishing the take, instead of status 0.
+- `@vocaret/node`: the last lines the engine wrote could be lost when the
+  process ended (`transcribeFile` then failed although the engine had
+  succeeded). A vocabulary over the engine's limits (1000 terms, 256 bytes
+  each) made the engine refuse the whole context; the extra terms are now
+  left out. `transcribeFile` reports every failure as an `EngineStartError`.
+- `@vocaret/composer`: `cancelled` left the text of the cancelled take in the
+  textarea; it is removed, with the undo steps that would have brought it
+  back. `startTake()` called before the previous take had finished wrote that
+  take's last text a second time; the new take now begins when the previous
+  one ends.
+- `@vocaret/mic-button`: `disabled="false"` (what React 18 writes for a false
+  prop) disabled the button. Setting `level` to `null` kept the last level on
+  screen.
+- Rust: `TranscribeResponse::text` and `utterances` kept a final that a
+  spoken correction had replaced, so the corrected sentence appeared twice.
+  A relative `VOCARET_LIB_DIR` was looked up inside the crate's sources; it
+  is now refused with a message that says how to set it. Unpacking a newer
+  library over the same directory rebuilds the crate. Doc comments and README
+  examples that did not render (`<pause>`, hidden rustdoc lines) are fixed.
+
+### Changed
+
+- `@vocaret/node`: `EngineOptions.model` is optional. The `exit` listener
+  runs after the engine's last output has been delivered.
+- `npm run release -- <version>` now also commits and tags; the old
+  behaviour (write the files only) is `--files-only`.
+
 ## 1.1.0 (2026-11-29)
 
 Everything is now released together under one version: the native library,

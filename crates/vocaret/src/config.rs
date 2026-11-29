@@ -270,6 +270,21 @@ impl EngineConfig {
         self
     }
 
+    /// Sets the log sink and level from a ready-made [`LogHandler`], for
+    /// example `LogHandler::log_crate()` (feature `log`).
+    pub fn with_log_handler(mut self, level: LogLevel, handler: LogHandler) -> Self {
+        self.log_level = level;
+        self.log = Some(handler);
+        self
+    }
+
+    /// How many sessions decode at once (0 = 1, at most 8). Each decode uses
+    /// `num_threads` compute threads.
+    pub fn with_max_parallel_decodes(mut self, n: u32) -> Self {
+        self.max_parallel_decodes = n;
+        self
+    }
+
     /// Starts from `base` (the native init values) and overrides every field.
     /// `log_fn`/`log_user` are left NULL; the engine fills them in.
     pub(crate) fn to_raw(&self, base: sys::vocaret_engine_config) -> Result<RawEngineConfig> {
@@ -912,6 +927,31 @@ impl SessionConfig {
     /// What happens when audio arrives faster than it is consumed.
     pub fn with_overrun_policy(mut self, policy: OverrunPolicy) -> Self {
         self.overrun_policy = policy;
+        self
+    }
+
+    /// Trailing silence that ends an utterance, in milliseconds (0 = 650).
+    pub fn with_endpoint_silence_ms(mut self, ms: u32) -> Self {
+        self.endpoint_silence_ms = ms;
+        self
+    }
+
+    /// The longer wait while the text so far does not end a sentence. See
+    /// [`EndpointOpenSilence`].
+    pub fn with_endpoint_open_silence(mut self, silence: EndpointOpenSilence) -> Self {
+        self.endpoint_open_silence = silence;
+        self
+    }
+
+    /// The language assumed for the first utterance when several are allowed.
+    pub fn with_initial_language(mut self, code: impl Into<String>) -> Self {
+        self.initial_language = Some(code.into());
+        self
+    }
+
+    /// Speed against accuracy. See [`Quality`].
+    pub fn with_quality(mut self, quality: Quality) -> Self {
+        self.quality = quality;
         self
     }
 

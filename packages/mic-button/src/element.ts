@@ -238,8 +238,10 @@ export class VocaretMicElement extends Base {
     this.setAttribute('size', String(px));
   }
 
+  /** The `disabled` attribute. `disabled="false"` counts as not disabled: React 18 writes a false boolean prop that way. */
   get disabled(): boolean {
-    return this.hasAttribute('disabled');
+    const v = this.getAttribute('disabled');
+    return v !== null && v !== 'false';
   }
   set disabled(v: boolean) {
     this.toggleAttribute('disabled', !!v);
@@ -260,12 +262,17 @@ export class VocaretMicElement extends Base {
     this.setAttribute('theme', t);
   }
 
-  /** Last level passed in. Setting it is the same as `setLevel()`. */
+  /** Last level passed in. Setting it is the same as `setLevel()`; null means silence. */
   get level(): MicLevel | null {
     return this.lastLevel;
   }
   set level(l: MicLevel | null) {
-    if (l) this.setLevel(l);
+    if (l) {
+      this.setLevel(l);
+      return;
+    }
+    this.lastLevel = null;
+    this.renderer?.setLevel({ rms: 0, peak: 0, speechProb: 0, bands: [] });
   }
 
   /** Cheap per-frame update; values are copied, the object may be reused. */

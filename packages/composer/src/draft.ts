@@ -160,6 +160,8 @@ interface Take {
   last: string;
   /** Draft after the last FINAL: what "scratch that" goes back to. */
   afterFinal: Snapshot;
+  /** How many undo steps existed when the take began: a cancelled take's steps are dropped. */
+  undoDepth: number;
   /** Within the live region: the transcript text starts `lead` in, is `restLen` long, and its first `settledLen` are settled. */
   lead: number;
   restLen: number;
@@ -180,11 +182,13 @@ let nextSpanId = 1;
  * caret, the live take, voice commands, undo, and annotation spans. The
  * `Composer` binds one to a textarea; tests drive it directly.
  *
- * A take runs from the mic turning on to FINISHED. Its text sits at the caret
+ * A take runs from the mic turning on to FINISHED or CANCELLED. Its text sits at the caret
  * position the take started at; every PARTIAL and FINAL carries the take's
  * whole running transcript, so the region is re-rendered from it (this also
  * applies a correction that replaced an earlier utterance). A voice command
  * commits the region and edits the draft; later text continues after it.
+ * CANCELLED removes the region: what was dictated since the take began, or
+ * since its last voice command.
  *
  * "Scratch that" restores the draft as it was before the last dictation or
  * command. An edit made in between (the user typing, the host) is carried
@@ -200,6 +204,8 @@ export class Draft {
   commands: CommandFilter;
   private undoStack: Snapshot[] = [];
   private take: Take | null = null;
+  /** `startTake()` was called while the previous take was still finishing. */
+  private pendingTake = false;
   private readonly opts: DraftOptions;
 
   constructor(value = '', opts: DraftOptions = {}) {
@@ -232,20 +238,29 @@ export class Draft {
     const before = this.value;
     this.edit(value, caret, e);
     if (!e) return;
+    const t = this.take;
     if (!value) {
       // The draft was emptied (sent, or cleared by hand): nothing before it comes back.
       this.undoStack = [];
-      if (this.take) this.take.afterFinal = this.snapshot();
+      if (t) {
+        t.afterFinal = this.snapshot();
+        t.undoDepth = 0;
+      }
       return;
     }
     const rebased: Snapshot[] = [];
-    for (const s of this.undoStack) {
+    let depth = 0;
+    this.undoStack.forEach((s, i) => {
       const r = rebase(s, before, e, value);
-      if (r) rebased.push(r);
-    }
+      if (!r) return;
+      rebased.push(r);
+      if (t && i < t.undoDepth) depth++;
+    });
     this.undoStack = rebased;
-    const t = this.take;
-    if (t) t.afterFinal = rebase(t.afterFinal, before, e, value) ?? this.snapshot();
+    if (t) {
+      t.afterFinal = rebase(t.afterFinal, before, e, value) ?? this.snapshot();
+      t.undoDepth = depth;
+    }
   }
 
   /** Apply a change to the text; `e` is the edit it makes. */
@@ -347,18 +362,50 @@ export class Draft {
 
   /* ----------------------------- takes ----------------------------- */
 
-  /** The mic turned on: the take's text goes at the caret (replacing a selection). */
+  /**
+   * The mic turned on: the take's text goes at the caret (replacing a
+   * selection). Called while the previous take is still finishing (the mic
+   * was turned off and on again before FINISHED), the new take begins when
+   * that one ends, after its text.
+   */
   startTake(selectionEnd = this.caret): void {
+    if (this.take) {
+      this.pendingTake = true;
+      return;
+    }
     // Taken before the selection goes, so "scratch that" brings it back.
     const before = this.snapshot();
     if (selectionEnd > this.caret) this.replace(this.caret, selectionEnd, '');
-    this.take = { origin: this.caret, start: this.caret, len: 0, consumed: '', last: '', afterFinal: before, lead: 0, restLen: 0, settledLen: 0, anchor: -1 };
+    this.take = {
+      origin: this.caret,
+      start: this.caret,
+      len: 0,
+      consumed: '',
+      last: '',
+      afterFinal: before,
+      undoDepth: this.undoStack.length,
+      lead: 0,
+      restLen: 0,
+      settledLen: 0,
+      anchor: -1,
+    };
   }
 
   /** Handle one engine event; returns what the host should do. */
   handle(ev: EngineEvent): Effect {
     if (ev.kind === 'finished' || ev.kind === 'cancelled') {
+      const t = this.take;
+      if (t && ev.kind === 'cancelled') {
+        // Nothing of a cancelled take is kept: its text goes, and so do the
+        // undo steps that would bring parts of it back.
+        this.replace(t.start, Math.min(t.start + t.len, this.value.length), '');
+        this.undoStack.length = Math.min(this.undoStack.length, t.undoDepth);
+      }
       this.take = null;
+      if (this.pendingTake) {
+        this.pendingTake = false;
+        this.startTake();
+      }
       return {};
     }
     if (ev.kind !== 'partial' && ev.kind !== 'final') return {};
@@ -424,7 +471,10 @@ export class Draft {
   private pushUndo(before: Snapshot) {
     if (before.value === this.value) return;
     this.undoStack.push(before);
-    if (this.undoStack.length > UNDO_LIMIT) this.undoStack.shift();
+    if (this.undoStack.length > UNDO_LIMIT) {
+      this.undoStack.shift();
+      if (this.take && this.take.undoDepth > 0) this.take.undoDepth--;
+    }
   }
 
   /** Re-render the live region from the running transcript; its first `stable` characters are settled. */
@@ -544,6 +594,7 @@ export class Draft {
       case Command.Undo: {
         const s = this.undoStack.pop();
         if (!s) return { command: { kind, applied: false, label: 'Nothing to undo' } };
+        if (this.take) this.take.undoDepth = Math.min(this.take.undoDepth, this.undoStack.length);
         this.edit(s.value, s.caret, diffEdit(this.value, s.value));
         return { command: { kind, applied: true, label: 'Undone' } };
       }

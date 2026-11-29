@@ -231,7 +231,7 @@ fn rejected_final_has_join_none() {
     assert_eq!(finals[1].transcript, finals[0].transcript, "an empty final does not change the transcript");
 }
 
-/// "Meet on Tuesday." <pause> "No, wait, on Wednesday.": the correction is its
+/// "Meet on Tuesday." (pause) "No, wait, on Wednesday.": the correction is its
 /// own utterance, so its final replaces the previous one (`Join::Replace`).
 #[test]
 fn correction_in_its_own_utterance_replaces_the_previous_final() {

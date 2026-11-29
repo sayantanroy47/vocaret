@@ -1,18 +1,21 @@
 // Where the playground and the setup script look for the engine binary and
 // the model. First match wins.
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 /** Downloads made by `npm run setup` (not tracked). */
 export const localDir = join(root, '.vocaret');
-export const modelsDir = join(root, 'models');
+/** Model files you put there yourself, and the ones `npm run setup` downloaded. */
+export const modelDirs = [join(root, 'models'), join(localDir, 'models')];
 
 const exe = process.platform === 'win32' ? 'vocaret-cli.exe' : 'vocaret-cli';
 
-/** The recommended model, then other Parakeet files. Whisper files load too, but only when named with VOCARET_MODEL. */
-const MODEL_ORDER = [/^ggml-parakeet-ultra-q6_k\.bin$/, /^ggml-parakeet-ultra-.*\.bin$/, /^ggml-parakeet-.*\.bin$/];
+/** Parakeet first: the recommended file, other Ultra files, then any Parakeet. Whisper files come after. */
+const MODEL_ORDER = [/^ggml-parakeet-ultra-q6_k\.bin$/, /^ggml-parakeet-ultra-.*\.bin$/, /^ggml-parakeet-.*\.bin$/, /\.bin$/];
+/** Voice-activity models are not speech models. */
+const NOT_SPEECH = /silero/i;
 
 /** Path to vocaret-cli, or null. `VOCARET_CLI`, a local build, an install tree, then a downloaded release. */
 export function findCli() {
@@ -25,16 +28,30 @@ export function findCli() {
   return candidates.find((p) => p && existsSync(p)) ?? null;
 }
 
-/** Path to a model file, or null. `VOCARET_MODEL`, then the best Parakeet file in models/. */
+/**
+ * Every speech model file found, best first: `{ name, path, bytes, parakeet }`.
+ * `VOCARET_MODEL`, when set, is the only entry.
+ */
+export function listModels() {
+  const entry = (path) => {
+    const name = path.split(/[\\/]/).pop();
+    return { name, path, bytes: statSync(path).size, parakeet: /parakeet/i.test(name) };
+  };
+  if (process.env.VOCARET_MODEL) return existsSync(process.env.VOCARET_MODEL) ? [entry(process.env.VOCARET_MODEL)] : [];
+  const rank = (name) => MODEL_ORDER.findIndex((pattern) => pattern.test(name));
+  const seen = new Set();
+  return modelDirs
+    .filter((dir) => existsSync(dir))
+    .flatMap((dir) => readdirSync(dir).map((name) => ({ dir, name })))
+    .filter(({ name }) => name.endsWith('.bin') && !NOT_SPEECH.test(name) && !seen.has(name) && seen.add(name))
+    .sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name))
+    .map(({ dir, name }) => entry(join(dir, name)));
+}
+
+/** Path to the model the playground starts with, or null: `VOCARET_MODEL`, then the best Parakeet file. */
 export function findModel() {
-  if (process.env.VOCARET_MODEL) return existsSync(process.env.VOCARET_MODEL) ? process.env.VOCARET_MODEL : null;
-  if (!existsSync(modelsDir)) return null;
-  const files = readdirSync(modelsDir).sort();
-  for (const pattern of MODEL_ORDER) {
-    const hit = files.find((f) => pattern.test(f));
-    if (hit) return join(modelsDir, hit);
-  }
-  return null;
+  const models = listModels();
+  return (models.find((m) => m.parakeet) ?? (process.env.VOCARET_MODEL ? models[0] : undefined))?.path ?? null;
 }
 
 /** Unpacked release archives under .vocaret/, newest version first. */

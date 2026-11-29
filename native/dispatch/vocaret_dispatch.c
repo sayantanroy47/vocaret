@@ -181,8 +181,11 @@ static void *pd_open(const char *path, int absolute, char *why, size_t why_n) {
         snprintf(why, why_n, "path is not valid UTF-8");
         return NULL;
     }
-    /* ALTERED_SEARCH_PATH: the library's own dependencies resolve next to it. */
-    h = LoadLibraryExW(w, NULL, absolute ? LOAD_WITH_ALTERED_SEARCH_PATH : 0);
+    /* ALTERED_SEARCH_PATH: the library's own dependencies resolve next to it.
+     * A bare name is looked up in the application directory, the system
+     * directory and directories the host added with AddDllDirectory; never in
+     * the current directory or PATH, where anyone could have put a file. */
+    h = LoadLibraryExW(w, NULL, absolute ? LOAD_WITH_ALTERED_SEARCH_PATH : LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
     if (!h) pd_last_os_error(why, why_n);
     return (void *)h;
 }

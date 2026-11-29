@@ -1,22 +1,14 @@
 import './style.css';
 import '@vocaret/mic-button/define';
 import type { MicState } from '@vocaret/mic-button';
-import { Composer, type Effect } from '@vocaret/composer';
-import type { CleanupRule, EngineEvent, Level, ReadyInfo } from '@vocaret/node';
+import { Composer, WORD_REMOVED, WORD_UNCERTAIN, WORD_VOCABULARY, type Effect } from '@vocaret/composer';
+// Types only: @vocaret/node itself runs in the dev server, not in the page.
+import type { CleanupRule, EngineEvent, Level, Rejection } from '@vocaret/node';
+import type { Status } from '../engine';
 
 // Everything the dev server sends (see ../engine.ts).
-type Line =
-  | { type: 'status'; state: 'starting' }
-  | { type: 'status'; state: 'ready'; info: ReadyInfo; model: string }
-  | { type: 'status'; state: 'missing'; message: string; fix: string }
-  | { type: 'status'; state: 'stopped'; message: string }
-  | ({ type: 'event' } & EngineEvent)
-  | ({ type: 'level' } & Level)
-  | { type: 'log'; text: string };
+type Line = Status | ({ type: 'event' } & EngineEvent) | ({ type: 'level' } & Level) | ({ type: 'rejected' } & Rejection) | { type: 'log'; text: string };
 
-const FLAG_VOCAB = 1;
-const FLAG_UNCERTAIN = 2;
-const FLAG_REMOVED = 4;
 const JOIN = ['first', 'sentence', 'continue', 'none', 'replace'];
 const COMMANDS = ['', 'new line', 'new paragraph', 'undo', 'replace', 'delete', 'delete last word', 'delete last sentence',
   'bulleted list', 'numbered list', 'send', 'clear'];
@@ -38,6 +30,9 @@ const log = $('log');
 const stats = $('stats');
 const lang = $<HTMLSelectElement>('lang');
 const mode = $<HTMLSelectElement>('mode');
+const modelEl = $<HTMLSelectElement>('model');
+const deviceEl = $<HTMLSelectElement>('device');
+const cancelBtn = $<HTMLButtonElement>('cancel');
 const allEvents = $<HTMLInputElement>('all-events');
 
 vocabEl.value = localStorage.getItem('vocaret.vocab') ?? DEFAULT_VOCAB.join('\n');
@@ -71,6 +66,7 @@ events.onmessage = (m) => {
   if (line.type === 'status') onStatus(line);
   else if (line.type === 'level') onLevel(line);
   else if (line.type === 'event') onEvent(line);
+  else if (line.type === 'rejected') onRejected(line);
 };
 events.onerror = () => {
   engineReady = false;
@@ -80,25 +76,54 @@ events.onerror = () => {
   setIdle();
 };
 
-function onStatus(s: Extract<Line, { type: 'status' }>) {
+const mb = (bytes: number) => `${Math.round(bytes / 1e6)} MB`;
+
+function onStatus(s: Status) {
   engineReady = s.state === 'ready';
   const setup = $('setup');
+  const progress = $<HTMLProgressElement>('setup-progress');
+  const download = $<HTMLButtonElement>('download');
   setup.hidden = s.state === 'ready' || s.state === 'starting';
+  setup.dataset.state = s.state;
+  progress.hidden = s.state !== 'downloading';
+  download.hidden = !(s.state === 'missing' && s.download);
+  $('restart').hidden = s.state === 'downloading';
   if (s.state === 'ready') {
     engineStatus.dataset.state = 'ready';
     engineStatus.textContent = `${s.model} · ${s.info.backend} · loaded in ${s.info.modelLoadMs} ms`;
+    // Parakeet files first; the one that is running is selected.
+    modelEl.replaceChildren(
+      ...s.models.map((m) => new Option(`${m.name.replace(/^ggml-|\.bin$/g, '')} (${mb(m.bytes)})`, m.name, false, m.name === s.model)),
+    );
+    if (!s.models.some((m) => m.name === s.model)) modelEl.add(new Option(s.model, s.model, false, true)); // VOCARET_MODEL
+    modelEl.disabled = s.models.length < 2;
+    modelFile = s.model;
+    showCode();
   } else if (s.state === 'starting') {
     engineStatus.dataset.state = 'starting';
     engineStatus.textContent = 'Starting engine…';
+  } else if (s.state === 'downloading') {
+    engineStatus.dataset.state = 'starting';
+    engineStatus.textContent = 'Downloading…';
+    $('setup-message').textContent = `Downloading the ${s.item}`;
+    $('setup-fix').textContent = s.total ? `${s.file}: ${mb(s.received)} of ${mb(s.total)}` : s.file;
+    progress.value = s.total ? (s.received / s.total) * 100 : 0;
   } else {
     engineStatus.dataset.state = 'error';
     engineStatus.textContent = s.state === 'missing' ? 'Setup needed' : 'Engine stopped';
     $('setup-message').textContent = s.message;
     $('setup-fix').textContent = s.state === 'missing' ? s.fix : '';
+    if (s.state === 'missing' && s.download) download.textContent = `Download ${s.download}`;
   }
   // Whatever was running belonged to the previous engine process.
   if (!engineReady) abandonTake();
   setIdle();
+}
+
+/** The session refused a call: the event that would answer it will not come. */
+function onRejected(r: Rejection) {
+  addLine('rejected', `${r.command}: ${r.message}`);
+  flash(`The engine refused ${r.command}: ${r.message}`);
 }
 
 function onLevel(l: Level) {
@@ -155,6 +180,7 @@ function startTake(source: Recording['source']) {
   stats.textContent = '';
   mic.state = 'listening';
   status.textContent = restingStatus();
+  cancelBtn.hidden = false;
 }
 
 function stopTake() {
@@ -166,16 +192,27 @@ function stopTake() {
   control('finish');
 }
 
-/** The engine went away or the take failed to start: drop it without waiting for FINISHED. */
+/** Esc: stop now and discard what this take dictated. CANCELLED answers. */
+function cancelTake() {
+  if (!rec || rec.stopping) return;
+  rec.stopping = true;
+  rec.stopCapture?.();
+  mic.state = 'finalizing';
+  status.textContent = 'Cancelling…';
+  control('cancel');
+}
+
+/** The engine went away: end the take without waiting for FINISHED, keeping the text it already wrote. */
 function abandonTake() {
   if (!rec) return;
   rec.stopCapture?.();
   rec = null;
-  composer.handle({ kind: 'cancelled' });
+  composer.handle({ kind: 'finished' });
   live.innerHTML = '';
 }
 
 function setIdle() {
+  cancelBtn.hidden = !rec;
   if (rec) return;
   mic.state = engineReady ? 'idle' : 'disabled';
   status.textContent = engineReady ? '' : 'Engine not ready';
@@ -225,9 +262,17 @@ async function startMic() {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new Error('This page cannot use the microphone here. Open it at http://localhost:5181 (browsers only allow microphones on localhost or https).');
   }
+  const device = deviceEl.value;
   const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    audio: {
+      channelCount: 1,
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+      ...(device ? { deviceId: { exact: device } } : {}),
+    },
   });
+  void listDevices(); // their names are only readable once permission is given
   const ctx = new AudioContext({ sampleRate: 16000 });
   const release = () => {
     stream.getTracks().forEach((t) => t.stop());
@@ -255,6 +300,21 @@ async function startMic() {
     throw err;
   }
 }
+
+/** Fill the microphone list. Before the first permission the browser gives no names, so only the default shows. */
+async function listDevices() {
+  if (!navigator.mediaDevices?.enumerateDevices) return;
+  const inputs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput' && d.deviceId && d.label);
+  const wanted = deviceEl.value || localStorage.getItem('vocaret.device') || '';
+  deviceEl.replaceChildren(
+    new Option('System default', ''),
+    ...inputs.filter((d) => d.deviceId !== 'default').map((d) => new Option(d.label, d.deviceId)),
+  );
+  deviceEl.value = [...deviceEl.options].some((o) => o.value === wanted) ? wanted : '';
+}
+deviceEl.addEventListener('change', () => localStorage.setItem('vocaret.device', deviceEl.value));
+navigator.mediaDevices?.addEventListener?.('devicechange', () => void listDevices());
+void listDevices();
 
 /** Decode any audio file to 16 kHz mono int16. */
 async function decodeTo16k(buf: ArrayBuffer): Promise<Int16Array> {
@@ -319,13 +379,21 @@ async function toggle() {
       rec = null;
       composer.handle({ kind: 'cancelled' });
       control('cancel');
+      cancelBtn.hidden = true;
     }
     mic.state = 'error';
-    status.textContent = (err as Error).name === 'NotAllowedError' ? 'Microphone permission was denied' : (err as Error).message;
+    const name = (err as Error).name;
+    status.textContent =
+      name === 'NotAllowedError'
+        ? 'Microphone permission was denied'
+        : name === 'OverconstrainedError' || name === 'NotFoundError'
+          ? 'That microphone is not available: pick another one'
+          : (err as Error).message;
   }
 }
 
 mic.addEventListener('toggle', () => void toggle());
+cancelBtn.addEventListener('click', cancelTake);
 
 // Push-to-talk: audio flows while the key or button is down; releasing it
 // flushes, so the final arrives at once instead of after the silence wait.
@@ -341,6 +409,11 @@ hold.addEventListener('pointerup', () => talk(false));
 hold.addEventListener('pointerleave', () => talk(false));
 
 window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && rec && !e.defaultPrevented) {
+    e.preventDefault();
+    cancelTake();
+    return;
+  }
   if (!e.ctrlKey || e.code !== 'Space') return;
   e.preventDefault();
   if (e.repeat) return; // holding the keys must not toggle on every repeat
@@ -400,15 +473,22 @@ function applySettings() {
   setIdle();
   hint();
   showCode();
-  void post('/api/settings', JSON.stringify({ cleanup: cleanupRules(), languages: lang.value.split(','), pushToTalk: pushToTalk() }));
+  void post(
+    '/api/settings',
+    JSON.stringify({ cleanup: cleanupRules(), languages: lang.value.split(','), pushToTalk: pushToTalk(), model: modelEl.value }),
+  );
 }
 document.querySelectorAll('#toggles input').forEach((i) => i.addEventListener('change', applySettings));
 lang.addEventListener('change', applySettings);
 mode.addEventListener('change', applySettings);
+modelEl.addEventListener('change', applySettings);
 $('restart').addEventListener('click', applySettings);
+$('download').addEventListener('click', () => void post('/api/setup', '{}'));
 
 // What an integrator would write for the settings chosen above.
 let codeTab: 'node' | 'rust' = 'node';
+/** The model file that is running, for the code sample. */
+let modelFile = 'ggml-parakeet-ultra-q6_k.bin';
 function showCode() {
   const rules = cleanupRules();
   const defaults = ['hygiene', 'fillers', 'repeats', 'self', 'symbols', 'commands'];
@@ -418,12 +498,13 @@ function showCode() {
   const q = (xs: string[]) => xs.map((x) => JSON.stringify(x)).join(', ');
   let code: string;
   if (codeTab === 'node') {
-    const opts = [`  cli: process.env.VOCARET_CLI,`, `  model: 'ggml-parakeet-ultra-q6_k.bin',`, `  languages: [${q(langs)}],`];
+    const opts = [`  cli,`, `  model,`, `  languages: [${q(langs)}],`];
     if (!isDefault) opts.push(`  cleanup: ${rules.length ? `[${q(rules)}]` : `'off'`},`);
     if (pushToTalk()) opts.push(`  pushToTalk: true,`);
     code = [
-      `import { Engine } from '@vocaret/node';`,
+      `import { Engine, install } from '@vocaret/node';`,
       ``,
+      `const { cli, model } = await install();   // once: the engine and a Parakeet model`,
       `const engine = new Engine({`,
       ...opts,
       `});`,
@@ -446,7 +527,7 @@ function showCode() {
     if (pushToTalk()) chain.push(`    .push_to_talk()`);
     code = [
       `let engine = Engine::new(EngineConfig::default())?;`,
-      `let model = engine.load_model(&ModelConfig::new("stt", "ggml-parakeet-ultra-q6_k.bin"))?;`,
+      `let model = engine.load_model(&ModelConfig::new("stt", ${JSON.stringify(modelFile)}))?;`,
       `let config = SessionConfig::new(model.id())`,
       ...chain.slice(0, -1),
       `${chain[chain.length - 1]};`,
@@ -480,10 +561,34 @@ $<HTMLInputElement>('wavfile').addEventListener('change', (e) => {
 
 // ------------------------------------------------------------ event log ----
 
-$('clear-log').addEventListener('click', () => (log.innerHTML = ''));
+/** Every event since the last clear, as received: for a bug report or a test fixture. */
+const received: EngineEvent[] = [];
+$('clear-log').addEventListener('click', () => {
+  log.innerHTML = '';
+  received.length = 0;
+});
+$('copy-log').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(JSON.stringify(received, null, 2));
+    flash(`Copied ${received.length} events`);
+  } catch {
+    flash('The browser did not allow copying');
+  }
+});
 allEvents.addEventListener('change', () => log.classList.toggle('all', allEvents.checked));
 
+/** A one-line entry that is not an engine event (shown with "all"). */
+function addLine(kind: string, detail: string) {
+  const li = document.createElement('li');
+  li.className = 'minor';
+  li.innerHTML = `<span class="kind"></span><span class="detail"></span>`;
+  li.children[0].textContent = kind;
+  li.children[1].textContent = detail;
+  log.prepend(li);
+}
+
 function addEvent(e: EngineEvent) {
+  received.push(e);
   const li = document.createElement('li');
   li.className = e.kind === 'final' ? 'final' : 'minor';
   if (e.kind !== 'final') {
@@ -530,9 +635,9 @@ function addEvent(e: EngineEvent) {
     for (const word of e.words) {
       const s = document.createElement('span');
       s.className = 'w';
-      if (word.flags & FLAG_VOCAB) s.classList.add('vocab');
-      if (word.flags & FLAG_UNCERTAIN) s.classList.add('uncertain');
-      if (word.flags & FLAG_REMOVED) s.classList.add('removed');
+      if (word.flags & WORD_VOCABULARY) s.classList.add('vocab');
+      if (word.flags & WORD_UNCERTAIN) s.classList.add('uncertain');
+      if (word.flags & WORD_REMOVED) s.classList.add('removed');
       s.textContent = word.text;
       s.title = `${(word.confidence * 100).toFixed(0)}% · ${word.start_ms}–${word.end_ms} ms${word.original ? ` · heard “${word.original}”` : ''}`;
       if (word.original) s.classList.add('changed');

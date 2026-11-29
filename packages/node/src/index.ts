@@ -6,18 +6,41 @@
 //   stdout  one JSON object per line: ready, events, levels
 //
 // It has no dependencies and loads no native addon, so it works in any Node
-// 18+ and needs no rebuild per Electron version.
+// 18+ and needs no rebuild per Electron version. `install()` (install.ts)
+// downloads the engine and a model; `Engine` finds them without being told.
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { installed } from './install';
+
+export {
+  install,
+  installed,
+  defaultDir,
+  InstallError,
+  PARAKEET_TDT_V3,
+  VERSION,
+  type InstallOptions,
+  type InstallProgress,
+  type Installed,
+  type ModelSource,
+} from './install';
 
 /** Cleanup rules, as `vocaret-cli --cleanup` names them. */
 export type CleanupRule = 'fillers' | 'repeats' | 'hygiene' | 'self' | 'symbols' | 'commands' | 'punct' | 'numbers';
 
 export interface EngineOptions {
-  /** The model file, e.g. `ggml-parakeet-ultra-q6_k.bin`. */
-  model: string;
-  /** Path to `vocaret-cli` (in `bin/` of a release archive). Default: the `VOCARET_CLI` environment variable. */
+  /**
+   * The model file, e.g. `ggml-parakeet-ultra-q6_k.bin`. Default: the
+   * `VOCARET_MODEL` environment variable, then the model `install()` downloaded.
+   */
+  model?: string;
+  /**
+   * Path to `vocaret-cli` (in `bin/` of a release archive). Default: the
+   * `VOCARET_CLI` environment variable, then the engine `install()` downloaded.
+   */
   cli?: string;
+  /** The directory `install()` filled, when it is not the default one. Used when `cli` or `model` is not given. */
+  dir?: string;
   /** Languages the user speaks, ISO-639-1. Default `['en']`. */
   languages?: string[];
   /** Sample rate of the audio you push, in Hz. The engine resamples. Default 16000. */
@@ -56,13 +79,58 @@ export interface ReadyInfo {
   sampleRate: number;
 }
 
+/** Bits of `EngineWord.flags`. */
+export const WordFlag = {
+  /** Matched a vocabulary term. */
+  Vocabulary: 1,
+  /** Low confidence. */
+  Uncertain: 2,
+  /** Removed by cleanup: not in `text`. */
+  Removed: 4,
+} as const;
+
+/** `EngineEvent.join`: how a final attaches to the one before it. */
+export const Join = {
+  /** The first final with text in this take. */
+  First: 0,
+  /** Starts a new sentence. */
+  Sentence: 1,
+  /** Continues the previous final's sentence. */
+  Continue: 2,
+  /** A final without text. */
+  None: 3,
+  /** Replaces the previous final's text: the user corrected it in a new utterance. */
+  Replace: 4,
+} as const;
+export type Join = (typeof Join)[keyof typeof Join];
+
+/** `EngineEvent.command`: a voice command spoken as the last sentence of an utterance. */
+export const Command = {
+  None: 0,
+  NewLine: 1,
+  NewParagraph: 2,
+  /** "Scratch that." */
+  Undo: 3,
+  /** "Replace X with Y.": `command_target`, `command_replacement`. */
+  Replace: 4,
+  /** "Delete X.": `command_target`. */
+  Delete: 5,
+  DeleteLastWord: 6,
+  DeleteLastSentence: 7,
+  BulletList: 8,
+  NumberedList: 9,
+  Send: 10,
+  Clear: 11,
+} as const;
+export type Command = (typeof Command)[keyof typeof Command];
+
 export interface EngineWord {
   text: string;
   start_ms: number;
   end_ms: number;
   /** 0..1 */
   confidence: number;
-  /** Bit 1: vocabulary term. Bit 2: uncertain. Bit 4: removed by cleanup. */
+  /** `WordFlag` bits. */
   flags: number;
   /** What was heard where a stage rewrote the word. */
   original?: string;
@@ -97,12 +165,13 @@ export interface EngineEvent {
   transcript?: string;
   /** UTF-8 bytes of `transcript` that will not change any more. */
   transcript_stable_bytes?: number;
-  /** How a final attaches to the previous one: 0 first, 1 sentence, 2 continue, 3 none, 4 replace. */
+  /** How a final attaches to the previous one: a `Join` value. */
   join?: number;
-  /** A voice command (`VOCARET_COMMAND_*`), on finals. */
+  /** A voice command on a final: a `Command` value. Its words are not in `text` or `transcript`. */
   command?: number;
   command_target?: string;
   command_replacement?: string;
+  /** The command as it was spoken, to dictate instead when it cannot be applied. */
   command_said?: string;
   stable_bytes: number;
   language: string;
@@ -133,16 +202,29 @@ export interface Level {
 }
 
 export interface EngineContext {
-  /** The draft before the caret. */
+  /** The draft before the caret. The engine uses its last 400 characters. */
   precedingText?: string;
-  /** Replaces the vocabulary. */
+  /** Replaces the vocabulary. At most 1000 terms of at most 256 bytes; what is over is left out. */
   vocabulary?: string[];
+}
+
+/** A call the session refused, for example `flush()` while a take is finishing. */
+export interface Rejection {
+  command: 'context' | 'finish' | 'flush' | 'reset' | 'cancel';
+  /** The native status code (`vocaret_status`). */
+  status: number;
+  message: string;
 }
 
 interface Handlers {
   ready: (info: ReadyInfo) => void;
   event: (event: EngineEvent) => void;
   level: (level: Level) => void;
+  /**
+   * The session refused a call, so the event that would answer it
+   * (`flushed`, `finished`, `cancelled`) will not come.
+   */
+  rejected: (rejection: Rejection) => void;
   /** A line the engine wrote to stderr (warnings, errors). */
   log: (line: string) => void;
   /** The process ended. `code` is null when it was killed. */
@@ -150,8 +232,19 @@ interface Handlers {
 }
 
 const STATES: Level['state'][] = ['listening', 'speech', 'finalizing', 'finished', 'cancelled'];
+// Limits of the native context (vocaret_context): a term over the size, or a
+// list over the count, would make the engine refuse the whole context.
+const MAX_TERMS = 1000;
+const MAX_TERM_BYTES = 256;
 
-/** Thrown by `start()`; `message` says what to fix. */
+function cleanTerms(terms: readonly string[] | undefined, separators: RegExp): string[] {
+  return (terms ?? [])
+    .map((t) => t.replace(separators, ' ').trim())
+    .filter((t) => t && Buffer.byteLength(t, 'utf8') <= MAX_TERM_BYTES)
+    .slice(0, MAX_TERMS);
+}
+
+/** Thrown by `start()` and `transcribeFile()`; `message` says what to fix. */
 export class EngineStartError extends Error {
   constructor(message: string) {
     super(message);
@@ -159,8 +252,45 @@ export class EngineStartError extends Error {
   }
 }
 
-function cliArgs(o: EngineOptions): string[] {
-  const args = ['stream', '--model', o.model, '--lang', (o.languages ?? ['en']).join(',')];
+/**
+ * Splits an event's `transcript` into the text that will not change any more
+ * and the live tail (the utterance still being spoken), for hosts that render
+ * the transcript themselves: show `settled` as it is and `live` dimmed.
+ */
+export function splitTranscript(event: Pick<EngineEvent, 'transcript' | 'transcript_stable_bytes'>): {
+  settled: string;
+  live: string;
+} {
+  const bytes = Buffer.from(event.transcript ?? '', 'utf8');
+  let cut = Math.max(0, Math.min(event.transcript_stable_bytes ?? 0, bytes.length));
+  while (cut > 0 && cut < bytes.length && (bytes[cut] & 0xc0) === 0x80) cut--; // never inside a character
+  return { settled: bytes.toString('utf8', 0, cut), live: bytes.toString('utf8', cut) };
+}
+
+const HOW_TO_INSTALL = 'Run `npx @vocaret/node install` (or call `install()`) to download it';
+
+/** Where the binary and the model are: what was passed, the environment, then what `install()` downloaded. */
+function locate(o: Pick<EngineOptions, 'cli' | 'model' | 'dir'>): { cli: string; model: string } {
+  let cli = o.cli ?? process.env.VOCARET_CLI;
+  let model = o.model ?? process.env.VOCARET_MODEL;
+  if (!cli || !model) {
+    const found = installed(o.dir);
+    cli ??= found.cli ?? undefined;
+    model ??= found.model ?? undefined;
+  }
+  if (!cli) {
+    throw new EngineStartError(
+      `No vocaret-cli found. ${HOW_TO_INSTALL}, or pass \`cli\` (it is in bin/ of a release archive: https://github.com/sayantanroy47/vocaret/releases), or set VOCARET_CLI.`,
+    );
+  }
+  if (!existsSync(cli)) throw new EngineStartError(`vocaret-cli not found at ${cli}`);
+  if (!model) throw new EngineStartError(`No model file found. ${HOW_TO_INSTALL}, or pass \`model\`, or set VOCARET_MODEL.`);
+  if (!model.startsWith('fake:') && !existsSync(model)) throw new EngineStartError(`Model file not found at ${model}`);
+  return { cli, model };
+}
+
+function cliArgs(o: EngineOptions, model: string): string[] {
+  const args = ['stream', '--model', model, '--lang', (o.languages ?? ['en']).join(',')];
   args.push('--rate', String(o.sampleRate ?? 16000));
   const cleanup = o.cleanup ?? 'default';
   args.push('--cleanup', typeof cleanup === 'string' ? cleanup : cleanup.length ? cleanup.join(',') : 'off');
@@ -176,7 +306,7 @@ function cliArgs(o: EngineOptions): string[] {
  * One engine process holding one dictation session.
  *
  * ```ts
- * const engine = new Engine({ cli, model, languages: ['en', 'de'] });
+ * const engine = new Engine({ languages: ['en', 'de'] });   // the engine and model from install()
  * engine.on('event', (e) => window.webContents.send('vocaret', e));
  * await engine.start();
  * engine.pushAudio(pcm);     // Int16Array or Float32Array, mono
@@ -192,12 +322,17 @@ export class Engine {
     ready: new Set(),
     event: new Set(),
     level: new Set(),
+    rejected: new Set(),
     log: new Set(),
     exit: new Set(),
   };
   private readyInfo: ReadyInfo | null = null;
 
-  constructor(private readonly options: EngineOptions) {}
+  private readonly options: EngineOptions;
+
+  constructor(options: EngineOptions = {}) {
+    this.options = options;
+  }
 
   /** Subscribe. Returns a function that unsubscribes. */
   on<K extends keyof Handlers>(type: K, fn: Handlers[K]): () => void {
@@ -226,22 +361,16 @@ export class Engine {
    */
   start(): Promise<ReadyInfo> {
     if (this.proc) return Promise.reject(new EngineStartError('The engine is already started.'));
-    const cli = this.options.cli ?? process.env.VOCARET_CLI;
-    if (!cli) {
-      return Promise.reject(
-        new EngineStartError(
-          'No path to vocaret-cli. Pass `cli`, or set VOCARET_CLI. It is in bin/ of a release archive: https://github.com/sayantanroy47/vocaret/releases',
-        ),
-      );
-    }
-    if (!existsSync(cli)) return Promise.reject(new EngineStartError(`vocaret-cli not found at ${cli}`));
-    const model = this.options.model;
-    if (!model.startsWith('fake:') && !existsSync(model)) {
-      return Promise.reject(new EngineStartError(`Model file not found at ${model}`));
+    let cli: string;
+    let model: string;
+    try {
+      ({ cli, model } = locate(this.options));
+    } catch (err) {
+      return Promise.reject(err);
     }
 
     return new Promise<ReadyInfo>((resolve, reject) => {
-      const proc = spawn(cli, cliArgs(this.options), { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+      const proc = spawn(cli, cliArgs(this.options, model), { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
       this.proc = proc;
       let settled = false;
       let stderrTail = '';
@@ -284,6 +413,12 @@ export class Engine {
               bands: msg.bands as number[],
               audioMs: Number(msg.audio_ms),
             });
+          } else if (msg.type === 'rejected') {
+            this.emit('rejected', {
+              command: msg.command as Rejection['command'],
+              status: Number(msg.status),
+              message: String(msg.message ?? ''),
+            });
           }
         }
       });
@@ -306,7 +441,9 @@ export class Engine {
         }
       });
 
-      proc.on('exit', (code) => {
+      // 'close', not 'exit': it comes after the last line of output, so
+      // every event the engine wrote is delivered before `exit`.
+      proc.on('close', (code) => {
         if (this.proc === proc) this.proc = null;
         this.readyInfo = null;
         if (!settled) {
@@ -353,7 +490,7 @@ export class Engine {
   /** Replaces what the engine knows about the draft. Applies from the next decode. */
   setContext(context: EngineContext): void {
     const text = (context.precedingText ?? '').replace(/\0/g, ' ').slice(-400);
-    const terms = (context.vocabulary ?? []).map((t) => t.replace(/[\r\n\0]+/g, ' ').trim()).filter(Boolean);
+    const terms = cleanTerms(context.vocabulary, /[\r\n\0]+/g);
     this.frame('X', Buffer.concat([Buffer.from(text), Buffer.from([0]), Buffer.from(terms.join('\n'))]));
   }
 
@@ -387,7 +524,7 @@ export class Engine {
     if (!proc) return Promise.resolve();
     return new Promise<void>((resolve) => {
       const kill = setTimeout(() => proc.kill(), 2000);
-      proc.once('exit', () => {
+      proc.once('close', () => {
         clearTimeout(kill);
         resolve();
       });
@@ -418,15 +555,21 @@ export interface TranscribeResult {
  * count) and resolves with the text. For recordings and smoke tests; use
  * `Engine` for live dictation.
  */
-export function transcribeFile(wavPath: string, options: TranscribeOptions): Promise<TranscribeResult> {
-  const cli = options.cli ?? process.env.VOCARET_CLI;
-  if (!cli) return Promise.reject(new EngineStartError('No path to vocaret-cli. Pass `cli`, or set VOCARET_CLI.'));
-  if (!existsSync(cli)) return Promise.reject(new EngineStartError(`vocaret-cli not found at ${cli}`));
+export function transcribeFile(wavPath: string, options: TranscribeOptions = {}): Promise<TranscribeResult> {
+  let cli: string;
+  let model: string;
+  try {
+    ({ cli, model } = locate(options));
+  } catch (err) {
+    return Promise.reject(err);
+  }
   if (!existsSync(wavPath)) return Promise.reject(new EngineStartError(`Audio file not found at ${wavPath}`));
-  const args = cliArgs(options).filter((a, i, all) => a !== '--rate' && all[i - 1] !== '--rate');
+  const args = cliArgs(options, model).filter((a, i, all) => a !== '--rate' && all[i - 1] !== '--rate');
   args[0] = 'transcribe';
   args.push('--json', '--no-partials');
-  if (options.vocabulary?.length) args.push('--vocab', options.vocabulary.join(','));
+  // The list is comma-separated on the command line.
+  const terms = cleanTerms(options.vocabulary, /[,\r\n\0]+/g);
+  if (terms.length) args.push('--vocab', terms.join(','));
   args.push(wavPath);
   return new Promise((resolve, reject) => {
     const proc = spawn(cli, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
@@ -435,7 +578,8 @@ export function transcribeFile(wavPath: string, options: TranscribeOptions): Pro
     proc.stdout.setEncoding('utf8').on('data', (d: string) => (out += d));
     proc.stderr.setEncoding('utf8').on('data', (d: string) => (err = (err + d).slice(-2000)));
     proc.on('error', (e) => reject(new EngineStartError(`Could not run ${cli}: ${e.message}`)));
-    proc.on('exit', (code) => {
+    // 'close': the summary is the last line written, and 'exit' can come before it is read.
+    proc.on('close', (code) => {
       const finals: EngineEvent[] = [];
       let summary: Record<string, unknown> | null = null;
       for (const line of out.split('\n')) {
@@ -448,7 +592,7 @@ export function transcribeFile(wavPath: string, options: TranscribeOptions): Pro
       }
       if (!summary) {
         const detail = err.trim().split(/\r?\n/).slice(-3).join(' ');
-        reject(new Error(detail || `vocaret-cli exited with status ${code}`));
+        reject(new EngineStartError(detail || `vocaret-cli exited with status ${code}`));
         return;
       }
       resolve({

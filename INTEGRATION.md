@@ -31,7 +31,7 @@ blocks the caller on inference. You capture audio; it turns PCM into text.
 | Your application | Engine | UI |
 |---|---|---|
 | Rust (Tauri, a native Rust app) | the `vocaret` crate, linked against a prebuilt install tree (`VOCARET_LIB_DIR`): sections 3 and 4 | optional: the npm packages in your webview |
-| Electron or another Node host | [`@vocaret/node`](packages/node/README.md), which runs the prebuilt `vocaret-cli`: [Node and Electron](#node-and-electron) | the npm packages |
+| Electron or another Node host | [`@vocaret/node`](packages/node/README.md), which downloads and runs the prebuilt `vocaret-cli`: [Node and Electron](#node-and-electron) | the npm packages |
 | C, C++, Swift, C#, anything with a C FFI | `include/vocaret.h` and the libraries named in `lib/vocaret-link.txt`: [C and C++](#c-and-c) | your own, or the npm packages in a webview |
 | Web UI only, engine elsewhere | whatever runs the engine and forwards its events | the npm packages |
 
@@ -122,7 +122,14 @@ There is no second file: the voice-activity model is compiled into the library.
 
 Download the model at first use, verify the hash, and keep it in the user's
 application data directory. Loading takes about 0.2 s and about 660 MB of
-memory while loaded.
+memory while loaded. A Node host gets all of that from one call:
+`install({ dir, model: { url, sha256 } })` in `@vocaret/node` downloads the
+file from your store, checks the hash and returns its path.
+
+To evaluate before you have produced that file, use the public Parakeet TDT
+0.6B v3 (`npm run setup` here, `npx @vocaret/node install` in a Node
+project). It loads as it is; see [models/README.md](models/README.md) for how
+it compares.
 
 ## 3. Add the Rust crate
 
@@ -177,7 +184,7 @@ proportion to how contended the cores are.
 ```rust
 use vocaret::SessionConfig;
 
-let cfg = SessionConfig::new(model.id())
+let mut cfg = SessionConfig::new(model.id())
     .with_sample_rate(capture_rate)        // whatever your device gives; resampled inside
     .with_languages(["en", "de"])          // the languages your users speak
     .with_vocabulary(harness_terms());     // file names, identifiers, product words
@@ -217,8 +224,8 @@ while let Some(event) = events.next().await {
         Event::Final(t)   => composer.show(t.transcript_stable(), t.transcript_unstable()),
         Event::Finished { .. } => { composer.commit(); break; }   // after finish()
         Event::Cancelled { .. } => { composer.discard(); break; } // after cancel()
-        Event::Error(e) => report(e),
-        _ => {}                                                    // SpeechStart, SpeechEnd, Overrun
+        Event::Error(e) => report(e.error),                        // one utterance failed; the session goes on
+        _ => {}                                                    // SpeechStart, SpeechEnd, Flushed, Overrun
     }
 }
 ```
@@ -305,7 +312,7 @@ wait, Postgres" -> "to Postgres") and spoken symbols turned into characters
 removed words are flagged in `words`.
 
 A correction can arrive as its own utterance when the user pauses before it
-("...sessions to Redis." <pause> "No wait, Postgres."). That final has
+("...sessions to Redis." (pause) "No wait, Postgres."). That final has
 `join == Join::Replace`: its text replaces the previous final's. With
 self-correction on, `transcript_stable` therefore stops before the last final
 rather than at its closing punctuation. To change it:
@@ -382,16 +389,20 @@ rather than a silently ignored setting.
 `@vocaret/node` runs the engine as a child process (the prebuilt
 `vocaret-cli` from the release archive) and gives you the same session as
 above: push audio, receive events, `finish`, `flush`, `cancel`, `reset`,
-`setContext`. There is no native addon to build.
+`setContext`. There is no native addon to build, and it fetches the engine
+and the model itself:
 
 ```ts
-import { Engine } from '@vocaret/node';
+import { Engine, install } from '@vocaret/node';
 
-const engine = new Engine({
-  cli: path.join(process.resourcesPath, 'vocaret', 'bin', 'vocaret-cli'),
-  model: modelPath,
-  languages: ['en', 'de'],
+// Once per machine: the engine build for this platform and the model, each
+// checked against its SHA-256. Later calls find them and return at once.
+const { cli, model } = await install({
+  dir: path.join(app.getPath('userData'), 'vocaret'),
+  model: { url: 'https://downloads.example.com/ggml-parakeet-ultra-q6_k.bin', sha256: '493af766…' },
 });
+
+const engine = new Engine({ cli, model, languages: ['en', 'de'] });
 engine.on('event', (e) => window.webContents.send('dictation:event', e));   // to the renderer
 engine.on('level', (l) => window.webContents.send('dictation:level', l));
 await engine.start();
@@ -400,11 +411,18 @@ ipcMain.on('dictation:audio', (_e, pcm) => engine.pushAudio(pcm));          // f
 ipcMain.on('dictation:stop', () => engine.finish());
 ```
 
+Leave `model` out and `install()` downloads the public Parakeet TDT 0.6B v3
+instead; `mirror` points it at your own copy of the release archives. To
+bundle the engine with the application rather than download it at first run,
+run `npx @vocaret/node install --dir resources/vocaret --no-model` at build
+time and pass `dir` to `Engine`.
+
 Events carry the same fields as in Rust, under the C names (`transcript`,
 `transcript_stable_bytes`, `words`, `command`); `@vocaret/composer` consumes
-them directly. Everything in section 4 about the transcript, stop and
-cancel, vocabulary, cleanup and commands applies. The full API, the option
-table and a microphone capture example are in
+them directly, and `Command`, `Join`, `WordFlag` and `splitTranscript()` are
+there for a host that reads them itself. Everything in section 4 about the
+transcript, stop and cancel, vocabulary, cleanup and commands applies. The
+full API, the option table and a microphone capture example are in
 [packages/node/README.md](packages/node/README.md); `apps/playground` is a
 complete host in two files.
 
@@ -585,7 +603,7 @@ within a few hundred milliseconds of speech starting.
 
 ## 7. Checklist
 
-- [ ] Native install tree mirrored per platform; `VOCARET_LIB_DIR` set in the build (Rust), or `vocaret-cli` shipped with the application (Node).
+- [ ] Native install tree mirrored per platform; `VOCARET_LIB_DIR` set in the build (Rust), or `install()` called at start or `vocaret-cli` shipped with the application (Node).
 - [ ] Model downloaded, hash verified, attribution in the product notices.
 - [ ] One `Engine`, model loaded asynchronously at startup, `disabled` button until ready.
 - [ ] Capture thread only calls `push_audio`; one task renders events; UI reads `level()` per frame.

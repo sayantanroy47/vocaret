@@ -623,6 +623,7 @@ fn bad_configs_are_reported() {
 ///   a failed speculative decode is hidden by the regular decode that
 ///   follows it, a failed regular decode is not, and whether an utterance
 ///   gets a speculative decode at all depends on a worker being free in time.
+///
 /// The mixed case with exact counts is covered by the `Collector` unit test.
 #[test]
 fn transcribe_reports_failed_decodes_instead_of_failing() {

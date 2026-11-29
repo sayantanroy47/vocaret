@@ -1,7 +1,7 @@
 {
   "name": "@vocaret/node",
   "version": "1.1.0",
-  "description": "Runs the Vocaret speech-to-text engine from Node or an Electron main process: starts the prebuilt vocaret-cli, takes PCM audio, emits typed events and microphone levels. No native addon, zero dependencies.",
+  "description": "Runs the Vocaret speech-to-text engine from Node or an Electron main process: downloads the prebuilt engine and a Parakeet model, takes PCM audio, emits typed events and microphone levels. No native addon, zero dependencies.",
   "keywords": [
     "dictation",
     "speech",
@@ -26,6 +26,9 @@
   },
   "engines": {
     "node": ">=18"
+  },
+  "bin": {
+    "vocaret": "./dist/cli.js"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

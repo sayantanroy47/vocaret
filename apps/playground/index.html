@@ -16,7 +16,11 @@
         <div class="setup" id="setup" hidden>
           <strong id="setup-message"></strong>
           <span id="setup-fix"></span>
-          <button id="restart">Try again</button>
+          <progress id="setup-progress" max="100" value="0" hidden></progress>
+          <span class="setup-actions">
+            <button id="download" hidden>Download</button>
+            <button id="restart">Try again</button>
+          </span>
         </div>
 
         <ol class="thread" id="thread">
@@ -27,6 +31,7 @@
           <textarea id="draft" rows="4" placeholder="Message the agent…" spellcheck="false"></textarea>
           <div class="live" id="live" aria-live="polite"></div>
           <div class="tools">
+            <button class="cancel" id="cancel" hidden title="Stop and discard what this take dictated">Cancel <kbd>Esc</kbd></button>
             <span class="status" id="status"></span>
             <button class="hold" id="hold" hidden>Hold to talk</button>
             <vocaret-mic id="mic" preset="glass" visual="bars" size="40" label="Dictate"></vocaret-mic>
@@ -39,6 +44,12 @@
         <section>
           <h2>Session</h2>
           <div class="row">
+            <label class="field">Model
+              <select id="model" disabled><option>Parakeet</option></select>
+            </label>
+            <label class="field">Microphone
+              <select id="device"><option value="">System default</option></select>
+            </label>
             <label class="field">Mode
               <select id="mode">
                 <option value="auto">Hands-free (pauses end an utterance)</option>
@@ -61,7 +72,7 @@
             <label><input type="checkbox" data-rule="punct" /> Spoken punctuation</label>
             <label><input type="checkbox" data-rule="numbers" /> Numbers</label>
           </div>
-          <p class="note">Changing these restarts the engine (about a second).</p>
+          <p class="note">Changing the model, mode, languages or rules restarts the engine (about a second). Models are the files in <code>models/</code>; Parakeet is used when there is one.</p>
         </section>
 
         <section>
@@ -113,6 +124,7 @@
           <h2>Events
             <span class="tabs">
               <label class="inline"><input type="checkbox" id="all-events" /> all</label>
+              <button class="clear" id="copy-log" title="Copy every event since the last clear, as JSON">copy JSON</button>
               <button class="clear" id="clear-log">clear</button>
             </span>
           </h2>

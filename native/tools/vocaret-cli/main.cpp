@@ -16,6 +16,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -781,7 +782,11 @@ int cmd_transcribe(const Options &o) {
 //     'R'  reset   'C' cancel (then reset)   'Q' quit
 //   stdout: JSON lines. {"type":"ready"}, then every event as `transcribe
 //     --json` prints it, and {"type":"level",...} about 30 times a second
-//     while a take is live (state, rms, peak, speech_prob, bands).
+//     while a take is live (state, rms, peak, speech_prob, bands). A command
+//     the session refused is answered with {"type":"rejected","command":
+//     "context"|"finish"|"flush"|"reset"|"cancel","status":n,"message":"..."},
+//     so a host waiting for FLUSHED or FINISHED knows it will not come.
+//   exit status: 0 after 'Q' or the end of stdin, 2 when a frame was not valid.
 
 bool read_exact(void *dst, size_t n) {
     char *p = static_cast<char *>(dst);
@@ -826,7 +831,24 @@ int cmd_stream(const Options &opts) {
 
     std::atomic<bool> quit{false};
     std::atomic<bool> eof{false};  // stdin ended without 'Q'
+    std::atomic<bool> bad_input{false};
     std::atomic<bool> live{false}; // audio arrived since the last reset
+    std::mutex out_m;              // stdout: whole lines, from either thread
+    // Resets come from the host ('R') and from the main loop (after FINISHED
+    // or CANCELLED). `resets` counts them, which is the session's generation
+    // (it starts at 0 and increments on each reset): the main loop only
+    // resets when the event it saw belongs to the current generation, so it
+    // never wipes a take the host has already started.
+    std::mutex reset_m;
+    uint32_t resets = 0;
+    const auto rejected = [&](const char *command, vocaret_status status) {
+        const std::string line = std::string("{\"type\":\"rejected\",\"command\":\"") + command +
+                                 "\",\"status\":" + std::to_string(int(status)) + ",\"message\":\"" +
+                                 json_escape(vocaret_last_error_message()) + "\"}\n";
+        std::lock_guard<std::mutex> lk(out_m);
+        std::fputs(line.c_str(), stdout);
+        std::fflush(stdout);
+    };
     std::thread reader([&] {
         std::vector<char> payload;
         std::vector<float> pcm;
@@ -840,8 +862,10 @@ int cmd_stream(const Options &opts) {
                 break;
             }
             const uint32_t len = uint32_t(hdr[1]) | uint32_t(hdr[2]) << 8 | uint32_t(hdr[3]) << 16 | uint32_t(hdr[4]) << 24;
-            if (len > (64u << 20)) { // garbage
+            if (len > (64u << 20)) { // garbage: the stream is out of step and cannot be read on
                 std::fprintf(stderr, "stream: frame of %u bytes is not valid input; stopping\n", len);
+                bad_input = true;
+                eof = true; // a take in progress is still finished
                 break;
             }
             payload.resize(len);
@@ -901,16 +925,36 @@ int cmd_stream(const Options &opts) {
                 c.vocabulary = ctx_ptrs.empty() ? nullptr : ctx_ptrs.data();
                 c.vocabulary_count = static_cast<uint32_t>(ctx_ptrs.size());
                 c.vocabulary_boost = o.boost;
-                vocaret_session_set_context(s, &c);
+                const vocaret_status cs = vocaret_session_set_context(s, &c);
+                if (cs != VOCARET_OK) rejected("context", cs);
                 break;
             }
-            case 'F': vocaret_session_finish(s); break;
-            case 'U': vocaret_session_flush(s); break; // end the utterance now, keep listening
-            case 'R':
-                vocaret_session_reset(s);
-                live = false;
+            case 'F': {
+                const vocaret_status fs = vocaret_session_finish(s);
+                if (fs != VOCARET_OK) rejected("finish", fs);
                 break;
-            case 'C': vocaret_session_cancel(s); break;
+            }
+            case 'U': { // end the utterance now, keep listening
+                const vocaret_status us = vocaret_session_flush(s);
+                if (us != VOCARET_OK) rejected("flush", us);
+                break;
+            }
+            case 'R': {
+                std::lock_guard<std::mutex> lk(reset_m);
+                const vocaret_status rs = vocaret_session_reset(s);
+                if (rs == VOCARET_OK) {
+                    ++resets;
+                    live = false;
+                } else {
+                    rejected("reset", rs);
+                }
+                break;
+            }
+            case 'C': {
+                const vocaret_status cs = vocaret_session_cancel(s);
+                if (cs != VOCARET_OK) rejected("cancel", cs);
+                break;
+            }
             case 'Q': quit = true; break;
             default: break;
             }
@@ -924,14 +968,23 @@ int cmd_stream(const Options &opts) {
     while (!quit) {
         vocaret_event *ev = nullptr;
         if (vocaret_session_poll(s, 15, &ev) == VOCARET_OK && ev) {
-            print_event(o, "", ev, now_ms() - t0);
+            {
+                std::lock_guard<std::mutex> lk(out_m);
+                print_event(o, "", ev, now_ms() - t0);
+            }
             const int kind = ev->kind;
+            const uint32_t generation = ev->generation;
             vocaret_event_free(ev);
             if (kind == VOCARET_EVENT_FINISHED || kind == VOCARET_EVENT_CANCELLED) {
-                // Ready for the next take. `live` first: the reader sets it
-                // again once a push is accepted, which is after the reset.
-                live = false;
-                vocaret_session_reset(s);
+                // Ready for the next take, unless the host has reset since
+                // (then a new take may already be running). `live` first: the
+                // reader sets it again once a push is accepted, which is
+                // after the reset.
+                std::lock_guard<std::mutex> lk(reset_m);
+                if (generation == resets) {
+                    live = false;
+                    if (vocaret_session_reset(s) == VOCARET_OK) ++resets;
+                }
             }
         }
         const double now = now_ms();
@@ -949,8 +1002,11 @@ int cmd_stream(const Options &opts) {
                 for (int b = 0; b < VOCARET_LEVEL_BANDS && n > 0 && n < int(sizeof(buf)) - 16; ++b)
                     n += std::snprintf(buf + n, sizeof(buf) - size_t(n), b ? ",%.3f" : "%.3f", lv.bands[b]);
                 std::snprintf(buf + n, sizeof(buf) - size_t(n), "]}\n");
-                std::fputs(buf, stdout);
-                std::fflush(stdout);
+                {
+                    std::lock_guard<std::mutex> lk(out_m);
+                    std::fputs(buf, stdout);
+                    std::fflush(stdout);
+                }
                 last_state = lv.state;
             }
             last_level = now;
@@ -979,7 +1035,7 @@ int cmd_stream(const Options &opts) {
     }
     vocaret_session_close(s);
     vocaret_engine_destroy(engine);
-    return 0;
+    return bad_input ? 2 : 0;
 }
 
 #ifdef _WIN32

@@ -4,8 +4,8 @@ Binds a `<textarea>` to the Vocaret engine. Zero runtime dependencies, ESM.
 
 - **Live dictation at the caret.** Each take's running transcript is rendered
   where the caret was when the mic turned on, including a correction that
-  replaced an earlier utterance (`join` "replace"). The tail the engine may
-  still change gets a faint wash until it settles.
+  replaced an earlier utterance (the engine's transcript already carries it).
+  The tail the engine may still change gets a faint wash until it settles.
 - **Voice commands.** The engine reports a command spoken as a sentence of its
   own (`vocaret_event.command`); the composer applies it to the draft:
   "Replace X with Y." (finds `useState` for "use state" and keeps the
@@ -72,12 +72,12 @@ Underlines need per-word details: on by default in `@vocaret/node`
 
 | | |
 |---|---|
-| `startTake()` | the mic turned on: dictation goes at the caret, replacing a selection |
-| `handle(event): Effect` | one engine event (`partial`, `final`, `finished`, `cancelled`; others are ignored) |
+| `startTake()` | the mic turned on: dictation goes at the caret, replacing a selection. Called while the previous take is still finishing (the mic was turned off and on again before `finished`), the new take begins when that one ends, after its text |
+| `handle(event): Effect` | one engine event (`partial`, `final`, `finished`, `cancelled`; others are ignored). `finished` ends the take and keeps its text; `cancelled` removes what the take dictated (since `startTake()`, or since its last voice command) |
 | `openSuggestions(): boolean` | what the shortcut does; false when no underlined word is at or before the caret |
 | `closeSuggestions()` | close the popover if one is open |
 | `refresh()` | measure again: after a style change that neither resizes the textarea nor changes its attributes (a font swapped through an ancestor's class). Resizes, attribute changes and web-font loads are picked up on their own |
-| `destroy()` | remove every listener, observer, node and timer the composer added; idempotent |
+| `destroy()` | remove every listener, observer and timer the composer added, and its nodes (the one shared `<style>` element stays, for other composers on the page); idempotent |
 | `draft` | the `Draft` behind it (below) |
 
 `Effect` is `{ send?: boolean, command?: { kind, applied, label, dictated?, disabled? } }`:

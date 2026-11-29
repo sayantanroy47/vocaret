@@ -123,7 +123,7 @@ pub enum Join {
     /// running transcript is unchanged.
     None,
     /// The user corrected the previous final in a new utterance ("...to
-    /// Redis." <pause> "No wait, Postgres."): this final's text is the
+    /// Redis." (pause) "No wait, Postgres."): this final's text is the
     /// corrected whole and replaces the previous final's text. Its words cover
     /// both utterances. Needs [`CleanupFlags::self_correction`](crate::CleanupFlags).
     Replace,

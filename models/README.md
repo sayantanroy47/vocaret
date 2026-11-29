@@ -78,8 +78,9 @@ added; `bench/out/report.md` predates it and shows 11.2% (80%) for that cell.
 ## A model you can download today
 
 The recommended file has to be produced once (above). To try the engine
-without that step, `npm run setup` downloads the public model Ultra was
-trained from, already in the engine's format:
+without that step, `npm run setup` (in this repository) and
+`npx @vocaret/node install` (in a Node project) download the public model
+Ultra was trained from, already in the engine's format:
 
 | | |
 |---|---|

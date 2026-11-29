@@ -49,7 +49,7 @@ constexpr size_t kNoiseMaxWords = 3;
 constexpr int32_t kStableRightContextMs = 1000; // a word settles only with this much audio after it
 constexpr uint32_t kLidSliceMs = 3000;      // language-ID pre-pass slice
 constexpr uint64_t kRetryVoicedMs = 1000;   // empty result with this much voiced speech: try the runner-up language
-constexpr size_t kCommitReserve = 1;         // refresh PARTIAL or ERROR
+constexpr size_t kCommitReserve = 2;         // a refresh PARTIAL, and an ERROR when the commit failed
 constexpr uint32_t kMinFinalSpeechMs = 80;  // below this a final is rejected without decoding
 constexpr uint32_t kWeakEvidenceSpeechMs = 400;
 constexpr uint64_t kMinVoicedMs = 120;      // energy VAD: voiced frames required to decode
@@ -531,6 +531,9 @@ void Engine::worker_loop(int index) {
                 double wait_ms = -1;
                 job = pick_job_locked(now_ms(), &wait_ms, retired);
                 if (!retired.empty()) {
+                    // Listed as running before the lock is released, so that a
+                    // destroy() in this window aborts the job with the others.
+                    if (job) running_[static_cast<size_t>(index)] = job;
                     lk.unlock();
                     retired.clear();
                     lk.lock();
