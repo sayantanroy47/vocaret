@@ -255,7 +255,8 @@ already on a registry is skipped, so running the workflow again after a
 failure finishes what is missing. To rehearse without publishing, start the
 workflow from the Actions tab with "publish" off.
 
-Secrets, set once:
+Secrets, set once, as repository secrets or in the `npm` environment (both
+publishing jobs run in it):
 
 - `NPM_TOKEN`: an npm granular access token that can publish `@vocaret`
   packages, with "Bypass two-factor authentication" enabled. (Or configure
