@@ -156,6 +156,12 @@ interface Take {
   len: number;
   /** Transcript text already committed to the draft (before a command). */
   consumed: string;
+  /**
+   * Where the last part of `consumed` sits in the draft, while it is still
+   * there as dictated: a correction spoken after the command is applied to
+   * it in place. Null once something else has edited it.
+   */
+  committed: { start: number; text: string } | null;
   /** The transcript last rendered. */
   last: string;
   /** Draft after the last FINAL: what "scratch that" goes back to. */
@@ -217,6 +223,13 @@ export class Draft {
 
   get takeActive(): boolean {
     return !!this.take;
+  }
+
+  /** Where the running take writes next (the end of its live text), or null when no take is running. */
+  get takeCaret(): number | null {
+    const t = this.take;
+    if (!t) return null;
+    return t.restLen ? t.start + t.lead + t.restLen : t.start;
   }
 
   /** Whether `handle()` applies this command (see `commands`). */
@@ -317,6 +330,11 @@ export class Draft {
       else if (t.origin > e.start) t.origin = e.start;
       if (t.anchor >= end) t.anchor += d;
       else if (t.anchor > e.start) t.anchor = -1;
+      const c = t.committed;
+      if (c) {
+        if (c.start >= end) c.start += d;
+        else if (e.start < c.start + c.text.length) t.committed = null; // edited: no longer what was dictated
+      }
     }
   }
 
@@ -381,6 +399,7 @@ export class Draft {
       start: this.caret,
       len: 0,
       consumed: '',
+      committed: null,
       last: '',
       afterFinal: before,
       undoDepth: this.undoStack.length,
@@ -419,7 +438,7 @@ export class Draft {
           ? transcript.length
           : 0
         : utf16Offset(transcript, ev.transcript_stable_bytes);
-    this.render(transcript, stable);
+    this.render(transcript, stable, ev.kind === 'final' && ev.join === JOIN_REPLACE);
     if (ev.kind !== 'final') return {};
 
     if (ev.text) {
@@ -431,6 +450,10 @@ export class Draft {
 
     // Commit the take's text so far, then edit the draft.
     t.consumed = ev.transcript ?? t.consumed;
+    if (t.restLen) {
+      const at = t.start + t.lead;
+      t.committed = { start: at, text: this.value.slice(at, at + t.restLen) };
+    }
     t.start += t.len;
     t.len = 0;
     t.restLen = 0;
@@ -477,14 +500,39 @@ export class Draft {
     }
   }
 
-  /** Re-render the live region from the running transcript; its first `stable` characters are settled. */
-  private render(transcript: string, stable: number) {
+  /**
+   * Re-render the live region from the running transcript; its first
+   * `stable` characters are settled. `replaced`: this is a final that
+   * replaces the one before it (the user corrected it in a new utterance).
+   */
+  private render(transcript: string, stable: number, replaced = false) {
     const t = this.take!;
     t.last = transcript;
     let from = 0;
     if (t.consumed) {
       if (transcript.startsWith(t.consumed)) from = t.consumed.length;
-      else {
+      else if (replaced) {
+        // The corrected utterance was already committed by a voice command.
+        // The transcript now ends with its corrected text and nothing is
+        // live. Where the committed text is still in the draft as dictated,
+        // correct it there; otherwise leave the draft as it is.
+        const c = t.committed;
+        const kept = c ? t.consumed.length - c.text.length : -1;
+        if (
+          c &&
+          kept >= 0 &&
+          t.consumed.endsWith(c.text) &&
+          transcript.startsWith(t.consumed.slice(0, kept)) &&
+          this.value.slice(c.start, c.start + c.text.length) === c.text
+        ) {
+          const fixed = transcript.slice(kept);
+          this.patch(c.start, c.start + c.text.length, fixed);
+          t.start += fixed.length - c.text.length;
+          t.committed = { start: c.start, text: fixed };
+        }
+        t.consumed = transcript;
+        from = transcript.length;
+      } else {
         // The engine adjusted the committed part. Its last punctuation: keep
         // what follows the change. Anything earlier (a capital, say): the
         // committed part is as long as before, so keep what follows it.

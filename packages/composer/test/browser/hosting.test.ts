@@ -160,6 +160,55 @@ describe('destroy', () => {
   });
 });
 
+describe('a textarea that is moved or removed', () => {
+  it('clips its underlines to a container it was moved into', async () => {
+    const { el, composer } = mount('');
+    dictate(composer, finalWith(TEXT, { readies: {} }));
+    await frames();
+    expect(marks()).toHaveLength(1);
+
+    // A box that shows only the top border and padding of the textarea: none of its text.
+    const box = document.createElement('div');
+    box.style.cssText = 'position:absolute; left:0; top:0; width:420px; height:30px; overflow:hidden;';
+    document.body.append(box);
+    box.append(el);
+    await expect.poll(() => marks().length).toBe(0);
+
+    document.body.append(el);
+    await expect.poll(() => marks().length).toBe(1);
+  });
+
+  it('keeps its underlines when it is moved into a shadow root', async () => {
+    const { el, composer } = mount('');
+    dictate(composer, finalWith(TEXT, { readies: {} }));
+    await frames();
+    expect(marks()).toHaveLength(1);
+
+    const hostEl = document.createElement('div');
+    document.body.append(hostEl);
+    const root = hostEl.attachShadow({ mode: 'open' });
+    root.append(el);
+    await expect.poll(() => marks('.vocaret-ul', root).length).toBe(1);
+    expect(document.querySelector('.vocaret-layer')).toBeNull();
+  });
+
+  it('closes its popover when it leaves the document', async () => {
+    const { el, composer } = mount('', { vocabulary: () => ['Redis'] });
+    dictate(composer, finalWith(TEXT, { readies: {} }));
+    await frames();
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+    expect(composer.openSuggestions()).toBe(true);
+    await frames();
+    expect(popHost()).not.toBeNull();
+
+    el.remove(); // without destroy()
+    composer.refresh();
+    await expect.poll(() => popHost()).toBeNull();
+    await expect.poll(() => marks().filter((m) => m.checkVisibility({ visibilityProperty: true })).length).toBe(0);
+  });
+});
+
 describe('commands option', () => {
   it('dictates a command the host turned off instead of applying it', async () => {
     const onSend = vi.fn();

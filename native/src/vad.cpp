@@ -236,6 +236,7 @@ SileroVad::~SileroVad() {
 
 bool SileroVad::process(const float *x, int n_frames, float *probs) {
     if (n_frames <= 0) return true;
+    if (take_fault(kFaultVad)) return false; // tests: the model could not be run
     ScopedDemoteBackendInfo demote;
     if (!whisper_vad_detect_speech_no_reset(ctx_, x, n_frames * frame_)) return false;
     const int n = whisper_vad_n_probs(ctx_);

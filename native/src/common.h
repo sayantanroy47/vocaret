@@ -108,8 +108,9 @@ LiveCounters &live_counters();
 
 // Fault injection for tests (src/debug.h): the next `n` passes through a site
 // throw std::bad_alloc. Sites: 1 = publishing a decode result, 2 = building a
-// decode job in a worker, 3 = an ingest round.
-enum FaultSite { kFaultPublish = 1, kFaultBuildJob = 2, kFaultIngest = 3, kFaultSites = 4 };
+// decode job in a worker, 3 = an ingest round. Site 4 does not throw: the
+// Silero VAD reports a failure, as it does when its model cannot be run.
+enum FaultSite { kFaultPublish = 1, kFaultBuildJob = 2, kFaultIngest = 3, kFaultVad = 4, kFaultSites = 5 };
 bool take_fault(int site);
 
 } // namespace vocaret

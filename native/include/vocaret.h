@@ -32,9 +32,14 @@
  *            in-flight async load. Each decode uses at most num_threads
  *            compute threads. It creates no async runtime and no event loop.
  * Memory     Per session: audio is capped by max_buffered_audio_ms and
- *            max_utterance_ms, events by max_queued_events. Decode scratch
- *            state is pooled per engine (max_parallel_decodes states per
- *            model), not per session. Accounted memory is checked against
+ *            max_utterance_ms, and the number of queued events by
+ *            max_queued_events. The size of an event is not capped: a
+ *            PARTIAL or FINAL carries the transcript of its whole generation,
+ *            about 1 KB per minute of speech, while the budget counts 1 KiB
+ *            per queued event. Call vocaret_session_reset between messages
+ *            rather than keeping one generation open for hours. Decode
+ *            scratch state is pooled per engine (max_parallel_decodes states
+ *            per model), not per session. Accounted memory is checked against
  *            memory_budget_bytes at model load and session open.
  * Errors     Every fallible function returns vocaret_status. No C++ exception
  *            and no abort crosses this boundary; internal faults surface as

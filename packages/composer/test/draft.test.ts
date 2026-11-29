@@ -47,6 +47,30 @@ describe('takes', () => {
     expect(d.value).toBe('Meet on Wednesday.');
   });
 
+  it('applies a correction to an utterance that a voice command had already committed', () => {
+    const d = take();
+    d.handle(final('Meet on Tuesday.'));
+    d.handle(cmd('Meet on Tuesday.', Command.NewLine));
+    d.handle(partial('Meet on Tuesday. No wait'));
+    expect(d.value).toBe('Meet on Tuesday.\nNo wait');
+    // "No wait, Wednesday.": the engine's transcript is now the corrected sentence.
+    d.handle(final('Meet on Wednesday.', { join: 4, text: 'Meet on Wednesday.' }));
+    expect(d.value).toBe('Meet on Wednesday.\n');
+    d.handle(final('Meet on Wednesday. At noon.', { text: 'At noon.' }));
+    expect(d.value).toBe('Meet on Wednesday.\nAt noon.');
+  });
+
+  it('leaves the draft alone when the committed text was edited before the correction', () => {
+    const d = take();
+    d.handle(final('Meet on Tuesday.'));
+    d.handle(cmd('Meet on Tuesday.', Command.NewLine));
+    d.setText('Meet on Friday.\n'); // the user changed it by hand
+    d.handle(final('Meet on Wednesday.', { join: 4, text: 'Meet on Wednesday.' }));
+    expect(d.value).toBe('Meet on Friday.\n');
+    d.handle(final('Meet on Wednesday. At noon.', { text: 'At noon.' }));
+    expect(d.value).toBe('Meet on Friday.\nAt noon.');
+  });
+
   it('dictates in the middle of text', () => {
     const d = new Draft('Hello world');
     d.caret = 5;
