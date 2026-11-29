@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstring>
 
-namespace parlance {
+namespace vocaret {
 
 namespace {
 
@@ -60,6 +60,7 @@ float cue_weight(const std::string &w, const std::vector<std::string> &langs, co
 
 LanguageGuess guess_language(const std::vector<Word> &words, const std::vector<std::string> &allowed) {
     LanguageGuess g;
+    if (allowed.empty()) return g; // nothing to choose from (found by the fuzzer: read past an empty score list)
     if (allowed.size() == 1) {
         g.decided = true;
         g.lang = allowed[0];
@@ -91,4 +92,4 @@ LanguageGuess guess_language(const std::vector<Word> &words, const std::vector<s
     return g;
 }
 
-} // namespace parlance
+} // namespace vocaret

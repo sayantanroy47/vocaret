@@ -2,13 +2,13 @@
 // computed on the caller's thread inside push_audio. O(n), no allocation.
 #pragma once
 
-#include "parlance.h"
+#include "vocaret.h"
 
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
 
-namespace parlance {
+namespace vocaret {
 
 struct Biquad {
     float b0 = 0, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
@@ -34,12 +34,12 @@ public:
 
     float rms = 0;   // 0..1
     float peak = 0;  // 0..1
-    float bands[PARLANCE_LEVEL_BANDS] = {};
+    float bands[VOCARET_LEVEL_BANDS] = {};
 
 private:
     int rate_ = 16000;
-    Biquad filt_[PARLANCE_LEVEL_BANDS];
-    bool band_on_[PARLANCE_LEVEL_BANDS] = {};
+    Biquad filt_[VOCARET_LEVEL_BANDS];
+    bool band_on_[VOCARET_LEVEL_BANDS] = {};
 };
 
 // Single-writer (writers are serialised by the session's input mutex),
@@ -58,7 +58,7 @@ private:
     std::atomic<uint32_t> seq_{0};
     std::atomic<float> rms_{0};
     std::atomic<float> peak_{0};
-    std::atomic<float> bands_[PARLANCE_LEVEL_BANDS];
+    std::atomic<float> bands_[VOCARET_LEVEL_BANDS];
 };
 
-} // namespace parlance
+} // namespace vocaret

@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace parlance {
+namespace vocaret {
 
 namespace {
 constexpr double kPi = 3.14159265358979323846;
@@ -133,4 +133,4 @@ void Resampler::flush(std::vector<float> &out) {
     reset();
 }
 
-} // namespace parlance
+} // namespace vocaret

@@ -52,26 +52,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
-name = "parlance"
-version = "0.1.0"
-dependencies = [
- "futures-core",
- "log",
- "parlance-sys",
- "serde",
- "serde_json",
- "thiserror",
- "tokio",
-]
-
-[[package]]
-name = "parlance-sys"
-version = "0.1.0"
-dependencies = [
- "cmake",
-]
-
-[[package]]
 name = "pin-project-lite"
 version = "0.2.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -201,6 +181,26 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "vocaret"
+version = "1.0.0"
+dependencies = [
+ "futures-core",
+ "log",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tokio",
+ "vocaret-sys",
+]
+
+[[package]]
+name = "vocaret-sys"
+version = "1.0.0"
+dependencies = [
+ "cmake",
+]
 
 [[package]]
 name = "zmij"

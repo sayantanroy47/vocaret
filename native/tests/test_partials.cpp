@@ -9,7 +9,7 @@ struct PacedResult {
 };
 
 // Pushes `a` at `speed` x real time while polling.
-std::vector<t::Ev> paced(parlance_session *s, const std::vector<float> &a, double speed, size_t chunk = 800) {
+std::vector<t::Ev> paced(vocaret_session *s, const std::vector<float> &a, double speed, size_t chunk = 800) {
     std::vector<t::Ev> evs;
     const double t0 = t::now_ms();
     for (size_t p = 0; p < a.size(); p += chunk) {
@@ -18,13 +18,13 @@ std::vector<t::Ev> paced(parlance_session *s, const std::vector<float> &a, doubl
         while (true) {
             const double w = due - t::now_ms();
             if (w <= 0) break;
-            parlance_event *e = nullptr;
-            if (parlance_session_poll(s, uint32_t(std::ceil(w)), &e) == PARLANCE_OK && e) evs.push_back(t::take(e));
+            vocaret_event *e = nullptr;
+            if (vocaret_session_poll(s, uint32_t(std::ceil(w)), &e) == VOCARET_OK && e) evs.push_back(t::take(e));
         }
-        while (parlance_session_push_audio(s, a.data() + p, n) == PARLANCE_ERR_OVERRUN) t::sleep_ms(1);
+        while (vocaret_session_push_audio(s, a.data() + p, n) == VOCARET_ERR_OVERRUN) t::sleep_ms(1);
     }
-    parlance_session_finish(s);
-    auto rest = t::poll_until(s, [](const t::Ev &e) { return e.kind == PARLANCE_EVENT_FINISHED; }, 30000);
+    vocaret_session_finish(s);
+    auto rest = t::poll_until(s, [](const t::Ev &e) { return e.kind == VOCARET_EVENT_FINISHED; }, 30000);
     evs.insert(evs.end(), rest.begin(), rest.end());
     return evs;
 }
@@ -36,7 +36,7 @@ void check_partials(const std::vector<t::Ev> &evs, int *n_partials) {
     for (size_t i = 0; i < evs.size(); ++i) {
         const auto &e = evs[i];
         if (i) CHECK(e.seq > evs[i - 1].seq);
-        if (e.kind != PARLANCE_EVENT_PARTIAL) continue;
+        if (e.kind != VOCARET_EVENT_PARTIAL) continue;
         ++*n_partials;
         CHECK(e.stable <= e.text.size());
         CHECK(!e.text.empty() && e.text.front() != ' ' && e.text.back() != ' ');
@@ -56,9 +56,9 @@ void test_tone_partials() {
     // on a few seconds of 220 Hz tone.
     t::Engine eng;
     eng.load("m", "fake:delay=20");
-    parlance_session_config c = t::session_config();
+    vocaret_session_config c = t::session_config();
     c.partial_interval_ms = 100;
-    parlance_session *s = t::open(eng.e, c);
+    vocaret_session *s = t::open(eng.e, c);
     std::vector<float> a = t::tone(4.0, 220.0);
     t::append(a, t::silence(1.0));
     auto evs = paced(s, a, 2.0);
@@ -70,15 +70,15 @@ void test_tone_partials() {
     bool saw_stable = false;
     size_t last_partial = 0, final_at = 0;
     for (size_t i = 0; i < evs.size(); ++i) {
-        if (evs[i].kind == PARLANCE_EVENT_PARTIAL) {
+        if (evs[i].kind == VOCARET_EVENT_PARTIAL) {
             last_partial = i;
             saw_stable = saw_stable || evs[i].stable > 0;
         }
-        if (evs[i].kind == PARLANCE_EVENT_FINAL) final_at = i;
+        if (evs[i].kind == VOCARET_EVENT_FINAL) final_at = i;
     }
     CHECK(saw_stable);
     CHECK(final_at > last_partial);
-    parlance_session_close(s);
+    vocaret_session_close(s);
 }
 
 void test_coalescing() {
@@ -86,17 +86,17 @@ void test_coalescing() {
     // pending partials, which are counted as skipped.
     t::Engine eng;
     eng.load("m", "fake:delay=400");
-    parlance_session_config c = t::session_config();
+    vocaret_session_config c = t::session_config();
     c.partial_interval_ms = 50;
-    parlance_session *s = t::open(eng.e, c);
+    vocaret_session *s = t::open(eng.e, c);
     std::vector<float> a = t::tone(6.0);
     t::append(a, t::silence(1.0));
     auto evs = paced(s, a, 1.5);
     int n = 0;
     check_partials(evs, &n);
-    parlance_engine_stats st;
+    vocaret_engine_stats st;
     st.struct_size = sizeof(st);
-    CHECK_ST(parlance_engine_get_stats(eng.e, &st), PARLANCE_OK);
+    CHECK_ST(vocaret_engine_get_stats(eng.e, &st), VOCARET_OK);
     std::printf("coalescing: %d partials, %llu decodes, %llu skipped\n", n,
                 static_cast<unsigned long long>(st.decodes_total),
                 static_cast<unsigned long long>(st.partial_decodes_skipped));
@@ -105,33 +105,33 @@ void test_coalescing() {
     // Throttle: partial decodes never ran back-to-back faster than the
     // decode time allows (one in flight per session).
     CHECK(st.decodes_total < 7000 / 400 + 4);
-    parlance_session_close(s);
+    vocaret_session_close(s);
 }
 
 void test_one_undelivered_partial() {
     // Do not poll while partials are produced: only one PARTIAL may wait.
     t::Engine eng;
     eng.load("m", "fake:delay=10");
-    parlance_session_config c = t::session_config();
+    vocaret_session_config c = t::session_config();
     c.partial_interval_ms = 50;
-    parlance_session *s = t::open(eng.e, c);
+    vocaret_session *s = t::open(eng.e, c);
     std::vector<float> a = t::tone(3.0);
     const double t0 = t::now_ms();
     for (size_t p = 0; p < a.size(); p += 800) {
-        parlance_session_push_audio(s, a.data() + p, std::min<size_t>(800, a.size() - p));
+        vocaret_session_push_audio(s, a.data() + p, std::min<size_t>(800, a.size() - p));
         const double due = t0 + 1000.0 * double(p + 800) / 16000.0;
         while (t::now_ms() < due) t::sleep_ms(2);
     }
     t::sleep_ms(200);
     std::vector<t::Ev> evs;
-    parlance_event *e = nullptr;
-    while (parlance_session_poll(s, 0, &e) == PARLANCE_OK && e) evs.push_back(t::take(e));
+    vocaret_event *e = nullptr;
+    while (vocaret_session_poll(s, 0, &e) == VOCARET_OK && e) evs.push_back(t::take(e));
     int partials = 0;
     for (const auto &x : evs)
-        if (x.kind == PARLANCE_EVENT_PARTIAL) ++partials;
+        if (x.kind == VOCARET_EVENT_PARTIAL) ++partials;
     CHECK_EQ(partials, 1);
     for (size_t i = 1; i < evs.size(); ++i) CHECK(evs[i].seq > evs[i - 1].seq);
-    parlance_session_close(s);
+    vocaret_session_close(s);
 }
 
 void test_commit_trimming() {
@@ -150,12 +150,12 @@ void test_commit_trimming() {
     }
     t::Engine eng;
     eng.load("m", spec.c_str());
-    parlance_session_config c = t::session_config();
+    vocaret_session_config c = t::session_config();
     c.partial_interval_ms = 150;
     c.max_utterance_ms = 28000;
     c.endpoint_silence_ms = 1500;
     c.commit_pause_ms = 300; // phrase commits are opt-in
-    parlance_session *s = t::open(eng.e, c);
+    vocaret_session *s = t::open(eng.e, c);
     std::vector<float> a;
     // 1 s of sound per "sentence" of 4 words, then a 250 ms pause.
     for (int i = 0; i < 18; ++i) {
@@ -173,7 +173,7 @@ void test_commit_trimming() {
     std::string final_text;
     int finals = 0;
     for (const auto &x : evs)
-        if (x.kind == PARLANCE_EVENT_FINAL) {
+        if (x.kind == VOCARET_EVENT_FINAL) {
             final_text = x.text;
             ++finals;
         }
@@ -192,7 +192,7 @@ void test_commit_trimming() {
     for (size_t i = 0; i < words.size(); ++i) in_order = in_order && i < script.size() && words[i] == script[i];
     if (!in_order) std::fprintf(stderr, "final: %s\n", final_text.c_str());
     CHECK(in_order);
-    parlance_session_close(s);
+    vocaret_session_close(s);
 }
 
 void test_languages() {
@@ -200,27 +200,27 @@ void test_languages() {
     // the event reports it, and nothing settles before the language is known.
     t::Engine eng;
     eng.load("m", "fake:delay=10:lang=de:langp=0.9");
-    parlance_session_config c = t::session_config();
+    vocaret_session_config c = t::session_config();
     c.languages = "en,de";
     c.partial_interval_ms = 100;
-    parlance_session *s = t::open(eng.e, c);
+    vocaret_session *s = t::open(eng.e, c);
     std::vector<float> a = t::tone(3.0);
     t::append(a, t::silence(1.0));
     auto evs = paced(s, a, 2.0);
     bool final_de = false;
     for (const auto &x : evs) {
-        if (x.kind == PARLANCE_EVENT_PARTIAL && x.stable > 0) CHECK(x.language == "de");
-        if (x.kind == PARLANCE_EVENT_FINAL) final_de = x.language == "de";
+        if (x.kind == VOCARET_EVENT_PARTIAL && x.stable > 0) CHECK(x.language == "de");
+        if (x.kind == VOCARET_EVENT_FINAL) final_de = x.language == "de";
     }
     CHECK(final_de);
-    parlance_session_close(s);
+    vocaret_session_close(s);
     // Pinned language: no detection, reported as pinned.
     c.languages = "fr";
     s = t::open(eng.e, c);
     evs = paced(s, a, 4.0);
     for (const auto &x : evs)
-        if (x.kind == PARLANCE_EVENT_FINAL) CHECK(x.language == "fr");
-    parlance_session_close(s);
+        if (x.kind == VOCARET_EVENT_FINAL) CHECK(x.language == "fr");
+    vocaret_session_close(s);
 }
 
 } // namespace

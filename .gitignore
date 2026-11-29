@@ -11,13 +11,31 @@ artifacts/
 .tools/
 target/
 native/build*/
+native/dist*/
 native/third_party/whisper.cpp/
-models/*.bin
+native/third_party/parakeet.cpp/
+native/third_party/transcribe.cpp/
+
+# Speech model weights are never committed (hundreds of MB, and their licence
+# is not this repository's): see models/README.md. Only the notes and the
+# manifest under models/ are tracked. The one model file that IS tracked is
+# the 885 KB voice-activity model in native/assets/, compiled into the library.
+models/*
+!models/README.md
+!models/*.json
+*.gguf
+*.onnx
+*.safetensors
+
+# bench working files and build copies
 bench/data/
 bench/out/
 bench/tts/
+bench/bin/
 bench/*.log
-native/third_party/parakeet.cpp/
-native/third_party/transcribe.cpp/
-native/build-*/
-models/*.gguf
+__pycache__/
+*.pyc
+
+# copy of native/ made for `cargo package` (crates/vocaret-sys/scripts/package-native.sh)
+crates/vocaret-sys/native/
+crates/vocaret-sys/THIRD_PARTY_NOTICES.md

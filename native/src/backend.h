@@ -5,7 +5,7 @@
 // backend, so the FakeBackend exercises exactly the production machinery.
 #pragma once
 
-#include "parlance.h"
+#include "vocaret.h"
 
 #include <atomic>
 #include <cstdint>
@@ -14,11 +14,11 @@
 #include <utility>
 #include <vector>
 
-namespace parlance {
+namespace vocaret {
 
 class LogSink;
 
-// Immutable context snapshot (parlance_session_set_context swaps these).
+// Immutable context snapshot (vocaret_session_set_context swaps these).
 struct ContextSnapshot {
     uint64_t id = 0;                 // unique per snapshot, process-wide
     std::string preceding_tail;      // tail of preceding_text (<= 2 KiB)
@@ -111,7 +111,7 @@ public:
     virtual const char *family() const = 0;                 // "whisper", "parakeet", "fake"
     // Can this model transcribe `code` (a whisper language code)?
     virtual bool supports_language(const std::string &code) const { return multilingual() || code == "en"; }
-    virtual void fill_info(parlance_model_info &info) const = 0;
+    virtual void fill_info(vocaret_model_info &info) const = 0;
     virtual uint64_t memory_bytes() const = 0;
     virtual void decode(const DecodeParams &params, DecodeOutput &out) = 0;
     virtual void detect_language(const DetectParams &params, DetectOutput &out) = 0;
@@ -132,10 +132,10 @@ struct LoadOptions {
     std::atomic<uint64_t> *mem_counter = nullptr; // engine accounting for caches created later
 };
 
-// "fake:..." spec (see README). Throws parlance::Error on bad syntax.
+// "fake:..." spec (see README). Throws vocaret::Error on bad syntax.
 std::shared_ptr<BackendModel> load_fake_model(const std::string &spec);
 
-// Throws parlance::Error (MODEL_NOT_FOUND / MODEL_INVALID / UNSUPPORTED /
+// Throws vocaret::Error (MODEL_NOT_FOUND / MODEL_INVALID / UNSUPPORTED /
 // SHUTDOWN when aborted).
 std::shared_ptr<BackendModel> load_whisper_model(const std::string &path, const LoadOptions &opt);
 
@@ -146,7 +146,7 @@ uint64_t estimate_whisper_model_bytes(uint64_t file_bytes, int n_states);
 enum class ModelFamily { Unknown, Whisper, Parakeet };
 ModelFamily sniff_model_family(const std::string &path);
 
-// Throws parlance::Error like load_whisper_model.
+// Throws vocaret::Error like load_whisper_model.
 std::shared_ptr<BackendModel> load_parakeet_model(const std::string &path, const LoadOptions &opt);
 uint64_t estimate_parakeet_model_bytes(uint64_t file_bytes, int n_states);
 bool parakeet_backend_available();
@@ -155,4 +155,4 @@ bool whisper_backend_available();
 const char *whisper_backend_system_info();
 void debug_set_elastic(int enabled, int min_ctx, int margin);
 
-} // namespace parlance
+} // namespace vocaret

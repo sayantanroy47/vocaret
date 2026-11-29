@@ -1,4 +1,4 @@
-export { Composer, type ComposerOptions, type SuggestionContext } from './composer';
+export { Composer, type ComposerOptions, type SuggestionContext, type SuggestionLabels } from './composer';
 export {
   Command,
   Draft,
@@ -6,11 +6,24 @@ export {
   WORD_REMOVED,
   WORD_UNCERTAIN,
   WORD_VOCABULARY,
+  type CommandFilter,
   type DraftOptions,
   type Effect,
   type EngineEvent,
   type EngineWord,
+  type LiveRange,
   type Span,
   type SpanKind,
 } from './draft';
-export { applyStyle, detectStyle, findSpoken, listify, phoneticKey, splitIdentifier, suggestTerms } from './text';
+export {
+  applyStyle,
+  detectStyle,
+  findSpoken,
+  listify,
+  phoneticKey,
+  splitIdentifier,
+  suggestTerms,
+  utf16Offset,
+  type CaseStyle,
+  type Piece,
+} from './text';

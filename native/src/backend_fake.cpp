@@ -9,8 +9,10 @@
 //   langp=<0..1>      probability of that language. Default 0.95.
 //   multilingual=0|1  0 behaves like an English-only model. Default 1.
 //   fail=<n>          every n-th backend call fails. Default 0 (never). fail=1: every
-//                     decode fails (ERROR + empty FINAL); with n >= 2 the engine retries
-//                     usually hide it (no ERROR event).
+//                     decode fails (ERROR + empty FINAL). With n >= 2 a failure is
+//                     hidden when it hits a speculative final (the regular decode
+//                     that follows is another call) and reported when it hits a
+//                     regular decode; which one a call is depends on timing.
 //   transducer=0|1   1 = capabilities of the Parakeet backend (no language
 //                     selection or detection, no prompt, no beam; decodes
 //                     with the previous utterance as audio context). Default 0.
@@ -39,7 +41,7 @@
 #include <sstream>
 #include <thread>
 
-namespace parlance {
+namespace vocaret {
 
 namespace {
 
@@ -68,7 +70,7 @@ public:
     }
     const char *family() const override { return "fake"; }
 
-    void fill_info(parlance_model_info &info) const override {
+    void fill_info(vocaret_model_info &info) const override {
         info.multilingual = multilingual_ ? 1 : 0;
         info.file_bytes = 0;
         info.memory_bytes = 0;
@@ -205,7 +207,7 @@ private:
             bool ident = true;
             for (char ch : key) ident = ident && ((ch >= 'a' && ch <= 'z') || ch == '_');
             if (!ident) break; // not an option: the script starts here
-            if (!is_option_key(key)) fail(PARLANCE_ERR_MODEL_INVALID, "fake model: unknown option '" + key + "'");
+            if (!is_option_key(key)) fail(VOCARET_ERR_MODEL_INVALID, "fake model: unknown option '" + key + "'");
             std::string val = token.substr(eq + 1);
             rest = colon == std::string::npos ? std::string() : rest.substr(colon + 1);
             char *endp = nullptr;
@@ -213,7 +215,7 @@ private:
             const bool is_num = endp && *endp == '\0' && !val.empty();
             auto need_num = [&](double lo, double hi) {
                 if (!is_num || num < lo || num > hi)
-                    fail(PARLANCE_ERR_MODEL_INVALID, "fake model: bad value for '" + key + "': '" + val + "'");
+                    fail(VOCARET_ERR_MODEL_INVALID, "fake model: bad value for '" + key + "': '" + val + "'");
                 return num;
             };
             if (key == "delay") delay_ms_ = need_num(0, 600000);
@@ -226,7 +228,7 @@ private:
             else if (key == "only_lang") only_lang_ = val;
             else if (key == "transducer") transducer_ = need_num(0, 1) != 0;
             else if (key == "period") period_ = need_num(0, 1) != 0;
-            else fail(PARLANCE_ERR_MODEL_INVALID, "fake model: unknown option '" + key + "'");
+            else fail(VOCARET_ERR_MODEL_INVALID, "fake model: unknown option '" + key + "'");
         }
         std::istringstream is(rest);
         std::string w;
@@ -262,4 +264,4 @@ std::shared_ptr<BackendModel> load_fake_model(const std::string &spec) {
     return std::make_shared<FakeModel>(spec);
 }
 
-} // namespace parlance
+} // namespace vocaret

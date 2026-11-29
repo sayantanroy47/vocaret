@@ -4,7 +4,7 @@
 #include <cstring>
 #include <sstream>
 
-namespace parlance {
+namespace vocaret {
 
 namespace {
 
@@ -193,4 +193,4 @@ bool cut_repetition_loops(std::vector<Word> &words) {
     return false;
 }
 
-} // namespace parlance
+} // namespace vocaret

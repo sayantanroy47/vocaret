@@ -18,6 +18,11 @@ export class Dots implements Visual {
   private n = 0;
   private readonly acc = new Float64Array(2);
 
+  reset(): void {
+    this.n = 0;
+    this.acc.fill(0);
+  }
+
   advance(dt: number, v: VizCtx): void {
     const step = dt * TRAVEL * v.speed;
     // Move outwards and drop dots that left the pill.

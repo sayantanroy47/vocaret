@@ -5,5 +5,10 @@
     "test",
     "demo",
     "vite.config.ts"
+  ],
+  // src/react.d.ts is checked against the real @types/react by test/types/tsconfig*.json.
+  "exclude": [
+    "src/react.d.ts",
+    "test/types"
   ]
 }

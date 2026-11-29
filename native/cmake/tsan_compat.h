@@ -1,4 +1,4 @@
-/* Force-included into PARLANCE_SANITIZE=thread builds with libstdc++.
+/* Force-included into VOCARET_SANITIZE=thread builds with libstdc++.
  *
  * libstdc++ implements condition_variable::wait_for/wait_until on
  * steady_clock with pthread_cond_clockwait(). The ThreadSanitizer runtime
@@ -8,8 +8,8 @@
  * makes the (header-only) timed waits use pthread_cond_timedwait(), which
  * TSan does intercept. Behaviour is otherwise identical.
  */
-#ifndef PARLANCE_TSAN_COMPAT_H
-#define PARLANCE_TSAN_COMPAT_H
+#ifndef VOCARET_TSAN_COMPAT_H
+#define VOCARET_TSAN_COMPAT_H
 #if defined(__cplusplus) && defined(__has_include)
 #if __has_include(<bits/c++config.h>)
 #include <bits/c++config.h>

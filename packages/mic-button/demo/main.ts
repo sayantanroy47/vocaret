@@ -6,7 +6,7 @@ import {
   SPECS,
   OPTION_KEYS,
   attributeName,
-  defineParlanceMic,
+  defineVocaretMic,
   resolveStyle,
   toAttributes,
   toCssProperties,
@@ -14,15 +14,16 @@ import {
   type MicLevel,
   type MicPresetName,
   type MicState,
+  type MicToggleEvent,
   type MicStyle,
   type MicVisual,
   type OptionKey,
-  type ParlanceMicElement,
+  type VocaretMicElement,
 } from '../src/index';
 import { LiveMic } from './live';
 import { SpeechSim } from './sim';
 
-defineParlanceMic();
+defineVocaretMic();
 
 const PRESET_INFO: Record<MicPresetName, string> = {
   default: "Today's ribbon look: gradient surface, soft shadow and glow, strands.",
@@ -55,13 +56,13 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
 };
 
 /** Every mic that follows the simulated session (state and level). */
-const driven: ParlanceMicElement[] = [];
+const driven: VocaretMicElement[] = [];
 /** Matrix mics: fixed state, level only. */
-const fixed: ParlanceMicElement[] = [];
+const fixed: VocaretMicElement[] = [];
 /** Playground mics: JS options from the controls. */
 
-function mic(attrs: Record<string, string>, label: string): ParlanceMicElement {
-  const m = document.createElement('parlance-mic') as ParlanceMicElement;
+function mic(attrs: Record<string, string>, label: string): VocaretMicElement {
+  const m = document.createElement('vocaret-mic') as VocaretMicElement;
   for (const [k, v] of Object.entries(attrs)) m.setAttribute(k, v);
   m.label = label;
   return m;
@@ -84,10 +85,10 @@ for (const name of MIC_PRESET_NAMES) {
   card.append(composer);
 
   const snip = el('div', 'snipline');
-  const code = el('code', '', `<parlance-mic preset="${name}"></parlance-mic>`);
+  const code = el('code', '', `<vocaret-mic preset="${name}"></vocaret-mic>`);
   const copy = el('button', 'copy', 'Copy');
   copy.type = 'button';
-  copy.dataset.text = `<parlance-mic preset="${name}"></parlance-mic>`;
+  copy.dataset.text = `<vocaret-mic preset="${name}"></vocaret-mic>`;
   snip.append(code, copy);
   card.append(snip);
   presetGrid.append(card);
@@ -260,12 +261,12 @@ function refreshPlayground(syncControls = true) {
   slotMic.preset = playPreset;
   slotMic.options = { ...pg, size: 40 };
   const style = { ...pg };
-  $('#snip-html').textContent = `<parlance-mic${playPreset === 'default' ? '' : ` preset="${playPreset}"`}${
+  $('#snip-html').textContent = `<vocaret-mic${playPreset === 'default' ? '' : ` preset="${playPreset}"`}${
     toAttributes(style) ? ` ${toAttributes(style)}` : ''
-  }></parlance-mic>`;
+  }></vocaret-mic>`;
   const css = toCssProperties(style);
   $('#snip-css').textContent = `${playPreset === 'default' ? '' : `/* set preset="${playPreset}" on the element; presets are not CSS */\n`}${
-    css ? `parlance-mic {\n  ${css.split('\n').join('\n  ')}\n}` : '/* defaults: no custom properties needed */'
+    css ? `vocaret-mic {\n  ${css.split('\n').join('\n  ')}\n}` : '/* defaults: no custom properties needed */'
   }`;
   $('#snip-js').textContent = `${
     playPreset === 'default' ? '' : `el.preset = '${playPreset}';\n`
@@ -311,20 +312,21 @@ function sessionState(now: number): MicState {
   return lvl.speechProb > 0.5 ? 'speech' : 'listening';
 }
 
-function toggleSession() {
+/** `detail.on`: the click asks to start (idle or error) or to stop (listening, speech, finalizing). */
+function onToggle(e: MicToggleEvent) {
   if (forced !== 'auto') setForced('auto');
   const now = performance.now();
-  if (sessionOn) {
-    sessionOn = false;
-    finalizingUntil = now + 700 + Math.random() * 900;
+  if (!e.detail.on) {
+    if (sessionOn) {
+      sessionOn = false;
+      finalizingUntil = now + 700 + Math.random() * 900;
+    }
   } else if (finalizingUntil <= now) {
     sessionOn = true;
   }
 }
-document.addEventListener('toggle', (e) => {
-  const t = e.target as Element;
-  if (t.tagName === 'PARLANCE-MIC' && !fixed.includes(t as ParlanceMicElement)) toggleSession();
-});
+// `toggle` does not bubble: listen on each mic that drives the session.
+for (const m of driven) m.addEventListener('toggle', onToggle);
 
 // ------------------------------------------------------------ feed loop
 const meterBars = $('#meter-bars');

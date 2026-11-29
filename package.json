@@ -1,22 +1,26 @@
 {
-  "name": "parlance-workspace",
+  "name": "vocaret-workspace",
   "private": true,
   "type": "module",
-  "description": "Parlance web tooling: the <parlance-mic> mic button and a test page for the native engine (apps/demo). The engine is native/ and crates/.",
-  "license": "UNLICENSED",
+  "description": "Vocaret web tooling: the <vocaret-mic> mic button and a test page for the native engine (apps/demo). The engine is native/ and crates/.",
+  "license": "Apache-2.0",
   "workspaces": [
     "packages/mic-button",
     "packages/composer",
     "apps/demo"
   ],
   "scripts": {
-    "build": "npm run build -w @parlance/mic-button -w @parlance/composer",
+    "build": "npm run build -w @vocaret/mic-button -w @vocaret/composer",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm test --workspaces --if-present",
-    "demo": "npm run dev -w @parlance/demo",
-    "demo:mic-button": "npm run demo -w @parlance/mic-button"
+    "test:browser": "npm run test:browser --workspaces --if-present",
+    "demo": "npm run dev -w @vocaret/demo",
+    "demo:mic-button": "npm run demo -w @vocaret/mic-button"
   },
   "devDependencies": {
+    "@vitest/browser-playwright": "^5.1.2",
+    "jsdom": "^29.1.1",
+    "playwright": "^1.65.1",
     "tsup": "^8.5.1",
     "typescript": "^5.9.3",
     "vite": "^8.4.0",

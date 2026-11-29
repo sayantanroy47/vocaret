@@ -1,4 +1,4 @@
-"""STT accuracy runner for parlance-cli (stdlib only; uses bench/wer.py).
+"""STT accuracy runner for vocaret-cli (stdlib only; uses bench/wer.py).
 
 Run 3 (product model + references). Every accuracy invocation uses the CLI defaults for VAD
 (built in; no --vad-model) and default threads (no --threads). Standard cells run with
@@ -29,8 +29,8 @@ sys.path.insert(0, HERE)
 import wer  # noqa: E402
 
 ROOT = os.path.dirname(HERE).replace("\\", "/")
-BUILD_CLI = ROOT + "/native/build/parlance-cli.exe"
-BIN_CLI = ROOT + "/bench/bin/parlance-cli.exe"
+BUILD_CLI = ROOT + "/native/build/vocaret-cli.exe"
+BIN_CLI = ROOT + "/bench/bin/vocaret-cli.exe"
 MODELS = ROOT + "/models"
 DATA = ROOT + "/bench/data"
 OUT = ROOT + "/bench/out"

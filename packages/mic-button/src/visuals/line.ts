@@ -21,6 +21,11 @@ export class Line implements Visual {
   private acc = 0;
   private seed = 0x2545f491;
 
+  reset(): void {
+    this.ring.fill(0);
+    this.acc = 0;
+  }
+
   advance(dt: number, v: VizCtx): void {
     this.acc += dt * RATE * v.speed;
     let guard = 0;

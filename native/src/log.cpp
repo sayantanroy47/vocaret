@@ -5,26 +5,26 @@
 #include <cstring>
 #include <thread>
 
-#if PARLANCE_HAVE_WHISPER
+#if VOCARET_HAVE_WHISPER
 #include "whisper.h"
 #endif
-#if PARLANCE_HAVE_PARAKEET
+#if VOCARET_HAVE_PARAKEET
 #include "parakeet.h"
 #endif
 
-namespace parlance {
+namespace vocaret {
 
 namespace {
 thread_local LogSink *tl_sink = nullptr;
 thread_local bool tl_quiet = false;
 thread_local bool tl_demote_info = false;
 thread_local MemCapture *tl_capture = nullptr;
-#if PARLANCE_HAVE_WHISPER
-thread_local int tl_last_level = PARLANCE_LOG_INFO;
+#if VOCARET_HAVE_WHISPER
+thread_local int tl_last_level = VOCARET_LOG_INFO;
 #endif
 } // namespace
 
-LogSink::LogSink(parlance_log_fn fn, void *user, int level)
+LogSink::LogSink(vocaret_log_fn fn, void *user, int level)
     : active_(fn != nullptr && level > 0), fn_(fn), user_(user), level_(level) {}
 
 void LogSink::log(int level, const char *msg) {
@@ -33,7 +33,7 @@ void LogSink::log(int level, const char *msg) {
     // then waits for inflight_ to drain, so no call can start after it
     // returns, and no lock is held while the host callback runs.
     inflight_.fetch_add(1, std::memory_order_seq_cst);
-    if (active_.load(std::memory_order_seq_cst)) fn_(user_, static_cast<parlance_log_level>(level), msg);
+    if (active_.load(std::memory_order_seq_cst)) fn_(user_, static_cast<vocaret_log_level>(level), msg);
     inflight_.fetch_sub(1, std::memory_order_seq_cst);
 }
 
@@ -68,7 +68,7 @@ ScopedMemCapture::~ScopedMemCapture() { tl_capture = prev_; }
 
 namespace {
 
-#if PARLANCE_HAVE_WHISPER
+#if VOCARET_HAVE_WHISPER
 double parse_mb(const char *text) {
     // "...  =   14.15 MB"
     const char *eq = std::strrchr(text, '=');
@@ -106,16 +106,16 @@ void backend_log_trampoline(enum ggml_log_level level, const char *text, void * 
     if (!sink) return;
     int lvl;
     switch (level) {
-    case GGML_LOG_LEVEL_DEBUG: lvl = PARLANCE_LOG_DEBUG; break;
-    case GGML_LOG_LEVEL_INFO: lvl = PARLANCE_LOG_INFO; break;
-    case GGML_LOG_LEVEL_WARN: lvl = PARLANCE_LOG_WARN; break;
-    case GGML_LOG_LEVEL_ERROR: lvl = PARLANCE_LOG_ERROR; break;
+    case GGML_LOG_LEVEL_DEBUG: lvl = VOCARET_LOG_DEBUG; break;
+    case GGML_LOG_LEVEL_INFO: lvl = VOCARET_LOG_INFO; break;
+    case GGML_LOG_LEVEL_WARN: lvl = VOCARET_LOG_WARN; break;
+    case GGML_LOG_LEVEL_ERROR: lvl = VOCARET_LOG_ERROR; break;
     case GGML_LOG_LEVEL_CONT: lvl = tl_last_level; break;
-    default: lvl = PARLANCE_LOG_DEBUG; break;
+    default: lvl = VOCARET_LOG_DEBUG; break;
     }
     if (level != GGML_LOG_LEVEL_CONT) tl_last_level = lvl;
-    if (tl_quiet && (lvl == PARLANCE_LOG_ERROR || lvl == PARLANCE_LOG_WARN)) lvl = PARLANCE_LOG_DEBUG;
-    if (tl_demote_info && lvl == PARLANCE_LOG_INFO) lvl = PARLANCE_LOG_DEBUG;
+    if (tl_quiet && (lvl == VOCARET_LOG_ERROR || lvl == VOCARET_LOG_WARN)) lvl = VOCARET_LOG_DEBUG;
+    if (tl_demote_info && lvl == VOCARET_LOG_INFO) lvl = VOCARET_LOG_DEBUG;
     if (!sink->enabled(lvl)) return;
     char buf[1024];
     std::snprintf(buf, sizeof(buf), "%s", text);
@@ -132,13 +132,13 @@ std::once_flag g_hook_once;
 
 void install_backend_log_hook() {
     std::call_once(g_hook_once, [] {
-#if PARLANCE_HAVE_WHISPER
+#if VOCARET_HAVE_WHISPER
         whisper_log_set(backend_log_trampoline, nullptr);
 #endif
-#if PARLANCE_HAVE_PARAKEET
+#if VOCARET_HAVE_PARAKEET
         parakeet_log_set(backend_log_trampoline, nullptr);
 #endif
     });
 }
 
-} // namespace parlance
+} // namespace vocaret

@@ -2,7 +2,7 @@
 #pragma once
 
 #include "debug.h"
-#include "parlance.h"
+#include "vocaret.h"
 
 #include <algorithm>
 #include <atomic>
@@ -69,26 +69,26 @@ inline int &failures() {
         }                                                                                              \
     } while (0)
 
-#define CHECK_EQ(a, b)                                                                                 \
-    do {                                                                                               \
-        auto va_ = (a);                                                                                \
-        auto vb_ = (b);                                                                                \
-        if (!(va_ == vb_)) {                                                                           \
+#define CHECK_EQ(a, b)                                                                                            \
+    do {                                                                                                          \
+        auto va_ = (a);                                                                                           \
+        auto vb_ = (b);                                                                                           \
+        if (!(va_ == vb_)) {                                                                                      \
             std::fprintf(stderr, "%s:%d: CHECK_EQ failed: %s == %s (%lld vs %lld)\n", __FILE__, __LINE__, #a, #b, \
-                         (long long)va_, (long long)vb_);                                              \
-            ++t::failures();                                                                           \
-        }                                                                                              \
+                         (long long)va_, (long long)vb_);                                                         \
+            ++t::failures();                                                                                      \
+        }                                                                                                         \
     } while (0)
 
-#define CHECK_ST(expr, expected)                                                                       \
-    do {                                                                                               \
-        parlance_status st_ = (expr);                                                                  \
-        if (st_ != (expected)) {                                                                       \
+#define CHECK_ST(expr, expected)                                                                                  \
+    do {                                                                                                          \
+        vocaret_status st_ = (expr);                                                                              \
+        if (st_ != (expected)) {                                                                                  \
             std::fprintf(stderr, "%s:%d: %s returned %s (%d), expected %s; last error: %s\n", __FILE__, __LINE__, \
-                         #expr, parlance_status_string(st_), (int)st_, parlance_status_string(expected), \
-                         parlance_last_error_message());                                               \
-            ++t::failures();                                                                           \
-        }                                                                                              \
+                         #expr, vocaret_status_string(st_), (int)st_, vocaret_status_string(expected),            \
+                         vocaret_last_error_message());                                                           \
+            ++t::failures();                                                                                      \
+        }                                                                                                         \
     } while (0)
 
 #define REQUIRE(cond)                                                                                  \
@@ -150,60 +150,127 @@ inline void append(std::vector<float> &a, const std::vector<float> &b) {
 }
 
 struct Engine {
-    parlance_engine *e = nullptr;
+    vocaret_engine *e = nullptr;
     explicit Engine(unsigned workers = 1, unsigned threads = 2, unsigned max_sessions = 0) {
-        parlance_engine_config c;
-        parlance_engine_config_init(&c);
+        vocaret_engine_config c;
+        vocaret_engine_config_init(&c);
         c.max_parallel_decodes = workers;
         c.num_threads = threads;
         c.max_sessions = max_sessions;
-        REQUIRE(parlance_engine_create(&c, &e) == PARLANCE_OK);
+        REQUIRE(vocaret_engine_create(&c, &e) == VOCARET_OK);
     }
     ~Engine() {
-        if (e) parlance_engine_destroy(e);
+        if (e) vocaret_engine_destroy(e);
     }
     void load(const char *id, const char *path) {
-        parlance_model_config m;
-        parlance_model_config_init(&m);
+        vocaret_model_config m;
+        vocaret_model_config_init(&m);
         m.id = id;
         m.path = path;
-        parlance_status st = parlance_engine_load_model(e, &m);
-        if (st != PARLANCE_OK) std::fprintf(stderr, "load %s: %s\n", path, parlance_last_error_message());
-        REQUIRE(st == PARLANCE_OK);
+        vocaret_status st = vocaret_engine_load_model(e, &m);
+        if (st != VOCARET_OK) std::fprintf(stderr, "load %s: %s\n", path, vocaret_last_error_message());
+        REQUIRE(st == VOCARET_OK);
     }
     void destroy() {
-        parlance_engine_destroy(e);
+        vocaret_engine_destroy(e);
         e = nullptr;
     }
 };
 
-inline parlance_session_config session_config(const char *model_id = "m") {
-    parlance_session_config c;
-    parlance_session_config_init(&c);
+// A copy of `path` without its last `cut` bytes, next to the original (an
+// interrupted download). Empty when it cannot be written; remove it after use.
+inline std::string truncated_copy(const std::string &path, size_t cut) {
+    const std::string out = path + ".truncated-test.tmp";
+    std::FILE *in = std::fopen(path.c_str(), "rb");
+    if (!in) return "";
+    std::fseek(in, 0, SEEK_END);
+    const long long size = static_cast<long long>(
+#if defined(_WIN32)
+        _ftelli64(in)
+#else
+        ftello(in)
+#endif
+    );
+    std::fseek(in, 0, SEEK_SET);
+    std::FILE *of = std::fopen(out.c_str(), "wb");
+    if (!of || size <= static_cast<long long>(cut)) {
+        std::fclose(in);
+        if (of) std::fclose(of);
+        return "";
+    }
+    std::vector<char> buf(size_t(1) << 20);
+    long long left = size - static_cast<long long>(cut);
+    bool ok = true;
+    while (left > 0 && ok) {
+        const size_t want = static_cast<size_t>(std::min<long long>(left, static_cast<long long>(buf.size())));
+        const size_t got = std::fread(buf.data(), 1, want, in);
+        ok = got == want && std::fwrite(buf.data(), 1, got, of) == got;
+        left -= static_cast<long long>(got);
+    }
+    std::fclose(in);
+    ok = std::fclose(of) == 0 && ok;
+    if (!ok) {
+        std::remove(out.c_str());
+        return "";
+    }
+    return out;
+}
+
+// Loading a file cut `cut` bytes short must fail with MODEL_INVALID. A cut
+// inside the last tensor is the case the backends' own loaders let through.
+inline void check_truncated_model_refused(vocaret_engine *e, const std::string &model, size_t cut) {
+    const std::string path = truncated_copy(model, cut);
+    if (path.empty()) {
+        std::printf("truncated-model check skipped (cannot write next to %s)\n", model.c_str());
+        return;
+    }
+    vocaret_model_config m;
+    vocaret_model_config_init(&m);
+    m.id = "truncated";
+    m.path = path.c_str();
+    const vocaret_status st = vocaret_engine_load_model(e, &m);
+    if (st != VOCARET_ERR_MODEL_INVALID) {
+        std::fprintf(stderr,
+                     "truncated model (%zu bytes short): load returned %s, expected MODEL_INVALID; last error: %s\n", cut,
+                     vocaret_status_string(st), vocaret_last_error_message());
+        ++failures();
+        if (st == VOCARET_OK) vocaret_engine_unload_model(e, "truncated");
+    }
+    std::remove(path.c_str());
+}
+
+inline vocaret_session_config session_config(const char *model_id = "m") {
+    vocaret_session_config c;
+    vocaret_session_config_init(&c);
     c.model_id = model_id;
     // The longer mid-sentence endpoint depends on which decode has finished by
     // the time the silence is long enough, so utterance counts would depend on
     // machine speed (they did under TSan). Tests that count utterances use the
     // fixed endpoint; tests of the feature set the field themselves.
-    c.endpoint_open_silence_ms = PARLANCE_ENDPOINT_OPEN_OFF;
+    c.endpoint_open_silence_ms = VOCARET_ENDPOINT_OPEN_OFF;
     return c;
 }
 
-inline parlance_session *open(parlance_engine *e, const parlance_session_config &c) {
-    parlance_session *s = nullptr;
-    parlance_status st = parlance_session_open(e, &c, &s);
-    if (st != PARLANCE_OK) std::fprintf(stderr, "open: %s: %s\n", parlance_status_string(st), parlance_last_error_message());
-    REQUIRE(st == PARLANCE_OK && s);
+inline vocaret_session *open(vocaret_engine *e, const vocaret_session_config &c) {
+    vocaret_session *s = nullptr;
+    vocaret_status st = vocaret_session_open(e, &c, &s);
+    if (st != VOCARET_OK) std::fprintf(stderr, "open: %s: %s\n", vocaret_status_string(st), vocaret_last_error_message());
+    REQUIRE(st == VOCARET_OK && s);
     return s;
 }
 
-inline void push_all(parlance_session *s, const std::vector<float> &a, size_t chunk = 1600) {
+// Pushes everything, waiting while the input buffer is full. A session that
+// refuses pushes for a minute has stalled: that fails the test here instead of
+// at the ctest timeout.
+inline void push_all(vocaret_session *s, const std::vector<float> &a, size_t chunk = 1600) {
     for (size_t p = 0; p < a.size(); p += chunk) {
         size_t n = std::min(chunk, a.size() - p);
+        const double t_end = now_ms() + 60000;
         while (true) {
-            parlance_status st = parlance_session_push_audio(s, a.data() + p, n);
-            if (st == PARLANCE_OK) break;
-            REQUIRE(st == PARLANCE_ERR_OVERRUN);
+            vocaret_status st = vocaret_session_push_audio(s, a.data() + p, n);
+            if (st == VOCARET_OK) break;
+            REQUIRE(st == VOCARET_ERR_OVERRUN);
+            REQUIRE(now_ms() < t_end);
             sleep_ms(2);
         }
     }
@@ -223,22 +290,22 @@ struct Ev {
     uint32_t latency;
 };
 
-inline Ev take(parlance_event *e) {
+inline Ev take(vocaret_event *e) {
     Ev v{e->kind, e->sequence, e->generation, e->utterance_id, e->text, e->stable_bytes, e->dropped_ms, e->status,
          e->language, e->audio_start_ms, e->latency_ms};
-    parlance_event_free(e);
+    vocaret_event_free(e);
     return v;
 }
 
 // Polls until `until` returns true for an event, or timeout. Returns all events seen.
-inline std::vector<Ev> poll_until(parlance_session *s, const std::function<bool(const Ev &)> &until,
+inline std::vector<Ev> poll_until(vocaret_session *s, const std::function<bool(const Ev &)> &until,
                                   double timeout_ms = 10000) {
     std::vector<Ev> out;
     const double t_end = now_ms() + timeout_ms;
     while (now_ms() < t_end) {
-        parlance_event *e = nullptr;
-        parlance_status st = parlance_session_poll(s, 50, &e);
-        if (st != PARLANCE_OK) break;
+        vocaret_event *e = nullptr;
+        vocaret_status st = vocaret_session_poll(s, 50, &e);
+        if (st != VOCARET_OK) break;
         if (!e) continue;
         out.push_back(take(e));
         if (until(out.back())) break;
@@ -252,9 +319,9 @@ inline bool has_kind(const std::vector<Ev> &evs, int kind) {
     return false;
 }
 
-inline parlance_debug_counts counts() {
-    parlance_debug_counts c;
-    parlance_debug_get_counts(&c);
+inline vocaret_debug_counts counts() {
+    vocaret_debug_counts c;
+    vocaret_debug_get_counts(&c);
     return c;
 }
 

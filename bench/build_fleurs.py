@@ -10,7 +10,7 @@ import numpy as np
 import pyarrow.parquet as pq
 import soundfile as sf
 
-ROOT = "B:/Github Projects/parlance/bench/data"
+ROOT = "B:/Github Projects/vocaret/bench/data"
 RAW = ROOT + "/.raw"
 SR = 16000
 N = 40

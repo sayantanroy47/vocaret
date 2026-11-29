@@ -1,6 +1,6 @@
 // Cleanup stage (src/cleanup.cpp): a table of cases per language covering
 // each rule and its traps, plus the event-level behaviour (verbatim text,
-// removed words kept with PARLANCE_WORD_FLAG_REMOVED) on the fake backend.
+// removed words kept with VOCARET_WORD_FLAG_REMOVED) on the fake backend.
 //
 // Input syntax: words separated by spaces; "<gap>" between two words adds a
 // 300 ms pause there (words are 300 ms long with 50 ms gaps otherwise);
@@ -13,13 +13,13 @@
 
 namespace {
 
-constexpr uint32_t D = parlance::kCleanDefault;
+constexpr uint32_t D = vocaret::kCleanDefault;
 // The rules before self-correction and spoken symbols became default.
-constexpr uint32_t BASE = parlance::kCleanFillers | parlance::kCleanRepeats | parlance::kCleanHygiene;
-constexpr uint32_t SC = BASE | parlance::kCleanSelfCorrection;
-constexpr uint32_t SYM = BASE | parlance::kCleanSpokenSymbols;
-constexpr uint32_t SP = parlance::kCleanHygiene | parlance::kCleanSpokenPunctuation;
-constexpr uint32_t NUM = parlance::kCleanHygiene | parlance::kCleanNumbers;
+constexpr uint32_t BASE = vocaret::kCleanFillers | vocaret::kCleanRepeats | vocaret::kCleanHygiene;
+constexpr uint32_t SC = BASE | vocaret::kCleanSelfCorrection;
+constexpr uint32_t SYM = BASE | vocaret::kCleanSpokenSymbols;
+constexpr uint32_t SP = vocaret::kCleanHygiene | vocaret::kCleanSpokenPunctuation;
+constexpr uint32_t NUM = vocaret::kCleanHygiene | vocaret::kCleanNumbers;
 
 struct Case {
     const char *lang;
@@ -116,6 +116,23 @@ const Case kCases[] = {
     {"en", SC, "Meet at three, I mean four.", "Meet at four."},
     {"en", SC, "No wait, that's fine.", "No wait, that's fine."},
     {"en", SC, "Book the flight, sorry I mean the train.", "Book the train."},
+    // words that are prose most of the time delete nothing ...
+    {"en", SC, "That's not what I meant to say.", "That's not what I meant to say."},
+    {"en", SC, "The thing I meant is simple.", "The thing I meant is simple."},
+    {"en", SC, "We finished. I meant the other one.", "We finished. I meant the other one."},
+    {"en", SC, "The correction was approved.", "The correction was approved."},
+    {"en", SC, "I sent a correction. The team agreed.", "I sent a correction. The team agreed."},
+    {"en", SC, "It broke. Oops, I forgot the attachment.", "It broke. Oops, I forgot the attachment."},
+    // ... and still correct, like the other weak cues, after a pause before a parallel repair
+    {"en", SC, "Meet at three, I meant four.", "Meet at four."},
+    {"en", SC, "Send it to Tom, correction, Jerry.", "Send it to Jerry."},
+    // the replaced words are the ones that parallel the repair, not as many as its head
+    {"en", SC, "Ask Bob, no wait, Alice Smith.", "Ask Alice Smith."},
+    {"en", SC, "Go left, no wait, right.", "Go right."},
+    // a single letter is a word, a drawn-out one a hesitation
+    {"en", D, "The room is 5 m long.", "The room is 5 m long."},
+    {"en", D, "Option M is best.", "Option M is best."},
+    {"en", D, "Mm, the room is long.", "The room is long."},
     // spoken symbols
     {"en", SYM, "Open source slash components slash app dot tsx.", "Open source/components/app.tsx."},
     {"en", SYM, "cd dot dot slash lib", "cd ../lib"},
@@ -130,6 +147,8 @@ const Case kCases[] = {
     {"en", SYM, "Use snake underscore case.", "Use snake_case."},
     {"en", SYM, "Add a dash of salt.", "Add a dash of salt."},
     {"en", SYM, "Five minus two is three.", "Five minus two is three."},
+    {"en", SYM, "Revenue minus costs equals profit.", "Revenue minus costs equals profit."},
+    {"en", SYM, "Run rm minus rf build.", "Run rm -rf build."},
     {"en", SYM, "Use a slash.", "Use a slash."},
     {"en", SYM, "It ends with a dot.", "It ends with a dot."},
     // the repeat rule keeps doubled symbols for it
@@ -218,6 +237,7 @@ const Case kCases[] = {
     {"de", SC, "Nimm Redis, nein warte, doch Postgres.", "Nimm Postgres."},
     {"de", SC, "Wir treffen uns um drei, ich meine vier.", "Wir treffen uns um vier."},
     {"de", SC, "Ich meine, das ist gut.", "Ich meine, das ist gut."},
+    {"de", SC, "Die Korrektur wurde genehmigt.", "Die Korrektur wurde genehmigt."},
     // spoken punctuation (opt-in)
     {"de", SP, "Hallo Komma wie geht's Fragezeichen", "Hallo, wie geht's?"},
     {"de", SP, "Erste Zeile neue Zeile zweite Zeile", "Erste Zeile\nZweite Zeile"},
@@ -241,18 +261,18 @@ const Case kCases[] = {
     {"fr", D, "Hmm, d'accord.", "D'accord."},
 };
 
-std::vector<parlance::Word> make_words(const std::string &in) {
-    std::vector<parlance::Word> out;
+std::vector<vocaret::Word> make_words(const std::string &in) {
+    std::vector<vocaret::Word> out;
     int32_t t = 0;
     bool gap = false;
-    for (auto &w : parlance::split_words(in)) {
+    for (auto &w : vocaret::split_words(in)) {
         if (w.text == "<gap>") {
             gap = true;
             continue;
         }
         if (gap) t += 300;
         gap = false;
-        parlance::Word x = w;
+        vocaret::Word x = w;
         const std::string low = "@low";
         if (x.text.size() > low.size() && x.text.compare(x.text.size() - low.size(), low.size(), low) == 0) {
             x.text.resize(x.text.size() - low.size());
@@ -266,16 +286,16 @@ std::vector<parlance::Word> make_words(const std::string &in) {
         if (!out.empty() && x.sep.empty()) x.sep = " ";
         out.push_back(x);
     }
-    parlance::fill_norms(out);
+    vocaret::fill_norms(out);
     return out;
 }
 
 void test_table() {
     int en = 0, de = 0, failed = 0;
     for (const Case &c : kCases) {
-        std::vector<parlance::Word> w = make_words(c.in);
-        const parlance::CleanupResult r = parlance::cleanup_words(w, c.mask, c.lang);
-        const std::string got = parlance::join_words(r.kept);
+        std::vector<vocaret::Word> w = make_words(c.in);
+        const vocaret::CleanupResult r = vocaret::cleanup_words(w, c.mask, c.lang);
+        const std::string got = vocaret::join_words(r.kept);
         if (got != c.out) {
             std::fprintf(stderr, "[%s 0x%x] '%s'\n   got      '%s'\n   expected '%s'\n", c.lang, c.mask, c.in,
                          got.c_str(), c.out);
@@ -284,7 +304,7 @@ void test_table() {
         // Every input word comes back in `all`, removed ones flagged.
         size_t removed = 0;
         for (const auto &x : r.all)
-            if (x.flags & PARLANCE_WORD_FLAG_REMOVED) ++removed;
+            if (x.flags & VOCARET_WORD_FLAG_REMOVED) ++removed;
         CHECK_EQ(r.all.size(), w.size());
         CHECK_EQ(removed + r.kept.size(), w.size());
         if (std::string(c.lang) == "en") ++en;
@@ -296,36 +316,36 @@ void test_table() {
 }
 
 // End to end on the fake backend: text cleaned, verbatim kept, removed words
-// flagged, transcript built; PARLANCE_CLEANUP_OFF leaves the text alone.
+// flagged, transcript built; VOCARET_CLEANUP_OFF leaves the text alone.
 void test_events() {
-    for (const uint32_t mask : {0u, PARLANCE_CLEANUP_OFF}) {
+    for (const uint32_t mask : {0u, VOCARET_CLEANUP_OFF}) {
         t::Engine eng;
         eng.load("m", "fake:uh I I think um we should go now and then we stop");
-        parlance_session_config c = t::session_config();
+        vocaret_session_config c = t::session_config();
         c.partials = 0;
         c.word_details = 1;
         c.cleanup = mask;
-        parlance_session *s = t::open(eng.e, c);
+        vocaret_session *s = t::open(eng.e, c);
         std::vector<float> a = t::tone(2.5);
         t::append(a, t::silence(1.0));
         t::push_all(s, a);
-        parlance_session_finish(s);
+        vocaret_session_finish(s);
         bool got = false;
         const double end = t::now_ms() + 10000;
         while (t::now_ms() < end) {
-            parlance_event *e = nullptr;
-            if (parlance_session_poll(s, 50, &e) != PARLANCE_OK || !e) continue;
-            const bool done = e->kind == PARLANCE_EVENT_FINISHED;
-            if (e->kind == PARLANCE_EVENT_FINAL && e->text[0]) {
+            vocaret_event *e = nullptr;
+            if (vocaret_session_poll(s, 50, &e) != VOCARET_OK || !e) continue;
+            const bool done = e->kind == VOCARET_EVENT_FINISHED;
+            if (e->kind == VOCARET_EVENT_FINAL && e->text[0]) {
                 got = true;
                 std::printf("cleanup 0x%x: text '%s' verbatim '%s' transcript '%s'\n", mask, e->text, e->verbatim_text,
                             e->transcript);
-                CHECK(e->struct_size >= offsetof(parlance_event, transcript) + sizeof(e->transcript));
+                CHECK(e->struct_size >= offsetof(vocaret_event, transcript) + sizeof(e->transcript));
                 CHECK(std::string(e->transcript) == e->text);
-                CHECK(e->join == PARLANCE_JOIN_FIRST);
+                CHECK(e->join == VOCARET_JOIN_FIRST);
                 uint32_t removed = 0;
                 for (uint32_t i = 0; i < e->word_count; ++i)
-                    if (e->words[i].flags & PARLANCE_WORD_FLAG_REMOVED) ++removed;
+                    if (e->words[i].flags & VOCARET_WORD_FLAG_REMOVED) ++removed;
                 if (mask == 0) {
                     CHECK(std::string(e->text).find("uh") == std::string::npos);
                     CHECK(std::string(e->text).find("I I") == std::string::npos);
@@ -336,19 +356,19 @@ void test_events() {
                     CHECK(removed == 0);
                 }
             }
-            parlance_event_free(e);
+            vocaret_event_free(e);
             if (done) break;
         }
         CHECK(got);
-        parlance_session_close(s);
+        vocaret_session_close(s);
     }
     // Unknown bits are rejected.
     t::Engine eng;
     eng.load("m", "fake:");
-    parlance_session_config c = t::session_config();
+    vocaret_session_config c = t::session_config();
     c.cleanup = 0x100;
-    parlance_session *s = nullptr;
-    CHECK_ST(parlance_session_open(eng.e, &c, &s), PARLANCE_ERR_INVALID_CONFIG);
+    vocaret_session *s = nullptr;
+    CHECK_ST(vocaret_session_open(eng.e, &c, &s), VOCARET_ERR_INVALID_CONFIG);
 }
 
 struct Final {
@@ -363,31 +383,31 @@ std::vector<Final> run_finals(const char *spec, std::initializer_list<double> ut
                               int guard = 1) {
     t::Engine eng;
     eng.load("m", spec);
-    parlance_session_config c = t::session_config();
+    vocaret_session_config c = t::session_config();
     c.partials = 0;
     c.word_details = 1;
     c.cleanup = cleanup;
     c.suppress_hallucinations = guard;
-    parlance_session *s = t::open(eng.e, c);
+    vocaret_session *s = t::open(eng.e, c);
     std::vector<float> a;
     for (double sec : utts) {
         t::append(a, t::tone(sec));
         t::append(a, t::silence(1.2));
     }
     t::push_all(s, a);
-    parlance_session_finish(s);
+    vocaret_session_finish(s);
     std::vector<Final> out;
     const double end = t::now_ms() + 15000;
     while (t::now_ms() < end) {
-        parlance_event *e = nullptr;
-        if (parlance_session_poll(s, 50, &e) != PARLANCE_OK || !e) continue;
-        const bool done = e->kind == PARLANCE_EVENT_FINISHED;
-        if (e->kind == PARLANCE_EVENT_FINAL)
+        vocaret_event *e = nullptr;
+        if (vocaret_session_poll(s, 50, &e) != VOCARET_OK || !e) continue;
+        const bool done = e->kind == VOCARET_EVENT_FINISHED;
+        if (e->kind == VOCARET_EVENT_FINAL)
             out.push_back({e->text, e->transcript, e->join, e->transcript_stable_bytes, e->word_count});
-        parlance_event_free(e);
+        vocaret_event_free(e);
         if (done) break;
     }
-    parlance_session_close(s);
+    vocaret_session_close(s);
     return out;
 }
 
@@ -395,45 +415,45 @@ std::vector<Final> run_finals(const char *spec, std::initializer_list<double> ut
 // replaces the first; without self-correction it is just the next sentence.
 void test_correction_across_utterances() {
     const char *spec = "fake:Meet on Tuesday. | No, wait, on Wednesday.";
-    std::vector<Final> f = run_finals(spec, {0.75, 1.0}, PARLANCE_CLEANUP_DEFAULT);
+    std::vector<Final> f = run_finals(spec, {0.75, 1.0}, VOCARET_CLEANUP_DEFAULT);
     for (const auto &x : f)
         std::printf("replace: join %u text '%s' transcript '%s' stable %zu words %zu\n", x.join, x.text.c_str(),
                     x.transcript.c_str(), x.stable, x.words);
     REQUIRE(f.size() == 2);
     CHECK(f[0].text == "Meet on Tuesday.");
-    CHECK_EQ(f[0].join, PARLANCE_JOIN_FIRST);
+    CHECK_EQ(f[0].join, VOCARET_JOIN_FIRST);
     CHECK_EQ(f[0].stable, 0u); // the next FINAL may still correct it
     CHECK(f[1].text == "Meet on Wednesday.");
-    CHECK_EQ(f[1].join, PARLANCE_JOIN_REPLACE);
+    CHECK_EQ(f[1].join, VOCARET_JOIN_REPLACE);
     CHECK(f[1].transcript == "Meet on Wednesday.");
     CHECK_EQ(f[1].words, 7u); // both utterances' words, the replaced ones flagged removed
 
-    f = run_finals(spec, {0.75, 1.0}, PARLANCE_CLEANUP_FILLERS | PARLANCE_CLEANUP_REPEATS | PARLANCE_CLEANUP_HYGIENE);
+    f = run_finals(spec, {0.75, 1.0}, VOCARET_CLEANUP_FILLERS | VOCARET_CLEANUP_REPEATS | VOCARET_CLEANUP_HYGIENE);
     REQUIRE(f.size() == 2);
-    CHECK_EQ(f[1].join, PARLANCE_JOIN_SENTENCE);
+    CHECK_EQ(f[1].join, VOCARET_JOIN_SENTENCE);
     CHECK(f[1].transcript == "Meet on Tuesday. No, wait, on Wednesday.");
     CHECK_EQ(f[1].stable, std::string("Meet on Tuesday. No, wait, on Wednesday").size());
 
     // A plain next sentence is not a correction, and an earlier FINAL is
     // never reached through a later one.
-    f = run_finals("fake:Use Redis. | Then ship it. | No wait, Postgres.", {0.5, 0.75, 0.75}, PARLANCE_CLEANUP_DEFAULT);
+    f = run_finals("fake:Use Redis. | Then ship it. | No wait, Postgres.", {0.5, 0.75, 0.75}, VOCARET_CLEANUP_DEFAULT);
     REQUIRE(f.size() == 3);
-    CHECK_EQ(f[1].join, PARLANCE_JOIN_SENTENCE);
-    CHECK_EQ(f[2].join, PARLANCE_JOIN_REPLACE);
+    CHECK_EQ(f[1].join, VOCARET_JOIN_SENTENCE);
+    CHECK_EQ(f[2].join, VOCARET_JOIN_REPLACE);
     CHECK(f[2].transcript == "Use Redis. Then ship Postgres.");
 }
 
 // Short utterances where every word is unsure produce no text (guard on).
 void test_noise() {
-    std::vector<Final> f = run_finals("fake:conf=0.3:hmm yes", {0.5}, PARLANCE_CLEANUP_DEFAULT);
+    std::vector<Final> f = run_finals("fake:conf=0.3:hmm yes", {0.5}, VOCARET_CLEANUP_DEFAULT);
     REQUIRE(f.size() == 1);
     CHECK(f[0].text.empty());
-    CHECK_EQ(f[0].join, PARLANCE_JOIN_NONE);
-    f = run_finals("fake:conf=0.3:hmm yes", {0.5}, PARLANCE_CLEANUP_DEFAULT, 0);
+    CHECK_EQ(f[0].join, VOCARET_JOIN_NONE);
+    f = run_finals("fake:conf=0.3:hmm yes", {0.5}, VOCARET_CLEANUP_DEFAULT, 0);
     REQUIRE(f.size() == 1);
     CHECK(!f[0].text.empty());
     // Sure words survive, and so do longer unsure utterances.
-    f = run_finals("fake:conf=0.3:we should ship it today", {1.25}, PARLANCE_CLEANUP_DEFAULT);
+    f = run_finals("fake:conf=0.3:we should ship it today", {1.25}, VOCARET_CLEANUP_DEFAULT);
     REQUIRE(f.size() == 1);
     CHECK(!f[0].text.empty());
 }
@@ -446,22 +466,22 @@ void test_commands() {
         const char *target, *replacement;
     };
     const C cases[] = {
-        {"en", "Replace use state with use reducer.", "", PARLANCE_COMMAND_REPLACE, "use state", "use reducer"},
-        {"en", "Change the cache to Redis.", "", PARLANCE_COMMAND_REPLACE, "cache", "Redis"},
-        {"en", "Use the cache for sessions. Replace cache with Redis.", "Use the cache for sessions.", PARLANCE_COMMAND_REPLACE, "cache", "Redis"},
-        {"en", "Swap staging for production.", "", PARLANCE_COMMAND_REPLACE, "staging", "production"},
-        {"en", "Delete the word quickly.", "", PARLANCE_COMMAND_DELETE, "quickly", ""},
-        {"en", "Delete the last word.", "", PARLANCE_COMMAND_DELETE_LAST_WORD, "", ""},
-        {"en", "Remove the last sentence.", "", PARLANCE_COMMAND_DELETE_LAST_SENTENCE, "", ""},
-        {"en", "New line.", "", PARLANCE_COMMAND_NEW_LINE, "", ""},
-        {"en", "New paragraph.", "", PARLANCE_COMMAND_NEW_PARAGRAPH, "", ""},
-        {"en", "Scratch that.", "", PARLANCE_COMMAND_UNDO, "", ""},
+        {"en", "Replace use state with use reducer.", "", VOCARET_COMMAND_REPLACE, "use state", "use reducer"},
+        {"en", "Change the cache to Redis.", "", VOCARET_COMMAND_REPLACE, "cache", "Redis"},
+        {"en", "Use the cache for sessions. Replace cache with Redis.", "Use the cache for sessions.", VOCARET_COMMAND_REPLACE, "cache", "Redis"},
+        {"en", "Swap staging for production.", "", VOCARET_COMMAND_REPLACE, "staging", "production"},
+        {"en", "Delete the word quickly.", "", VOCARET_COMMAND_DELETE, "quickly", ""},
+        {"en", "Delete the last word.", "", VOCARET_COMMAND_DELETE_LAST_WORD, "", ""},
+        {"en", "Remove the last sentence.", "", VOCARET_COMMAND_DELETE_LAST_SENTENCE, "", ""},
+        {"en", "New line.", "", VOCARET_COMMAND_NEW_LINE, "", ""},
+        {"en", "New paragraph.", "", VOCARET_COMMAND_NEW_PARAGRAPH, "", ""},
+        {"en", "Scratch that.", "", VOCARET_COMMAND_UNDO, "", ""},
         {"en", "Ship it today. Scratch that.", "", 0, "", ""}, // within one utterance: just drop the sentence
         {"en", "Run the tests, update the changelog and ping the planner. Make that a numbered list.",
-         "Run the tests, update the changelog and ping the planner.", PARLANCE_COMMAND_NUMBERED_LIST, "", ""},
-        {"en", "Make it a bulleted list.", "", PARLANCE_COMMAND_BULLET_LIST, "", ""},
-        {"en", "Looks good. Send it.", "Looks good.", PARLANCE_COMMAND_SEND, "", ""},
-        {"en", "Clear everything.", "", PARLANCE_COMMAND_CLEAR, "", ""},
+         "Run the tests, update the changelog and ping the planner.", VOCARET_COMMAND_NUMBERED_LIST, "", ""},
+        {"en", "Make it a bulleted list.", "", VOCARET_COMMAND_BULLET_LIST, "", ""},
+        {"en", "Looks good. Send it.", "Looks good.", VOCARET_COMMAND_SEND, "", ""},
+        {"en", "Clear everything.", "", VOCARET_COMMAND_CLEAR, "", ""},
         // dictation, not commands
         {"en", "We should send it after review.", "We should send it after review.", 0, "", ""},
         {"en", "Send it. And then wait for review.", "Send it. And then wait for review.", 0, "", ""},
@@ -473,15 +493,16 @@ void test_commands() {
         {"en", "Intro. New paragraph. Details follow.", "Intro.\n\nDetails follow.", 0, "", ""},
         {"en", "Todo bullet point fix the tests bullet point update the changelog", "Todo\n- Fix the tests\n- Update the changelog", 0, "", ""},
         {"en", "We launched a new line of laptops.", "We launched a new line of laptops.", 0, "", ""},
+        {"en", "Go to the next line, then save.", "Go to the next line, then save.", 0, "", ""},
         // German
-        {"de", "Ersetze Redis durch Postgres.", "", PARLANCE_COMMAND_REPLACE, "Redis", "Postgres"},
-        {"de", "Neue Zeile.", "", PARLANCE_COMMAND_NEW_LINE, "", ""},
-        {"de", "Das passt. Abschicken.", "Das passt.", PARLANCE_COMMAND_SEND, "", ""},
+        {"de", "Ersetze Redis durch Postgres.", "", VOCARET_COMMAND_REPLACE, "Redis", "Postgres"},
+        {"de", "Neue Zeile.", "", VOCARET_COMMAND_NEW_LINE, "", ""},
+        {"de", "Das passt. Abschicken.", "Das passt.", VOCARET_COMMAND_SEND, "", ""},
     };
     int failed = 0;
     for (const C &c : cases) {
-        const parlance::CleanupResult r = parlance::cleanup_words(make_words(c.in), parlance::kCleanDefault, c.lang);
-        const std::string got = parlance::join_words(r.kept);
+        const vocaret::CleanupResult r = vocaret::cleanup_words(make_words(c.in), vocaret::kCleanDefault, c.lang);
+        const std::string got = vocaret::join_words(r.kept);
         if (got != c.text || r.command != c.command || r.command_target != c.target ||
             r.command_replacement != c.replacement) {
             std::fprintf(stderr, "[%s] '%s'\n   got      '%s' cmd %u '%s' -> '%s'\n   expected '%s' cmd %u '%s' -> '%s'\n",
@@ -494,15 +515,15 @@ void test_commands() {
     std::printf("commands: %zu cases, %d failed\n", sizeof(cases) / sizeof(cases[0]), failed);
     CHECK(failed == 0);
     // Commands off: everything is dictation.
-    const auto off = parlance::cleanup_words(make_words("Send it."), parlance::kCleanDefault & ~parlance::kCleanCommands, "en");
-    CHECK(off.command == 0 && parlance::join_words(off.kept) == "Send it.");
+    const auto off = vocaret::cleanup_words(make_words("Send it."), vocaret::kCleanDefault & ~vocaret::kCleanCommands, "en");
+    CHECK(off.command == 0 && vocaret::join_words(off.kept) == "Send it.");
 }
 
 // What was heard where a stage rewrote a word, for one-click alternatives.
 void test_originals() {
     auto originals = [](const char *in, uint32_t mask) {
         std::string out;
-        for (const auto &w : parlance::cleanup_words(make_words(in), mask, "en").kept)
+        for (const auto &w : vocaret::cleanup_words(make_words(in), mask, "en").kept)
             if (!w.original.empty()) out += (out.empty() ? "" : " | ") + w.text + " <- " + w.original;
         return out;
     };
@@ -510,11 +531,11 @@ void test_originals() {
         if (got != want) std::fprintf(stderr, "originals: got '%s' expected '%s'\n", got.c_str(), want);
         CHECK(got == want);
     };
-    expect(originals("Move it to Redis, no wait, actually Postgres.", parlance::kCleanDefault),
+    expect(originals("Move it to Redis, no wait, actually Postgres.", vocaret::kCleanDefault),
            "Postgres. <- Redis, no wait, actually Postgres");
-    expect(originals("Open source slash app dot tsx.", parlance::kCleanDefault), "source/app.tsx. <- source slash app dot tsx");
-    std::vector<parlance::Word> w = make_words("Move the data to post grace today.");
-    parlance::correct_vocabulary(w, {"Postgres"});
+    expect(originals("Open source slash app dot tsx.", vocaret::kCleanDefault), "source/app.tsx. <- source slash app dot tsx");
+    std::vector<vocaret::Word> w = make_words("Move the data to post grace today.");
+    vocaret::correct_vocabulary(w, {"Postgres"});
     std::string got;
     for (const auto &x : w)
         if (!x.original.empty()) got = x.text + " <- " + x.original;
@@ -524,7 +545,7 @@ void test_originals() {
 // The session re-runs the previous FINAL with one that opens with a
 // correction cue; only strong cues that may cross sentences qualify.
 void test_correction_cue() {
-    auto starts = [](const char *s) { return parlance::starts_with_correction(make_words(s), "en"); };
+    auto starts = [](const char *s) { return vocaret::starts_with_correction(make_words(s), "en"); };
     CHECK(starts("No wait, actually Postgres."));
     CHECK(starts("Uh, no wait, on Wednesday."));
     CHECK(starts("No, wait. On Wednesday."));
@@ -532,7 +553,10 @@ void test_correction_cue() {
     CHECK(!starts("Sorry, I'm late."));  // weak cue
     CHECK(!starts("No, no, it failed.")); // an answer
     CHECK(!starts("Let's use Postgres."));
-    CHECK(parlance::starts_with_correction(make_words("Nein, warte, am Mittwoch."), "de"));
+    CHECK(!starts("I meant to tell you earlier.")); // ordinary sentences: the previous FINAL stays
+    CHECK(!starts("Oops, I forgot the attachment."));
+    CHECK(!starts("Correction officers went on strike."));
+    CHECK(vocaret::starts_with_correction(make_words("Nein, warte, am Mittwoch."), "de"));
 }
 
 // Vocabulary correction: spelling and sound for unsure words, sound-alike
@@ -540,9 +564,9 @@ void test_correction_cue() {
 void test_vocabulary() {
     const std::vector<std::string> vocab = {"Redis", "Postgres", "kubectl"};
     auto fix = [&](const char *s) {
-        std::vector<parlance::Word> w = make_words(s); // conf 0.9, "@low" 0.3
-        parlance::correct_vocabulary(w, vocab);
-        return parlance::join_words(w);
+        std::vector<vocaret::Word> w = make_words(s); // conf 0.9, "@low" 0.3
+        vocaret::correct_vocabulary(w, vocab);
+        return vocaret::join_words(w);
     };
     auto expect = [&](const char *in, const char *out) {
         const std::string got = fix(in);
@@ -553,6 +577,20 @@ void test_vocabulary() {
     expect("Store sessions in readies@low now.", "Store sessions in Redis now.");
     expect("The light was red is what I said.", "The light was red is what I said.");
     expect("We post updates daily.", "We post updates daily.");
+    // punctuation around the heard words survives the replacement
+    expect("Use (post grace) for sessions.", "Use (Postgres) for sessions.");
+    expect("Use \"post grace\" for sessions.", "Use \"Postgres\" for sessions.");
+
+    // A term with '+' or '#' matches only where the text has the symbols.
+    const std::vector<std::string> langs = {"C++", "C#"};
+    auto fix2 = [&](const char *s) {
+        std::vector<vocaret::Word> w = make_words(s);
+        vocaret::correct_vocabulary(w, langs);
+        return vocaret::join_words(w);
+    };
+    CHECK(fix2("Vitamin C is good.") == "Vitamin C is good.");
+    CHECK(fix2("Write it in c++, then port it.") == "Write it in C++, then port it.");
+    CHECK(fix2("It is a C# project.") == "It is a C# project.");
 }
 
 } // namespace

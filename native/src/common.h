@@ -1,7 +1,7 @@
 // Internal utilities shared by every layer. Nothing here is part of the ABI.
 #pragma once
 
-#include "parlance.h"
+#include "vocaret.h"
 
 #include <atomic>
 #include <chrono>
@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-namespace parlance {
+namespace vocaret {
 
 constexpr int kSampleRate = 16000;           // whisper's rate; the internal clock
 constexpr int kSamplesPerMs = kSampleRate / 1000;
@@ -25,19 +25,21 @@ inline double now_ms() {
 // Thrown inside the library, converted to a status at the ABI boundary.
 class Error : public std::exception {
 public:
-    Error(parlance_status s, std::string m) : status_(s), msg_(std::move(m)) {}
+    Error(vocaret_status s, std::string m) : status_(s), msg_(std::move(m)) {}
     const char *what() const noexcept override { return msg_.c_str(); }
-    parlance_status status() const { return status_; }
+    vocaret_status status() const { return status_; }
 
 private:
-    parlance_status status_;
+    vocaret_status status_;
     std::string msg_;
 };
 
-[[noreturn]] void fail(parlance_status status, const std::string &message);
+[[noreturn]] void fail(vocaret_status status, const std::string &message);
 
-// Thread-local "last error" used by parlance_last_error_message.
-void set_last_error(const std::string &message);
+// Thread-local "last error" used by vocaret_last_error_message.
+// Neither overload throws: an error path must never raise across the C API.
+void set_last_error(const std::string &message) noexcept;
+void set_last_error(const char *message) noexcept; // NULL = empty
 const char *last_error();
 
 // ---------------------------------------------------------------- UTF-8 ----
@@ -110,4 +112,4 @@ LiveCounters &live_counters();
 enum FaultSite { kFaultPublish = 1, kFaultBuildJob = 2, kFaultIngest = 3, kFaultSites = 4 };
 bool take_fault(int site);
 
-} // namespace parlance
+} // namespace vocaret

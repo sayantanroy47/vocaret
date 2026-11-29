@@ -4,7 +4,7 @@
 
 #include <set>
 
-namespace parlance {
+namespace vocaret {
 
 bool is_function_word_en(const std::string &norm) {
     static const std::set<std::string> s = {
@@ -188,4 +188,4 @@ std::string join_words(const std::vector<Word> &words, size_t begin, size_t end)
     return out;
 }
 
-} // namespace parlance
+} // namespace vocaret

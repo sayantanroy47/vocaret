@@ -1,11 +1,11 @@
 # Builds the native core and the Rust crates on the three target platforms.
 #
-# NOT YET RUN: this file was written on a Windows machine without access to a
-# CI runner. The Windows and Linux steps mirror commands that pass locally;
-# the macOS job is the first real macOS build of this code.
+# First run 2026-11-28: the native build, its tests, the install tree, the
+# plain-C link check and the Rust tests pass on Linux x64 (gcc), macOS arm64
+# (Metal and CPU-only) and macOS x64.
 #
 # whisper.cpp is fetched by CMake at the pinned commit. Behind a proxy, mirror
-# it and pass -DPARLANCE_WHISPER_DIR=<checkout> instead.
+# it and pass -DVOCARET_WHISPER_DIR=<checkout> instead.
 name: native
 
 on:
@@ -33,11 +33,11 @@ jobs:
         include:
           - { name: windows-x64-msvc, os: windows-2022, cmake_args: '' }
           - { name: linux-x64-gcc, os: ubuntu-22.04, cmake_args: '' }
-          - { name: macos-arm64-metal, os: macos-14, cmake_args: '' }
-          - { name: macos-arm64-cpu, os: macos-14, cmake_args: '-DPARLANCE_GPU=off' }
-          - { name: macos-x64-cpu, os: macos-13, cmake_args: '' }
+          - { name: macos-arm64-metal, os: macos-15, cmake_args: '' }
+          - { name: macos-arm64-cpu, os: macos-15, cmake_args: '-DVOCARET_GPU=off' }
+          - { name: macos-x64-cpu, os: macos-15-intel, cmake_args: '' }
     env:
-      PARLANCE_REPO_ROOT: ${{ github.workspace }}
+      VOCARET_REPO_ROOT: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@v4
 
@@ -77,13 +77,13 @@ jobs:
 
       - name: Link manifest
         shell: bash
-        run: cat native/dist/lib/parlance-link.txt
+        run: cat native/dist/lib/vocaret-link.txt
 
       - name: Link check (plain C consumer, manifest only)
         shell: bash
         run: |
           cmake -S native/tools/link-check -B native/build-linkcheck -G Ninja \
-            -DPARLANCE_DIST="$PWD/native/dist" -DCMAKE_BUILD_TYPE=Release
+            -DVOCARET_DIST="$PWD/native/dist" -DCMAKE_BUILD_TYPE=Release
           cmake --build native/build-linkcheck
           exe=native/build-linkcheck/link_check
           [ -f "$exe.exe" ] && exe="$exe.exe"
@@ -91,17 +91,90 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
+      # Default shell on purpose: under Git Bash on Windows, /usr/bin/link.exe
+      # shadows the MSVC linker and every Rust link step fails.
       - name: Test (Rust, against the installed library)
-        shell: bash
         env:
-          PARLANCE_LIB_DIR: ${{ github.workspace }}/native/dist
+          VOCARET_LIB_DIR: ${{ github.workspace }}/native/dist
         run: cargo test --workspace
 
+      # A convenience copy for a few days. Not fatal: an account that is out
+      # of artifact storage must not turn a passing build red.
       - name: Upload install tree
         uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
-          name: parlance-${{ matrix.name }}
+          name: vocaret-${{ matrix.name }}
           path: native/dist
+          retention-days: 3
+
+  # Run-time SIMD dispatch: the engine built for AVX2 and for SSE4.2 as shared
+  # libraries plus the loader a host links (native/dispatch). Tested with the
+  # loader's own tests, the plain-C link check and the Rust crates.
+  dispatch:
+    name: dispatch ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows-x64, os: windows-2022 }
+          - { name: linux-x64, os: ubuntu-22.04 }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+
+      - name: Install Ninja
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            Linux) sudo apt-get update && sudo apt-get install -y ninja-build ;;
+            Windows) choco install ninja -y ;;
+          esac
+
+      - name: Configure
+        run: cmake -S native/dispatch -B native/build-dispatch -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build (both variants and the loader)
+        run: cmake --build native/build-dispatch
+
+      - name: Test (each variant, and no library at all)
+        run: ctest --test-dir native/build-dispatch --output-on-failure
+
+      - name: Install
+        run: cmake --install native/build-dispatch --prefix native/dist-dispatch
+
+      - name: Install tree
+        shell: bash
+        run: |
+          find native/dist-dispatch -type f | sort
+          cat native/dist-dispatch/lib/vocaret-link.txt
+
+      - name: Link check (plain C consumer, manifest only)
+        shell: bash
+        run: |
+          cmake -S native/tools/link-check -B native/build-linkcheck -G Ninja \
+            -DVOCARET_DIST="$PWD/native/dist-dispatch" -DCMAKE_BUILD_TYPE=Release
+          cmake --build native/build-linkcheck
+          exe=native/build-linkcheck/link_check
+          [ -f "$exe.exe" ] && exe="$exe.exe"
+          if [ "$RUNNER_OS" = "Windows" ]; then dir="$PWD/native/dist-dispatch/bin"; else dir="$PWD/native/dist-dispatch/lib"; fi
+          VOCARET_LIBRARY_DIR="$dir" "$exe"
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Engine library directory for the tests
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then dir="native/dist-dispatch/bin"; else dir="native/dist-dispatch/lib"; fi
+          echo "VOCARET_LIBRARY_DIR=$GITHUB_WORKSPACE/$dir" >> "$GITHUB_ENV"
+
+      - name: Test (Rust, through the loader)
+        env:
+          VOCARET_LIB_DIR: ${{ github.workspace }}/native/dist-dispatch
+        run: cargo test --workspace
 
   sanitizers:
     name: linux sanitizers (fake backend)
@@ -109,6 +182,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: TSan
-        run: PARLANCE_BUILD_ROOT="$RUNNER_TEMP/parlance" PARLANCE_CTEST_REPEAT=3 native/tools/linux-check.sh tsan
+        run: VOCARET_BUILD_ROOT="$RUNNER_TEMP/vocaret" VOCARET_CTEST_REPEAT=3 bash native/tools/linux-check.sh tsan
       - name: ASan + UBSan
-        run: PARLANCE_BUILD_ROOT="$RUNNER_TEMP/parlance" PARLANCE_CTEST_REPEAT=3 native/tools/linux-check.sh asan
+        run: VOCARET_BUILD_ROOT="$RUNNER_TEMP/vocaret" VOCARET_CTEST_REPEAT=3 bash native/tools/linux-check.sh asan
+      # The fuzzer again, longer and with another seed, where memory errors are caught.
+      - name: Fuzz under ASan + UBSan
+        run: |
+          cd "$RUNNER_TEMP/vocaret/asan"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
+            VOCARET_FUZZ_ITERS=30000 VOCARET_FUZZ_SEED="$GITHUB_RUN_NUMBER" \
+            setarch "$(uname -m)" -R ./tests/test_fuzz

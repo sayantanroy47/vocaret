@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace parlance {
+namespace vocaret {
 
 namespace {
 constexpr double kPi = 3.14159265358979323846;
@@ -69,8 +69,8 @@ void LevelMeter::configure(int sample_rate) {
     rate_ = sample_rate;
     // 8 log-spaced centres 80 Hz .. 7.6 kHz (ratio ~1.917, about 0.94 octave).
     const double f_lo = 80.0, f_hi = 7600.0;
-    for (int k = 0; k < PARLANCE_LEVEL_BANDS; ++k) {
-        double f = f_lo * std::pow(f_hi / f_lo, k / double(PARLANCE_LEVEL_BANDS - 1));
+    for (int k = 0; k < VOCARET_LEVEL_BANDS; ++k) {
+        double f = f_lo * std::pow(f_hi / f_lo, k / double(VOCARET_LEVEL_BANDS - 1));
         band_on_[k] = f < 0.46 * sample_rate;
         if (band_on_[k]) filt_[k].set_bandpass(sample_rate, f, 1.5);
     }
@@ -80,7 +80,7 @@ void LevelMeter::configure(int sample_rate) {
 void LevelMeter::reset() {
     rms = 0;
     peak = 0;
-    for (int k = 0; k < PARLANCE_LEVEL_BANDS; ++k) {
+    for (int k = 0; k < VOCARET_LEVEL_BANDS; ++k) {
         bands[k] = 0;
         filt_[k].reset();
     }
@@ -90,19 +90,19 @@ void LevelMeter::process(const float *x, size_t n) {
     if (n == 0) return;
     double sum = 0;
     float pk = 0;
-    double bsum[PARLANCE_LEVEL_BANDS] = {};
+    double bsum[VOCARET_LEVEL_BANDS] = {};
     for (size_t i = 0; i < n; ++i) {
         float v = x[i];
         sum += double(v) * v;
         float a = std::fabs(v);
         if (a > pk) pk = a;
-        for (int k = 0; k < PARLANCE_LEVEL_BANDS; ++k) {
+        for (int k = 0; k < VOCARET_LEVEL_BANDS; ++k) {
             float y = filt_[k].run(v);
             bsum[k] += double(y) * y;
         }
     }
     // Guard against denormals/NaN creeping into the filter state.
-    for (int k = 0; k < PARLANCE_LEVEL_BANDS; ++k) {
+    for (int k = 0; k < VOCARET_LEVEL_BANDS; ++k) {
         if (!std::isfinite(filt_[k].z1) || !std::isfinite(filt_[k].z2)) filt_[k].reset();
         if (std::fabs(filt_[k].z1) < 1e-20f) filt_[k].z1 = 0;
         if (std::fabs(filt_[k].z2) < 1e-20f) filt_[k].z2 = 0;
@@ -117,7 +117,7 @@ void LevelMeter::process(const float *x, size_t n) {
     } else {
         peak = std::max(pk_unit, peak - kPeakReleasePerSec * dt_ms / 1000.0f);
     }
-    for (int k = 0; k < PARLANCE_LEVEL_BANDS; ++k) {
+    for (int k = 0; k < VOCARET_LEVEL_BANDS; ++k) {
         if (!band_on_[k]) {
             bands[k] = 0;
             continue;
@@ -134,7 +134,7 @@ void LevelSnapshot::publish(const LevelMeter &m) {
     std::atomic_thread_fence(std::memory_order_release);
     rms_.store(m.rms, std::memory_order_relaxed);
     peak_.store(m.peak, std::memory_order_relaxed);
-    for (int k = 0; k < PARLANCE_LEVEL_BANDS; ++k) bands_[k].store(m.bands[k], std::memory_order_relaxed);
+    for (int k = 0; k < VOCARET_LEVEL_BANDS; ++k) bands_[k].store(m.bands[k], std::memory_order_relaxed);
     seq_.store(s + 2, std::memory_order_release);
 }
 
@@ -148,7 +148,7 @@ void LevelSnapshot::read(float *rms, float *peak, float *bands) const {
         uint32_t s1 = seq_.load(std::memory_order_acquire);
         *rms = rms_.load(std::memory_order_relaxed);
         *peak = peak_.load(std::memory_order_relaxed);
-        for (int k = 0; k < PARLANCE_LEVEL_BANDS; ++k) bands[k] = bands_[k].load(std::memory_order_relaxed);
+        for (int k = 0; k < VOCARET_LEVEL_BANDS; ++k) bands[k] = bands_[k].load(std::memory_order_relaxed);
         std::atomic_thread_fence(std::memory_order_acquire);
         uint32_t s2 = seq_.load(std::memory_order_relaxed);
         if (s1 == s2 && (s1 & 1u) == 0) return;
@@ -157,4 +157,4 @@ void LevelSnapshot::read(float *rms, float *peak, float *bands) const {
     // valid and at most one publish apart.
 }
 
-} // namespace parlance
+} // namespace vocaret

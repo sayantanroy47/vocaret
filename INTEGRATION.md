@@ -1,28 +1,42 @@
-# Integrating Parlance into a host application
+# Integrating Vocaret into a host application
 
 This guide is for the team embedding dictation into a chat composer. It covers
 the three pieces you integrate and how they connect:
 
 1. **The engine**: a static native library with a C interface, used through
-   the Rust crate `parlance`.
+   the Rust crate `vocaret`.
 2. **The model**: one file, `ggml-parakeet-ultra-q6_k.bin`.
-3. **The mic button**: a separate web component, `<parlance-mic>`, that shows
+3. **The mic button**: a separate web component, `<vocaret-mic>`, that shows
    state and level. Optional; the engine does not depend on it.
 
 ```
- your audio capture ──push_audio──▶ ┌──────────── parlance (Rust crate) ────────────┐
+ your audio capture ──push_audio──▶ ┌──────────── vocaret (Rust crate) ────────────┐
                                     │ Engine (1 per process) ── Session (1 per take)│
  your composer ◀──── events ─────── │   partial text, final text, running transcript│
- <parlance-mic> ◀─ state + level ── │   level snapshot (wait-free)                  │
+ <vocaret-mic> ◀─ state + level ── │   level snapshot (wait-free)                  │
                                     └───────────────────────────────────────────────┘
 ```
 
 The engine never opens an audio device, starts no async runtime and never
 blocks the caller on inference. You capture audio; it turns PCM into text.
 
+### What you need, by kind of host
+
+| Your application | Engine | UI |
+|---|---|---|
+| Rust (Tauri, a native Rust app) | the `vocaret` crate, linked against a prebuilt install tree (`VOCARET_LIB_DIR`) | optional: the npm packages in your webview |
+| C, C++, Swift, C#, anything with a C FFI | `include/vocaret.h` and the libraries named in `lib/vocaret-link.txt` | your own, or the npm packages in a webview |
+| Electron or another Node host | the C library behind an addon or a helper process you write (no Node binding ships here; `apps/demo` drives `vocaret-cli stream` over stdin/stdout as an example) | the npm packages |
+| Web UI only, engine elsewhere | whatever runs the engine and forwards its events | the npm packages |
+
+The two halves are independent. The npm packages (`@vocaret/mic-button`,
+`@vocaret/composer`) contain no speech engine: they take the engine's state,
+level and events and render them. The crate and the C library contain no UI.
+Neither needs the other, and the model file is separate from both.
+
 Reference documentation, when you need more than this page:
-[crates/parlance/README.md](crates/parlance/README.md) (Rust API),
-[native/include/parlance.h](native/include/parlance.h) (the C contract),
+[crates/vocaret/README.md](crates/vocaret/README.md) (Rust API),
+[native/include/vocaret.h](native/include/vocaret.h) (the C contract),
 [native/README.md](native/README.md) (behaviour, configuration, measurements),
 [packages/mic-button/README.md](packages/mic-button/README.md) (the component),
 [models/README.md](models/README.md) (the model).
@@ -43,27 +57,36 @@ cmake --install native/build --prefix dist
 
 On Windows run these in an MSVC developer environment (this repository's
 wrapper is `.tools\dev.cmd`). The build fetches whisper.cpp at a pinned commit;
-behind a proxy, mirror it and pass `-DPARLANCE_WHISPER_DIR=<checkout>`.
+behind a proxy, mirror it and pass `-DVOCARET_WHISPER_DIR=<checkout>`.
 
 The install tree is what you publish, one archive per platform:
 
 ```
-dist/include/parlance.h
+dist/include/vocaret.h
 dist/lib/*.lib            (lib*.a on Linux and macOS)
-dist/lib/parlance-link.txt   what to link, in order; read by the Rust build script
+dist/lib/vocaret-link.txt   what to link, in order; read by the Rust build script
 ```
 
 Windows only: the default build uses the dynamic C runtime (`/MD`), which
 matches Rust's default. If your application is built with
 `-C target-feature=+crt-static`, build the library with
-`-DPARLANCE_MSVC_STATIC_CRT=ON` and publish that variant instead. The Rust
+`-DVOCARET_MSVC_STATIC_CRT=ON` and publish that variant instead. The Rust
 build fails with a clear message if the two do not match.
+
+If the product must start on CPUs without AVX2 (older and low-end laptops),
+build `native/dispatch` instead of `native`: the same header and the same
+link manifest, but `lib/` holds a small loader and you ship two engine
+libraries (`vocaret-avx2`, `vocaret-sse4`) next to your executable. The
+loader picks one from the CPU at run time; nothing changes in your code or in
+the Rust crate. Without AVX2 the engine is correct but about 15 times slower,
+so plan to tell those users. Details:
+[native/README.md](native/README.md#run-time-simd-dispatch).
 
 | Platform | Status |
 |---|---|
 | Windows x64, MSVC | Built and tested, including real models |
 | Linux x64, g++ 11 | Built and tested, including thread and address sanitizers |
-| macOS | Not built or run yet. `.github/workflows/native.yml` covers it but has never been executed |
+| macOS arm64 and x64 | Built and tested in CI (FakeBackend tests, link check, Rust crates); not yet run with a real model |
 
 ## 2. Get the model
 
@@ -85,7 +108,7 @@ memory while loaded.
 
 ```toml
 [dependencies]
-parlance = { path = "crates/parlance" }     # serde support is on by default
+vocaret = { path = "crates/vocaret" }     # serde support is on by default
 ```
 
 Tell the build where the native install tree is, for example in
@@ -93,14 +116,14 @@ Tell the build where the native install tree is, for example in
 
 ```toml
 [env]
-PARLANCE_LIB_DIR = { value = "third_party/parlance", relative = true }
+VOCARET_LIB_DIR = { value = "third_party/vocaret", relative = true }
 ```
 
 The build compares the header shipped in that tree with the one the crate's
 bindings were generated from and fails with a clear message if they differ,
 so a stale prebuilt library cannot be linked by accident.
 
-Without `PARLANCE_LIB_DIR` the crate builds `native/` itself with CMake
+Without `VOCARET_LIB_DIR` the crate builds `native/` itself with CMake
 (feature `vendored`, slower, needs a C++ toolchain on every build machine).
 
 The crate creates no runtime and spawns no threads of its own. The engine
@@ -113,7 +136,7 @@ physical core count, at most 8), and a short-lived loader per async load.
 ### One engine for the process, loaded at startup
 
 ```rust
-use parlance::{Engine, EngineConfig, ModelConfig};
+use vocaret::{Engine, EngineConfig, ModelConfig};
 
 let engine = Engine::new(EngineConfig::default())?;          // cheap
 // Async: returns a plain Future completed by the engine's loader thread.
@@ -130,7 +153,7 @@ proportion to how contended the cores are.
 ### One session per dictation take
 
 ```rust
-use parlance::SessionConfig;
+use vocaret::SessionConfig;
 
 let mut cfg = SessionConfig::new(model.id());
 cfg.input_sample_rate = capture_rate;                  // whatever your device gives; resampled inside
@@ -149,7 +172,7 @@ mid-sentence).
 // Mono f32 in [-1, 1] (or push_audio_i16). Copies and returns; never waits on inference.
 match session.push_audio(frames) {
     Ok(()) => {}
-    Err(parlance::Error::Overrun { .. }) => { /* buffer full: drop this block or retry later */ }
+    Err(vocaret::Error::Overrun { .. }) => { /* buffer full: drop this block or retry later */ }
     Err(e) => report(e),
 }
 ```
@@ -161,7 +184,7 @@ avoid it; ordinary automatic gain control is fine.
 ### Text out: one task that renders events
 
 ```rust
-use parlance::Event;
+use vocaret::Event;
 
 let mut events = session.events();          // a Stream; works on any executor
 while let Some(event) = events.next().await {
@@ -206,9 +229,17 @@ started, and keep replacing that region until `Finished`.
 | User action | Call | What follows |
 |---|---|---|
 | Stops dictating (button, hotkey) | `session.finish()` | The remaining audio is decoded, the last `Final` arrives, then `Finished` |
+| Releases a push-to-talk key, or presses Send in mid-sentence | `session.flush()` | "Final now": the utterance in progress ends at the audio pushed so far, its `Final` arrives without the endpoint wait, then `Flushed`. The take goes on: the next audio starts a new utterance and the transcript continues |
 | Aborts (Esc) | `session.cancel()` | In-flight work stops, `Cancelled` arrives, nothing more |
 | Starts a new take with the same settings | `session.reset()` | A new take begins; the transcript starts empty |
 | Closes the composer | drop the last `Session` handle (or `session.close()`) | Non-blocking; in-flight work is aborted; any task or thread waiting on events ends at once |
+
+`flush()` is always answered by one `Flushed`, also when nothing was being
+said, so a host can wait for it without knowing whether speech had started.
+For push-to-talk, open the session with `vad_mode: Off` (everything between
+press and release is the utterance), push while the key is down, call
+`flush()` on release and insert the text when `Flushed` arrives. `finish()` is
+still what ends the take.
 
 All of these return immediately and can be called from any thread. The event
 stream does not keep the session alive: when your last `Session` handle is
@@ -225,7 +256,7 @@ When the set of likely terms changes (another file opened, another agent
 selected), update the running session; it applies from the next decode:
 
 ```rust
-use parlance::Context;
+use vocaret::Context;
 let mut context = Context::new();
 context.vocabulary = harness_terms();
 session.set_context(&context)?;
@@ -258,7 +289,7 @@ self-correction on, `transcript_stable` therefore stops before the last final
 rather than at its closing punctuation. To change it:
 
 ```rust
-use parlance::{Cleanup, CleanupFlags};
+use vocaret::{Cleanup, CleanupFlags};
 cfg.cleanup = Cleanup::Off;                                                       // verbatim
 cfg.cleanup = Cleanup::Custom(CleanupFlags::DEFAULT.with_self_correction(false)); // no repairs, no Replace
 cfg.cleanup = Cleanup::Custom(CleanupFlags::DEFAULT.with_spoken_symbols(false));  // prose only
@@ -270,7 +301,7 @@ Also opt-in: `with_spoken_punctuation(true)` ("comma", "new line", "Komma",
 ### Voice commands
 
 With the default cleanup, a command spoken as the last sentence of an
-utterance comes back in `Transcript::command` (C: `parlance_event.command`)
+utterance comes back in `Transcript::command` (C: `vocaret_event.command`)
 and its words are not in `text` or `transcript`:
 
 | said | `CommandKind` | host does |
@@ -305,7 +336,7 @@ are still delivered to a consumer that keeps polling.
 
 ### Errors
 
-Every call returns `parlance::Result`. `Error` is a typed enum with one
+Every call returns `vocaret::Result`. `Error` is a typed enum with one
 variant per native status (`ModelNotFound`, `InvalidConfig`, `Overrun`,
 `Unsupported`, `Shutdown`, ...), each carrying a message; with serde it
 serialises as `{"kind": "...", "code": n, "message": "..."}` for forwarding to
@@ -328,35 +359,35 @@ rather than a silently ignored setting.
 
 The Rust crate handles these for you; a C or C++ host must do them itself:
 
-- Compare `parlance_abi_version()` with `PARLANCE_ABI_VERSION` at startup and
+- Compare `vocaret_abi_version()` with `VOCARET_ABI_VERSION` at startup and
   refuse to continue on a mismatch.
-- Initialise every config struct with its `parlance_*_init` function (an
+- Initialise every config struct with its `vocaret_*_init` function (an
   inline wrapper that passes your own `sizeof`). For `partials`,
   `suppress_hallucinations`, `quality`, `gpu` and `log_level`, 0 is a real
   value, not "default", so a zero-filled struct is not a default struct.
-- Set `struct_size = sizeof(...)` on structs the library fills (`parlance_level`,
-  `parlance_engine_stats`, `parlance_model_info`).
-- Do not call `parlance_session_close` while another thread may be inside or
+- Set `struct_size = sizeof(...)` on structs the library fills (`vocaret_level`,
+  `vocaret_engine_stats`, `vocaret_model_info`).
+- Do not call `vocaret_session_close` while another thread may be inside or
   about to enter a call on the same session. To stop a poller thread: call
-  `parlance_session_wake`, join the thread, then close.
+  `vocaret_session_wake`, join the thread, then close.
 
 ## 5. The mic button
 
-`@parlance/mic-button` is a separate package: a `<parlance-mic>` custom
+`@vocaret/mic-button` is a separate package: a `<vocaret-mic>` custom
 element drawn on a canvas, with no runtime dependencies. It knows nothing
 about the engine; you feed it two things, a state and a level.
 
 ### Install and place it
 
-Build the package (`npm run build -w @parlance/mic-button`) and consume it
+Build the package (`npm run build -w @vocaret/mic-button`) and consume it
 from your registry or as a tarball. In the composer:
 
 ```html
 <script type="module">
-  import '@parlance/mic-button/define';      // registers <parlance-mic>
+  import '@vocaret/mic-button/define';      // registers <vocaret-mic>
 </script>
 
-<parlance-mic preset="flat" visual="bars" size="40" label="Dictate"></parlance-mic>
+<vocaret-mic preset="flat" visual="bars" size="40" label="Dictate"></vocaret-mic>
 ```
 
 The button is a round mic that stretches into a pill while recording and
@@ -366,7 +397,7 @@ it opens and does not change layout.
 ### Connect it to the session
 
 ```ts
-const mic = document.querySelector('parlance-mic');
+const mic = document.querySelector('vocaret-mic');
 
 // 1. Clicks (and Space/Enter) ask the host to start or stop.
 mic.addEventListener('toggle', () => host.toggleDictation());
@@ -404,16 +435,16 @@ State mapping:
 
 Every visual property is configurable, and each can be set three ways with
 this precedence: JS options, then HTML attributes, then CSS custom properties
-(`--parlance-mic-*`, inherited from ancestors), then the preset.
+(`--vocaret-mic-*`, inherited from ancestors), then the preset.
 
 ```html
 <!-- flat single colour, no shadow or glow, squarer corners -->
-<parlance-mic preset="flat" visual="bars" accent="#0a7cff" radius="0.35" shadow="0" glow="0"></parlance-mic>
+<vocaret-mic preset="flat" visual="bars" accent="#0a7cff" radius="0.35" shadow="0" glow="0"></vocaret-mic>
 ```
 
 ```css
 /* or from your design tokens */
-.composer { --parlance-mic-accent: var(--brand); --parlance-mic-fill: flat; --parlance-mic-bg: var(--surface-2); }
+.composer { --vocaret-mic-accent: var(--brand); --vocaret-mic-fill: flat; --vocaret-mic-bg: var(--surface-2); }
 ```
 
 - **Visuals** (`visual`): `strands`, `bars`, `line`, `dots`, `history`, `meter`.
@@ -428,7 +459,7 @@ this precedence: JS options, then HTML attributes, then CSS custom properties
 - **Motion and theme**: `motion` (`auto` follows the reduced-motion setting),
   `fps`, `theme`.
 
-The demo (`npm run demo -w @parlance/mic-button`) has a gallery of every
+The demo (`npm run demo -w @vocaret/mic-button`) has a gallery of every
 preset, every visual in every state, and a playground that prints the
 snippet for whatever you configure. The full option table is in the package
 README. The button exposes `aria-pressed`, `aria-busy` and a status text, and
@@ -453,7 +484,7 @@ within a few hundred milliseconds of speech starting.
 
 ## 7. Checklist
 
-- [ ] Native install tree published per platform; `PARLANCE_LIB_DIR` set in the build.
+- [ ] Native install tree published per platform; `VOCARET_LIB_DIR` set in the build.
 - [ ] Model downloaded, hash verified, attribution in the product notices.
 - [ ] One `Engine`, model loaded asynchronously at startup, `disabled` button until ready.
 - [ ] Capture thread only calls `push_audio`; one task renders events; UI reads `level()` per frame.

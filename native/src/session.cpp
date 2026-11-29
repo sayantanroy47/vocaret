@@ -6,7 +6,7 @@
 #include <cmath>
 #include <cstring>
 
-namespace parlance {
+namespace vocaret {
 
 namespace {
 constexpr double kLevelGraceMs = 100.0; // get_level: no push for this long -> the reading decays
@@ -64,7 +64,7 @@ Session::Session(std::shared_ptr<Engine> eng, SessionConfig c, std::vector<std::
                  std::shared_ptr<BackendModel> be, std::shared_ptr<BackendModel> pbe)
     : cfg(std::move(c)), engine(std::move(eng)), model_entries(std::move(entries)), backend(std::move(be)),
       partial_backend(pbe ? std::move(pbe) : backend), agreement_stability(partial_backend == backend),
-      accounted_bytes(estimate_session_bytes(cfg, cfg.vad_mode == PARLANCE_VAD_SILERO)) {
+      accounted_bytes(estimate_session_bytes(cfg, cfg.vad_mode == VOCARET_VAD_SILERO)) {
     live_counters().sessions++;
     in_q.init(std::max<size_t>(1, size_t(uint64_t(cfg.max_buffered_audio_ms) * cfg.input_rate / 1000)));
     meter.configure(static_cast<int>(cfg.input_rate));
@@ -84,15 +84,15 @@ bool Session::enqueue(EventSpec spec) {
     for (auto it = events.begin(); it != events.end(); ++it) {
         const int k = (*it)->kind;
         bool drop = false;
-        if ((spec.kind == PARLANCE_EVENT_OVERRUN || spec.kind == PARLANCE_EVENT_ERROR) && k == spec.kind) {
+        if ((spec.kind == VOCARET_EVENT_OVERRUN || spec.kind == VOCARET_EVENT_ERROR) && k == spec.kind) {
             // Coalesce: the old undelivered one goes away and the merged event
             // is appended with a fresh sequence, so it never overtakes events
             // queued after it (e.g. the SPEECH_START it refers to).
-            if (spec.kind == PARLANCE_EVENT_OVERRUN) spec.dropped_ms += (*it)->dropped_ms;
+            if (spec.kind == VOCARET_EVENT_OVERRUN) spec.dropped_ms += (*it)->dropped_ms;
             drop = true;
-        } else if (k == PARLANCE_EVENT_PARTIAL &&
-                   (spec.kind == PARLANCE_EVENT_PARTIAL ||
-                    (spec.kind == PARLANCE_EVENT_FINAL && (*it)->utterance_id == spec.utterance_id))) {
+        } else if (k == VOCARET_EVENT_PARTIAL &&
+                   (spec.kind == VOCARET_EVENT_PARTIAL ||
+                    (spec.kind == VOCARET_EVENT_FINAL && (*it)->utterance_id == spec.utterance_id))) {
             // At most one undelivered PARTIAL; a FINAL supersedes its utterance's partial.
             drop = true;
         }
@@ -140,17 +140,19 @@ void Session::clear_work_locked() {
     live.reset();
     segq.clear();
     outstanding_finals = 0;
+    finals_done = 0;
+    flush_waits.clear(); // reset/cancel discard pending flushes with everything else
     reserved = 0;
 }
 
 void Session::update_state_locked() {
     int st;
-    if (cancelled) st = PARLANCE_STATE_CANCELLED;
-    else if (state == PARLANCE_STATE_FINISHED) st = PARLANCE_STATE_FINISHED;
-    else if (finishing) st = PARLANCE_STATE_FINALIZING;
-    else if (live) st = PARLANCE_STATE_SPEECH;
-    else if (outstanding_finals > 0) st = PARLANCE_STATE_FINALIZING;
-    else st = PARLANCE_STATE_LISTENING;
+    if (cancelled) st = VOCARET_STATE_CANCELLED;
+    else if (state == VOCARET_STATE_FINISHED) st = VOCARET_STATE_FINISHED;
+    else if (finishing) st = VOCARET_STATE_FINALIZING;
+    else if (live) st = VOCARET_STATE_SPEECH;
+    else if (outstanding_finals > 0) st = VOCARET_STATE_FINALIZING;
+    else st = VOCARET_STATE_LISTENING;
     state = st;
     state_pub.store(st, std::memory_order_release);
 }
@@ -166,7 +168,7 @@ void Session::fire_notify() {
     }
 }
 
-void Session::set_hook_locked_or_inline(parlance_notify_fn fn, void *user) {
+void Session::set_hook_locked_or_inline(vocaret_notify_fn fn, void *user) {
     if (hook_thread.load() == std::this_thread::get_id()) {
         // Called from inside our own hook: this thread already holds notify_m
         // (fire_notify's frame); the running invocation is the last one.
@@ -182,24 +184,24 @@ void Session::set_hook_locked_or_inline(parlance_notify_fn fn, void *user) {
     notify_user = user;
 }
 
-parlance_status Session::push(const float *samples, size_t n, const int16_t *samples_i16) {
-    if (engine->is_shutdown()) return PARLANCE_ERR_SHUTDOWN;
+vocaret_status Session::push(const float *samples, size_t n, const int16_t *samples_i16) {
+    if (engine->is_shutdown()) return VOCARET_ERR_SHUTDOWN;
     if (n == 0) {
         // State first: a zero-length push after finish/cancel is still a push.
         std::lock_guard<std::mutex> lk(in_m);
-        return accepting ? PARLANCE_OK : PARLANCE_ERR_INVALID_STATE;
+        return accepting ? VOCARET_OK : VOCARET_ERR_INVALID_STATE;
     }
-    const bool reject = cfg.overrun_policy == PARLANCE_OVERRUN_REJECT;
+    const bool reject = cfg.overrun_policy == VOCARET_OVERRUN_REJECT;
     uint64_t my_epoch;
     size_t pos = 0;
     {
         std::lock_guard<std::mutex> lk(in_m);
-        if (!accepting) return PARLANCE_ERR_INVALID_STATE;
+        if (!accepting) return VOCARET_ERR_INVALID_STATE;
         my_epoch = in_epoch;
         const size_t cap = in_q.capacity();
         if (reject) {
             const size_t avail = in_q.free_space() > in_reserved ? in_q.free_space() - in_reserved : 0;
-            if (n > avail) return PARLANCE_ERR_OVERRUN; // all-or-nothing
+            if (n > avail) return VOCARET_ERR_OVERRUN; // all-or-nothing
             in_reserved += n;
         } else if (n > cap) {
             // DROP_OLDEST: only the newest `cap` samples of this chunk can survive.
@@ -218,10 +220,10 @@ parlance_status Session::push(const float *samples, size_t n, const int16_t *sam
             while (in_waiters.load(std::memory_order_acquire) > 0) std::this_thread::yield(); // let them in first
         first = false;
         std::lock_guard<std::mutex> lk(in_m);
-        if (in_epoch != my_epoch) return PARLANCE_OK; // reset raced: the rest belongs to the old generation
+        if (in_epoch != my_epoch) return VOCARET_OK; // reset raced: the rest belongs to the old generation
         if (!accepting) {
             if (reject) in_reserved -= std::min(in_reserved, n - pos);
-            return PARLANCE_ERR_INVALID_STATE;
+            return VOCARET_ERR_INVALID_STATE;
         }
         if (samples_i16) {
             for (size_t i = 0; i < k; ++i) conv[i] = float(samples_i16[pos + i]) * (1.0f / 32768.0f);
@@ -248,31 +250,50 @@ parlance_status Session::push(const float *samples, size_t n, const int16_t *sam
         pos += k;
     }
     engine->kick_ingest(shared_from_this());
-    return PARLANCE_OK;
+    return VOCARET_OK;
 }
 
-parlance_status Session::finish() {
-    if (engine->is_shutdown()) return PARLANCE_ERR_SHUTDOWN;
+vocaret_status Session::finish() {
+    if (engine->is_shutdown()) return VOCARET_ERR_SHUTDOWN;
     {
         std::lock_guard<std::mutex> lk(m);
-        if (cancelled || finishing || state == PARLANCE_STATE_FINISHED) return PARLANCE_ERR_INVALID_STATE;
+        if (cancelled || finishing || state == VOCARET_STATE_FINISHED) return VOCARET_ERR_INVALID_STATE;
         finishing = true;
         finish_wall_ms = now_ms();
-        level.clear(); // no more audio: the meter shows silence
         speech_prob.store(0);
         {
             InLock lk2(*this);
             accepting = false;
             in_finishing = true;
+            // No more audio: the meter shows silence. Cleared under in_m, after
+            // `accepting` is off, so a push slice cannot publish concurrently
+            // (the level seqlock has one writer at a time).
+            level.clear();
         }
         update_state_locked();
     }
     engine->kick_ingest(shared_from_this());
-    return PARLANCE_OK;
+    return VOCARET_OK;
 }
 
-parlance_status Session::reset() {
-    if (engine->is_shutdown()) return PARLANCE_ERR_SHUTDOWN;
+// Marks a point in the input: everything pushed so far. The ingest thread
+// reads up to it, ends the utterance in progress there and later queues
+// FLUSHED (ingest.cpp). Only the input lock is taken: never waits on a decode.
+vocaret_status Session::flush() {
+    if (engine->is_shutdown()) return VOCARET_ERR_SHUTDOWN;
+    {
+        InLock lk(*this);
+        if (!accepting) return VOCARET_ERR_INVALID_STATE;
+        if (flushes_pending.load() >= kMaxPendingFlushes) return VOCARET_ERR_OVERRUN;
+        flushes_pending.fetch_add(1);
+        in_flushes.push_back(pushed_samples);
+    }
+    engine->kick_ingest(shared_from_this());
+    return VOCARET_OK;
+}
+
+vocaret_status Session::reset() {
+    if (engine->is_shutdown()) return VOCARET_ERR_SHUTDOWN;
     {
         std::lock_guard<std::mutex> lk(m);
         ++epoch;
@@ -289,13 +310,15 @@ parlance_status Session::reset() {
         final_end_sample = 0;
         finishing = cancelled = ingest_drained = false;
         waiting_room = false;
-        state = PARLANCE_STATE_LISTENING;
+        state = VOCARET_STATE_LISTENING;
         last_partial_start_ms = 0;
         {
             InLock lk2(*this);
             in_q.clear();
             in_reserved = 0;
             in_dropped = 0;
+            in_flushes.clear();
+            flushes_pending.store(0);
             accepting = true;
             in_finishing = false;
             in_epoch = epoch;
@@ -308,15 +331,15 @@ parlance_status Session::reset() {
         update_state_locked();
     }
     engine->kick_ingest(shared_from_this());
-    return PARLANCE_OK;
+    return VOCARET_OK;
 }
 
-parlance_status Session::cancel() {
-    if (engine->is_shutdown()) return PARLANCE_ERR_SHUTDOWN;
+vocaret_status Session::cancel() {
+    if (engine->is_shutdown()) return VOCARET_ERR_SHUTDOWN;
     bool notify = false;
     {
         std::lock_guard<std::mutex> lk(m);
-        if (cancelled) return PARLANCE_OK;
+        if (cancelled) return VOCARET_OK;
         ++epoch;
         clear_work_locked();
         discard_events_locked();
@@ -328,38 +351,40 @@ parlance_status Session::cancel() {
             in_q.clear();
             in_reserved = 0;
             in_dropped = 0;
+            in_flushes.clear();
+            flushes_pending.store(0);
             accepting = false;
             in_finishing = false;
             in_epoch = epoch;
+            level.clear(); // under in_m, like reset() and finish()
         }
         speech_prob.store(0);
-        level.clear();
         EventSpec ev;
-        ev.kind = PARLANCE_EVENT_CANCELLED;
+        ev.kind = VOCARET_EVENT_CANCELLED;
         ev.utterance_id = last_utt_id;
         notify = enqueue(std::move(ev));
         update_state_locked();
     }
     if (notify) fire_notify();
-    return PARLANCE_OK;
+    return VOCARET_OK;
 }
 
-parlance_status Session::set_context(std::shared_ptr<const ContextSnapshot> ctx) {
-    if (engine->is_shutdown()) return PARLANCE_ERR_SHUTDOWN;
+vocaret_status Session::set_context(std::shared_ptr<const ContextSnapshot> ctx) {
+    if (engine->is_shutdown()) return VOCARET_ERR_SHUTDOWN;
     std::lock_guard<std::mutex> lk(m);
     context = std::move(ctx);
-    return PARLANCE_OK;
+    return VOCARET_OK;
 }
 
-parlance_status Session::poll(uint32_t timeout_ms, parlance_event **out) {
+vocaret_status Session::poll(uint32_t timeout_ms, vocaret_event **out) {
     *out = nullptr;
     std::unique_lock<std::mutex> lk(m);
     const auto deadline = Clock::now() + std::chrono::milliseconds(timeout_ms);
     while (true) {
-        if (closed.load() || woken.load()) return PARLANCE_ERR_CANCELLED; // woken, or closed while we waited
+        if (closed.load() || woken.load()) return VOCARET_ERR_CANCELLED; // woken, or closed while we waited
         if (!events.empty()) {
             // Delivered even after engine destroy: finals already decoded stay reachable.
-            parlance_event *ev = events.front().release();
+            vocaret_event *ev = events.front().release();
             events.pop_front();
             const bool kick = waiting_room && !engine_gone;
             waiting_room = false;
@@ -370,23 +395,23 @@ parlance_status Session::poll(uint32_t timeout_ms, parlance_event **out) {
                 engine->kick_scheduler(self);
             }
             *out = ev;
-            return PARLANCE_OK;
+            return VOCARET_OK;
         }
-        if (engine_gone) return PARLANCE_ERR_SHUTDOWN;
-        if (timeout_ms == 0) return PARLANCE_OK;
+        if (engine_gone) return VOCARET_ERR_SHUTDOWN;
+        if (timeout_ms == 0) return VOCARET_OK;
         live_counters().parked_polls++;
         bool timed_out = false;
-        if (timeout_ms == PARLANCE_WAIT_FOREVER) cv.wait(lk);
+        if (timeout_ms == VOCARET_WAIT_FOREVER) cv.wait(lk);
         else timed_out = cv.wait_until(lk, deadline) == std::cv_status::timeout;
         live_counters().parked_polls--;
         if (timed_out) {
-            if (closed.load() || woken.load()) return PARLANCE_ERR_CANCELLED;
-            if (events.empty()) return engine_gone ? PARLANCE_ERR_SHUTDOWN : PARLANCE_OK;
+            if (closed.load() || woken.load()) return VOCARET_ERR_CANCELLED;
+            if (events.empty()) return engine_gone ? VOCARET_ERR_SHUTDOWN : VOCARET_OK;
         }
     }
 }
 
-parlance_status Session::set_notify(parlance_notify_fn fn, void *user) {
+vocaret_status Session::set_notify(vocaret_notify_fn fn, void *user) {
     set_hook_locked_or_inline(fn, user);
     bool gone;
     bool queued;
@@ -396,11 +421,11 @@ parlance_status Session::set_notify(parlance_notify_fn fn, void *user) {
         queued = !events.empty();
     }
     if (fn && (queued || gone) && hook_thread.load() != std::this_thread::get_id()) fire_notify();
-    return gone ? PARLANCE_ERR_SHUTDOWN : PARLANCE_OK;
+    return gone ? VOCARET_ERR_SHUTDOWN : VOCARET_OK;
 }
 
-parlance_status Session::get_level(parlance_level *out) {
-    parlance_level lv;
+vocaret_status Session::get_level(vocaret_level *out) {
+    vocaret_level lv;
     std::memset(&lv, 0, sizeof(lv));
     lv.struct_size = sizeof(lv);
     lv.state = state_pub.load(std::memory_order_acquire);
@@ -419,8 +444,8 @@ parlance_status Session::get_level(parlance_level *out) {
         for (float &b : lv.bands) b *= f;
     }
     lv.audio_ms = audio_ms_pub.load(std::memory_order_relaxed);
-    if (!write_versioned(out, lv)) return PARLANCE_ERR_INVALID_ARGUMENT;
-    return engine->is_shutdown() ? PARLANCE_ERR_SHUTDOWN : PARLANCE_OK;
+    if (!write_versioned(out, lv)) return VOCARET_ERR_INVALID_ARGUMENT;
+    return engine->is_shutdown() ? VOCARET_ERR_SHUTDOWN : VOCARET_OK;
 }
 
 void Session::wake() {
@@ -472,4 +497,4 @@ void Session::release_ingest_resources() {
     ist.staging.shrink_to_fit();
 }
 
-} // namespace parlance
+} // namespace vocaret

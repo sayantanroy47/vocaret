@@ -1,0 +1,61 @@
+# Typechecks, tests and builds the npm packages, and lists what each tarball
+# would contain. Publishing is a separate, manual workflow (npm-release.yml).
+name: web
+
+on:
+  push:
+    paths:
+      - 'packages/**'
+      - 'apps/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.base.json'
+      - '.github/workflows/web.yml'
+  pull_request:
+    paths:
+      - 'packages/**'
+      - 'apps/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.base.json'
+      - '.github/workflows/web.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  packages:
+    name: typecheck, test, build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      # Chrome is preinstalled on the runner; the tests drive it headless.
+      - name: Test in a real browser
+        run: npm run test:browser
+
+      - name: Build
+        run: npm run build
+
+      - name: Tarball contents
+        run: |
+          npm pack -w @vocaret/mic-button --dry-run
+          npm pack -w @vocaret/composer --dry-run

@@ -1,15 +1,15 @@
-// parlance_event objects: one malloc block each (event + words + strings), so
+// vocaret_event objects: one malloc block each (event + words + strings), so
 // they are standalone and freeable from any thread at any time.
 #pragma once
 
-#include "parlance.h"
+#include "vocaret.h"
 #include "text.h"
 
 #include <memory>
 #include <string>
 #include <vector>
 
-namespace parlance {
+namespace vocaret {
 
 struct EventSpec {
     int kind = 0;
@@ -26,7 +26,7 @@ struct EventSpec {
     uint32_t decode_ms = 0;
     uint32_t latency_ms = 0;
     uint32_t dropped_ms = 0;
-    int status = PARLANCE_OK;
+    int status = VOCARET_OK;
     std::string message;
     bool has_verbatim = false;   // else verbatim_text = text
     std::string verbatim_text;
@@ -37,12 +37,12 @@ struct EventSpec {
     std::string command_target, command_replacement, command_said;
 };
 
-parlance_event *make_event(const EventSpec &spec, uint64_t sequence, uint32_t generation);
-void free_event(parlance_event *ev);
+vocaret_event *make_event(const EventSpec &spec, uint64_t sequence, uint32_t generation);
+void free_event(vocaret_event *ev);
 
 struct EventDeleter {
-    void operator()(parlance_event *ev) const { free_event(ev); }
+    void operator()(vocaret_event *ev) const { free_event(ev); }
 };
-using EventPtr = std::unique_ptr<parlance_event, EventDeleter>;
+using EventPtr = std::unique_ptr<vocaret_event, EventDeleter>;
 
-} // namespace parlance
+} // namespace vocaret

@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace parlance {
+namespace vocaret {
 
 struct Word {
     std::string text;   // surface form, no surrounding whitespace
@@ -15,7 +15,7 @@ struct Word {
     int32_t t1_ms = -1;
     float conf = 1.0f;  // 0..1
     int seg = 0;        // backend segment index (pause boundaries)
-    uint32_t flags = 0; // PARLANCE_WORD_FLAG_*
+    uint32_t flags = 0; // VOCARET_WORD_FLAG_*
     std::string norm;   // normalised form for comparisons
     std::string original; // what was heard here before a stage rewrote it ("" = unchanged)
 };
@@ -47,4 +47,4 @@ void fill_norms(std::vector<Word> &words);
 // a vocabulary term never swallows ("red is" is not "Redis").
 bool is_function_word_en(const std::string &norm);
 
-} // namespace parlance
+} // namespace vocaret

@@ -1,6 +1,6 @@
 # Embedded assets
 
-`ggml-silero-v6.2.0.bin` (885 KB) is compiled into libparlance as a byte array
+`ggml-silero-v6.2.0.bin` (885 KB) is compiled into libvocaret as a byte array
 (generated at build time by `cmake/EmbedFile.cmake`) and is the default voice
 activity detector: `vad_mode` AUTO uses it when no `vad_model_path` is given.
 

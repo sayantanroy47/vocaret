@@ -13,9 +13,9 @@ import {
 } from './types';
 
 /**
- * The single source of truth for every `<parlance-mic>` visual option.
+ * The single source of truth for every `<vocaret-mic>` visual option.
  * The JS option name, the HTML attribute (kebab-case) and the CSS custom
- * property (`--parlance-mic-<kebab-case>`) are all derived from the key below,
+ * property (`--vocaret-mic-<kebab-case>`) are all derived from the key below,
  * so the three routes cannot drift apart.
  */
 export type OptionKey = keyof MicStyle;
@@ -57,7 +57,7 @@ export const SPECS: { readonly [K in OptionKey]-?: Spec } = {
   size: num('Geometry', 16, 256, 40, 'Button height in px.', true),
   stretch: num('Geometry', 1, 6, 3.1, 'Open width as a multiple of size.'),
   openWidth: num('Geometry', 0, 1024, 0, 'Explicit open width in px. 0 uses stretch.', true),
-  expand: en('Geometry', MIC_EXPANDS, 'start', 'Which way the pill grows: start (inline start), end, or center (both ways).'),
+  expand: en('Geometry', MIC_EXPANDS, 'start', 'Which side of the mic the pill opens on: start or end (follow the writing direction), left or right (do not), or center (both sides, mic in the middle).'),
   iconSide: en('Geometry', MIC_ICON_SIDES, 'auto', 'Side of the mic icon. auto puts it opposite the growth direction.'),
   icon: en('Geometry', MIC_ICONS, 'mic', 'Mic glyph, or none.'),
   open: en('Geometry', MIC_OPENS, 'active', 'active: pill only while recording. always: stays a pill when idle.'),
@@ -90,8 +90,8 @@ export const kebab = (key: string): string => key.replace(/([a-z])([A-Z0-9])/g, 
 /** HTML attribute name for an option, e.g. `bar-count`. */
 export const attributeName = (key: OptionKey): string => kebab(key);
 
-/** CSS custom property for an option, e.g. `--parlance-mic-bar-count`. */
-export const cssPropertyName = (key: OptionKey): string => `--parlance-mic-${kebab(key)}`;
+/** CSS custom property for an option, e.g. `--vocaret-mic-bar-count`. */
+export const cssPropertyName = (key: OptionKey): string => `--vocaret-mic-${kebab(key)}`;
 
 /** Default value of an option (colours default to undefined: the theme palette). */
 export function defaultOf(key: OptionKey): Primitive | undefined {
@@ -107,7 +107,7 @@ const warned = new Set<string>();
 export function warnOnce(id: string, message: string): void {
   if (warned.has(id)) return;
   warned.add(id);
-  if (typeof console !== 'undefined') console.warn(`[parlance-mic] ${message}`);
+  if (typeof console !== 'undefined') console.warn(`[vocaret-mic] ${message}`);
 }
 
 /**
@@ -163,7 +163,7 @@ export function readAttributes(el: Element): MicStyle {
   return readLayer((k) => el.getAttribute(attributeName(k)) ?? undefined, 'attribute');
 }
 
-/** Layer from `--parlance-mic-*` custom properties inherited by an element (missing or empty = not set). */
+/** Layer from `--vocaret-mic-*` custom properties inherited by an element (missing or empty = not set). */
 export function readCustomProperties(el: Element): MicStyle {
   const cs = getComputedStyle(el);
   return readLayer((k) => cs.getPropertyValue(cssPropertyName(k)).trim() || undefined, 'custom property');
@@ -229,7 +229,7 @@ export function toAttributes(style: MicStyle): string {
     .join(' ');
 }
 
-/** `--parlance-mic-visual: bars;` declarations. */
+/** `--vocaret-mic-visual: bars;` declarations. */
 export function toCssProperties(style: MicStyle): string {
   return definedOptions(style)
     .map(([k, v]) => `${cssPropertyName(k as OptionKey)}: ${fmt(v)};`)

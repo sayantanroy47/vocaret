@@ -1,16 +1,16 @@
 // Dev-server bridge between the page and the native engine.
 //
-// One `parlance-cli stream` process holds one live session (see the stream
-// command in native/tools/parlance-cli/main.cpp). The page:
+// One `vocaret-cli stream` process holds one live session (see the stream
+// command in native/tools/vocaret-cli/main.cpp). The page:
 //   GET  /api/events    server-sent events: every JSON line the CLI prints
 //   POST /api/audio     raw int16 LE mono 16 kHz PCM, about 100 ms per request
 //   POST /api/context   {"context": "draft before caret", "vocab": ["Redis", ...]}
-//   POST /api/control   {"cmd": "finish" | "reset" | "cancel"}
+//   POST /api/control   {"cmd": "finish" | "flush" | "reset" | "cancel"}
 //   POST /api/settings  {"cleanup": "fillers,repeats,...", "lang": "en"} (restarts the engine)
 //   GET  /api/info      paths and current settings
 //   GET  /samples/*.wav native/tests/samples
 //
-// Env: PARLANCE_CLI, PARLANCE_MODEL override the paths below.
+// Env: VOCARET_CLI, VOCARET_MODEL override the paths below.
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { chmodSync, copyFileSync, createReadStream, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -20,9 +20,9 @@ import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const exe = process.platform === 'win32' ? 'parlance-cli.exe' : 'parlance-cli';
-const CLI = process.env.PARLANCE_CLI ?? join(root, 'native/build', exe);
-const MODEL = process.env.PARLANCE_MODEL ?? join(root, 'models/ggml-parakeet-ultra-q6_k.bin');
+const exe = process.platform === 'win32' ? 'vocaret-cli.exe' : 'vocaret-cli';
+const CLI = process.env.VOCARET_CLI ?? join(root, 'native/build', exe);
+const MODEL = process.env.VOCARET_MODEL ?? join(root, 'models/ggml-parakeet-ultra-q6_k.bin');
 const SAMPLES = join(root, 'native/tests/samples');
 
 export interface EngineSettings {
@@ -69,14 +69,14 @@ export function enginePlugin(): Plugin {
     if (!existsSync(CLI) || !existsSync(MODEL)) {
       const missing = !existsSync(CLI) ? `engine CLI not found at ${CLI} (build native/ first)` : `model not found at ${MODEL}`;
       broadcast(JSON.stringify({ type: 'fatal', message: missing }));
-      console.error(`[parlance] ${missing}`);
+      console.error(`[vocaret] ${missing}`);
       return;
     }
     const args = ['stream', '--model', MODEL, '--words', '--lang', settings.lang, '--cleanup', settings.cleanup];
     // Run a copy: Windows locks a running .exe, which would block rebuilding native/.
     let exePath = CLI;
     try {
-      exePath = join(tmpdir(), `parlance-cli-demo-${process.pid}-${++starts}${process.platform === 'win32' ? '.exe' : ''}`);
+      exePath = join(tmpdir(), `vocaret-cli-demo-${process.pid}-${++starts}${process.platform === 'win32' ? '.exe' : ''}`);
       copyFileSync(CLI, exePath);
       if (process.platform !== 'win32') chmodSync(exePath, 0o755);
     } catch {
@@ -85,7 +85,7 @@ export function enginePlugin(): Plugin {
     const p = spawn(exePath, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     proc = p;
     pending = '';
-    console.log(`[parlance] ${CLI} ${args.join(' ')}`);
+    console.log(`[vocaret] ${CLI} ${args.join(' ')}`);
     p.stdout.setEncoding('utf8');
     p.stdout.on('data', (chunk: string) => {
       pending += chunk;
@@ -131,7 +131,7 @@ export function enginePlugin(): Plugin {
     });
 
   return {
-    name: 'parlance-engine',
+    name: 'vocaret-engine',
     configureServer(server) {
       start();
       server.httpServer?.on('close', stop);
@@ -161,7 +161,7 @@ export function enginePlugin(): Plugin {
           }
           if (url === '/api/control' && req.method === 'POST') {
             const { cmd } = JSON.parse(String(await body(req)) || '{}');
-            const t = ({ finish: 'F', reset: 'R', cancel: 'C' } as Record<string, string>)[cmd];
+            const t = ({ finish: 'F', flush: 'U', reset: 'R', cancel: 'C' } as Record<string, string>)[cmd];
             if (!t) throw new Error(`unknown cmd ${cmd}`);
             frame(t);
             res.writeHead(204).end();

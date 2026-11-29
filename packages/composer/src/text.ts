@@ -35,16 +35,37 @@ export interface Piece {
   droppable: boolean;
 }
 
-/** "useState.ts" -> use|state|dot|ts, "HTTPServer2" -> http|server|2. */
+/** Scripts written without spaces between words: each letter is its own piece. */
+const UNSPACED = String.raw`\p{sc=Han}\p{scx=Hira}\p{scx=Kana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Mymr}`;
+const PIECE_RE = new RegExp(
+  [
+    // One letter of an unspaced script (with its combining marks): 数|据|库.
+    String.raw`(?=\p{L})[${UNSPACED}]\p{M}*`,
+    // Cased letters: camelCase and PascalCase boundaries, acronyms.
+    String.raw`\p{Lu}+(?=\p{Lu}\p{Ll})`,
+    String.raw`\p{Lu}?[\p{Ll}\p{M}]+`,
+    String.raw`\p{Lu}[\p{Lu}\p{M}]*`,
+    // Letters without case (Hangul, Arabic, Hebrew, Devanagari, ...): a run is a word.
+    String.raw`(?:(?![${UNSPACED}])[\p{Lo}\p{Lm}\p{Lt}\p{M}])+`,
+    String.raw`\p{N}+`,
+    String.raw`[^\p{L}\p{N}\p{M}\s]`,
+  ].join('|'),
+  'gu',
+);
+
+/**
+ * "useState.ts" -> use|state|dot|ts, "HTTPServer2" -> http|server|2,
+ * "数据库" -> 数|据|库, "फ़ाइल" -> फ़ाइल.
+ */
 export function splitIdentifier(src: string, base = 0): Piece[] {
   const pieces: Piece[] = [];
-  const re = /\p{Lu}+(?=\p{Lu}\p{Ll})|\p{Lu}?\p{Ll}+|\p{Lu}+|\p{N}+|[^\p{L}\p{N}\s]/gu;
+  const re = new RegExp(PIECE_RE);
   let m: RegExpExecArray | null;
   while ((m = re.exec(src))) {
     const t = m[0];
     const from = base + m.index;
     const to = from + t.length;
-    if (/^[\p{L}\p{N}]/u.test(t)) pieces.push({ text: t.toLowerCase(), from, to, symbol: false, droppable: false });
+    if (/^[\p{L}\p{N}\p{M}]/u.test(t)) pieces.push({ text: t.toLowerCase(), from, to, symbol: false, droppable: false });
     else if (SYMBOL_WORDS[t]) pieces.push({ text: SYMBOL_WORDS[t], from, to, symbol: true, droppable: DROPPABLE.has(t) });
   }
   return pieces;
@@ -165,6 +186,9 @@ export function findSpoken(doc: string, spoken: string, caret: number): { start:
       while (k < pieces.length && pieces[k].droppable && pieces[k].text !== target[t]) k++;
       if (k >= pieces.length) break;
       const p = pieces[k].text;
+      // Short words match exactly or not at all: "it" and "at" share a sound
+      // key, and "Replace it with ..." must not rewrite an "at".
+      if (target[t].length < 4 && p !== target[t]) break;
       const s = p === target[t] ? 1 : Math.max(similarity(p, target[t]), tPhon[t] && tPhon[t] === phoneticKey(p) ? 0.85 : 0);
       if (s < 0.75) break;
       score += s;
@@ -185,8 +209,8 @@ export function findSpoken(doc: string, spoken: string, caret: number): { start:
 export function wholeWords(doc: string, start: number, end: number): { start: number; end: number } {
   let s = start;
   let e = end;
-  while (s > 0 && /[\p{L}\p{N}_]/u.test(doc[s - 1])) s--;
-  while (e < doc.length && /[\p{L}\p{N}_]/u.test(doc[e])) e++;
+  while (s > 0 && /[\p{L}\p{N}\p{M}_]/u.test(doc[s - 1])) s--;
+  while (e < doc.length && /[\p{L}\p{N}\p{M}_]/u.test(doc[e])) e++;
   return { start: s, end: e };
 }
 
@@ -240,19 +264,19 @@ export function listify(text: string, ordered: boolean): string | null {
     body = body.slice(colon + 1);
   }
   let items = body
-    .split(/(?<=[.!?])\s+|\n+/)
+    .split(/(?<=[.!?])\s+|(?<=[。！？])\s*|\n+/)
     .map((s) => s.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim())
     .filter(Boolean);
   if (items.length < 2) {
     items = body
-      .replace(/[.!?]+$/, '')
-      .split(/\s*[,;]\s*|\s+(?:and|or|then)\s+(?=\S)/i)
+      .replace(/[.!?。！？]+$/, '')
+      .split(/\s*[,;，；、]\s*|\s+(?:and|or|then)\s+(?=\S)/i)
       .map((s) => s.replace(/^(?:and|or|then)\s+/i, '').trim())
       .filter(Boolean);
   }
   if (items.length < 2) return null;
   const lines = items.map(
-    (it, i) => `${ordered ? `${i + 1}.` : '-'} ${it.replace(/[.,;]+$/, '').replace(/^\p{Ll}/u, (c) => c.toUpperCase())}`,
+    (it, i) => `${ordered ? `${i + 1}.` : '-'} ${it.replace(/[.,;。，；、]+$/, '').replace(/^\p{Ll}/u, (c) => c.toUpperCase())}`,
   );
   return (lead ? lead + '\n' : '') + lines.join('\n');
 }
@@ -278,4 +302,68 @@ export function diffEdit(a: string, b: string): Edit | null {
   let s = 0;
   while (s < max - p && a.charCodeAt(a.length - 1 - s) === b.charCodeAt(b.length - 1 - s)) s++;
   return { start: p, removed: a.length - p - s, inserted: b.length - p - s };
+}
+
+/**
+ * Two edits made to the same `base` at the same time, merged: `theirs`
+ * (dictation) and `mine` (what the user typed, e.g. through an IME). Each is
+ * the whole resulting text. Nothing either side inserted is lost or doubled:
+ * where both touch the same place, the user's text goes after dictation's.
+ * Returns the merged text and the end of the user's insertion in it.
+ */
+export function mergeEdits(base: string, theirs: string, mine: string): { value: string; caret: number } {
+  const u = diffEdit(base, mine);
+  const d = diffEdit(base, theirs);
+  if (!u) return { value: theirs, caret: -1 };
+  const ins = mine.slice(u.start, u.start + u.inserted);
+  if (!d) return { value: mine, caret: u.start + u.inserted };
+  const uEnd = u.start + u.removed;
+  const dEnd = d.start + d.removed;
+  const shift = d.inserted - d.removed;
+  let start: number;
+  let end: number;
+  if (uEnd <= d.start && u.start < d.start) {
+    start = u.start; // wholly before dictation's change
+    end = uEnd;
+  } else if (u.start >= dEnd) {
+    start = u.start + shift; // after it (or at the same point: after it)
+    end = uEnd + shift;
+  } else {
+    // Overlap: dictation's text stays; what the user removed outside it
+    // goes; the user's text follows dictation's.
+    const before = Math.max(0, d.start - u.start);
+    const after = Math.max(0, uEnd - dEnd);
+    let v = theirs;
+    const dIns = d.start + d.inserted;
+    v = v.slice(0, dIns) + ins + v.slice(dIns + after);
+    v = v.slice(0, d.start - before) + v.slice(d.start);
+    return { value: v, caret: dIns - before + ins.length };
+  }
+  return { value: theirs.slice(0, start) + ins + theirs.slice(end), caret: start + ins.length };
+}
+
+/** The UTF-16 offset in `text` of its first `bytes` UTF-8 bytes (e.g. `transcript_stable_bytes`). */
+export function utf16Offset(text: string, bytes: number): number {
+  let b = 0;
+  let i = 0;
+  while (i < text.length && b < bytes) {
+    const c = text.codePointAt(i)!;
+    b += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+    i += c > 0xffff ? 2 : 1;
+  }
+  return i;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Spacing                                                            */
+/* ------------------------------------------------------------------ */
+
+const CJK = /[\p{sc=Han}\p{scx=Hira}\p{scx=Kana}　-〿＀-￯]/u;
+
+/** Whether text starting with `next` needs a space after the character `before`. */
+export function needsSpace(before: string | undefined, next: string | undefined): boolean {
+  if (!before || !next || /\s/.test(before)) return false;
+  if (/^[.,;:!?)\]}。，、；：！？）」』…]/u.test(next)) return false;
+  // Chinese and Japanese are written without spaces.
+  return !(CJK.test(before) && CJK.test(next[0]));
 }

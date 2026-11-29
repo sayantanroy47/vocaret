@@ -21,13 +21,13 @@
 #include <mutex>
 #include <unordered_map>
 
-#if PARLANCE_HAVE_WHISPER
+#if VOCARET_HAVE_WHISPER
 #include "whisper.h"
 #endif
 
-namespace parlance {
+namespace vocaret {
 
-#if PARLANCE_HAVE_WHISPER
+#if VOCARET_HAVE_WHISPER
 
 namespace {
 
@@ -50,8 +50,8 @@ constexpr int kPromptVocabMax = 64;
 constexpr float kStartBoostRatio = 0.35f;
 constexpr int kMaxTermTokens = 24;
 
-// Diagnostic overrides (read once): PARLANCE_ELASTIC_CTX=0 disables the
-// elastic context, PARLANCE_ELASTIC_MIN / PARLANCE_ELASTIC_MARGIN override the
+// Diagnostic overrides (read once): VOCARET_ELASTIC_CTX=0 disables the
+// elastic context, VOCARET_ELASTIC_MIN / VOCARET_ELASTIC_MARGIN override the
 // floor and margin (in audio_ctx positions). Used for the measurements in the
 // README; not part of the API.
 struct ElasticTuning {
@@ -63,9 +63,9 @@ ElasticTuning &elastic_tuning() {
     static ElasticTuning t;
     static std::once_flag once;
     std::call_once(once, [] {
-        if (const char *e = std::getenv("PARLANCE_ELASTIC_CTX")) t.enabled = std::atoi(e) != 0;
-        if (const char *e = std::getenv("PARLANCE_ELASTIC_MIN")) t.min_ctx = std::max(32, std::atoi(e));
-        if (const char *e = std::getenv("PARLANCE_ELASTIC_MARGIN")) t.margin = std::max(0, std::atoi(e));
+        if (const char *e = std::getenv("VOCARET_ELASTIC_CTX")) t.enabled = std::atoi(e) != 0;
+        if (const char *e = std::getenv("VOCARET_ELASTIC_MIN")) t.min_ctx = std::max(32, std::atoi(e));
+        if (const char *e = std::getenv("VOCARET_ELASTIC_MARGIN")) t.margin = std::max(0, std::atoi(e));
     });
     return t;
 }
@@ -179,11 +179,11 @@ std::string ascii_capitalize(std::string s) {
     return s;
 }
 
-// Start-of-term boost relative to vocabulary_boost (PARLANCE_VOCAB_START_RATIO
+// Start-of-term boost relative to vocabulary_boost (VOCARET_VOCAB_START_RATIO
 // overrides it for experiments).
 float start_boost_ratio() {
     static const float r = [] {
-        const char *e = std::getenv("PARLANCE_VOCAB_START_RATIO");
+        const char *e = std::getenv("VOCARET_VOCAB_START_RATIO");
         return e ? static_cast<float>(std::atof(e)) : kStartBoostRatio;
     }();
     return r;
@@ -220,6 +220,7 @@ struct FileReader {
     const std::atomic<bool> *abort = nullptr;
     uint64_t read_bytes = 0;
     bool aborted = false;
+    bool truncated = false; // the file ended in the middle of a record
 };
 
 size_t file_read(void *ctx, void *out, size_t n) {
@@ -240,7 +241,15 @@ size_t file_read(void *ctx, void *out, size_t n) {
         const size_t got = std::fread(dst + done, 1, want, r->f);
         done += got;
         r->read_bytes += got;
-        if (got < want) break;
+        if (got < want) {
+            // End of file inside a read. The loader's own end-of-file probe is
+            // a few 4-byte reads at a record boundary that get nothing; a read
+            // that got only part of its bytes, or a large one that got none,
+            // means the file stops mid-record (an interrupted download). The
+            // loader ignores the short count and would run on zeroed weights.
+            if (done > 0 || n > 16) r->truncated = true;
+            break;
+        }
     }
     if (done < n) std::memset(dst + done, 0, n - done);
     return r->aborted ? n : done;
@@ -287,15 +296,15 @@ public:
     bool load(const std::string &path, const LoadOptions &opt) {
         path_ = path;
         const int64_t size = file_size_utf8(path);
-        if (size < 0) fail(PARLANCE_ERR_MODEL_NOT_FOUND, "cannot open model file '" + path + "'");
+        if (size < 0) fail(VOCARET_ERR_MODEL_NOT_FOUND, "cannot open model file '" + path + "'");
         file_bytes_ = static_cast<uint64_t>(size);
         FileReader reader;
         reader.f = fopen_utf8(path, "rb");
-        if (!reader.f) fail(PARLANCE_ERR_MODEL_NOT_FOUND, "cannot open model file '" + path + "'");
+        if (!reader.f) fail(VOCARET_ERR_MODEL_NOT_FOUND, "cannot open model file '" + path + "'");
         uint32_t magic = 0;
         if (std::fread(&magic, 1, 4, reader.f) != 4 || magic != 0x67676d6cu) {
             std::fclose(reader.f);
-            fail(PARLANCE_ERR_MODEL_INVALID, "'" + path + "' is not a ggml whisper model");
+            fail(VOCARET_ERR_MODEL_INVALID, "'" + path + "' is not a ggml whisper model");
         }
         std::fseek(reader.f, 0, SEEK_SET);
         reader.abort = opt.abort;
@@ -321,9 +330,15 @@ public:
         if (reader.aborted) {
             if (ctx_) whisper_free(ctx_);
             ctx_ = nullptr;
-            fail(PARLANCE_ERR_SHUTDOWN, "model load aborted");
+            fail(VOCARET_ERR_SHUTDOWN, "model load aborted");
         }
-        if (!ctx_) fail(PARLANCE_ERR_MODEL_INVALID, "whisper could not load '" + path + "'");
+        if (reader.truncated) {
+            if (ctx_) whisper_free(ctx_);
+            ctx_ = nullptr;
+            fail(VOCARET_ERR_MODEL_INVALID,
+                 "'" + path + "' is incomplete: the file ends in the middle of the model data (download or copy it again)");
+        }
+        if (!ctx_) fail(VOCARET_ERR_MODEL_INVALID, "whisper could not load '" + path + "'");
         weights_bytes_ = std::max<uint64_t>(file_bytes_, static_cast<uint64_t>(cap.model_mb * 1e6));
 
         for (int i = 0; i < std::max(1, opt.n_states); ++i) {
@@ -333,7 +348,7 @@ public:
                 ScopedMemCapture sc(&sc_cap);
                 st = whisper_init_state(ctx_);
             }
-            if (!st) fail(PARLANCE_ERR_OUT_OF_MEMORY, "whisper_init_state failed");
+            if (!st) fail(VOCARET_ERR_OUT_OF_MEMORY, "whisper_init_state failed");
             states_.push_back(st);
             free_.push_back(st);
             uint64_t bytes = static_cast<uint64_t>((sc_cap.kv_mb + sc_cap.compute_mb) * 1e6);
@@ -369,7 +384,7 @@ public:
     // often at 160 as at 256.
     int lid_min_audio_ctx() const override { return n_audio_layer_ >= 24 ? 256 : 0; }
 
-    void fill_info(parlance_model_info &info) const override {
+    void fill_info(vocaret_model_info &info) const override {
         info.multilingual = multilingual_ ? 1 : 0;
         info.file_bytes = file_bytes_;
         info.memory_bytes = memory_bytes();
@@ -468,8 +483,9 @@ public:
                 t.p = d.p;
                 t.plog = d.plog;
                 if (p.token_timestamps) {
-                    t.t0_ms = static_cast<int32_t>(d.t0 * 10);
-                    t.t1_ms = static_cast<int32_t>(d.t1 * 10);
+                    // whisper reports an unknown time as -1 (centiseconds).
+                    t.t0_ms = d.t0 >= 0 ? static_cast<int32_t>(d.t0 * 10) : -1;
+                    t.t1_ms = d.t1 >= 0 ? static_cast<int32_t>(d.t1 * 10) : -1;
                 }
                 seg.tokens.push_back(std::move(t));
             }
@@ -835,13 +851,13 @@ void debug_set_elastic(int enabled, int min_ctx, int margin) {
     if (margin >= 0) t.margin = margin;
 }
 
-#else // !PARLANCE_HAVE_WHISPER
+#else // !VOCARET_HAVE_WHISPER
 
 void debug_set_elastic(int, int, int) {}
 
 std::shared_ptr<BackendModel> load_whisper_model(const std::string &path, const LoadOptions &) {
-    if (file_size_utf8(path) < 0) fail(PARLANCE_ERR_MODEL_NOT_FOUND, "cannot open model file '" + path + "'");
-    fail(PARLANCE_ERR_UNSUPPORTED, "this build has no whisper.cpp backend (PARLANCE_WHISPER=OFF)");
+    if (file_size_utf8(path) < 0) fail(VOCARET_ERR_MODEL_NOT_FOUND, "cannot open model file '" + path + "'");
+    fail(VOCARET_ERR_UNSUPPORTED, "this build has no whisper.cpp backend (VOCARET_WHISPER=OFF)");
 }
 uint64_t estimate_whisper_model_bytes(uint64_t file_bytes, int) { return file_bytes; }
 bool whisper_backend_available() { return false; }
@@ -849,8 +865,8 @@ const char *whisper_backend_system_info() { return "whisper.cpp backend not buil
 
 #endif
 
-} // namespace parlance
+} // namespace vocaret
 
-extern "C" void parlance_debug_set_elastic(int enabled, int min_ctx, int margin) {
-    parlance::debug_set_elastic(enabled, min_ctx, margin);
+extern "C" void vocaret_debug_set_elastic(int enabled, int min_ctx, int margin) {
+    vocaret::debug_set_elastic(enabled, min_ctx, margin);
 }

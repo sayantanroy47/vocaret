@@ -31,5 +31,9 @@ export const MIC_PRESETS: Readonly<Record<MicPresetName, Readonly<MicStyle>>> = 
   compact: { stretch: 2.1, visual: 'bars', barCount: 7, barWidth: 2.5, barGap: 2, shadow: 0.4 },
 };
 
+// Shared by every element on the page: a write to one would restyle them all.
+for (const preset of Object.values(MIC_PRESETS)) Object.freeze(preset);
+Object.freeze(MIC_PRESETS);
+
 export const isPresetName = (v: unknown): v is MicPresetName =>
   typeof v === 'string' && Object.prototype.hasOwnProperty.call(MIC_PRESETS, v);

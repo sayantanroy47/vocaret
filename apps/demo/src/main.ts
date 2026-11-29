@@ -1,7 +1,7 @@
 import './style.css';
-import '@parlance/mic-button/define';
-import type { MicState } from '@parlance/mic-button';
-import { Composer, type Effect } from '@parlance/composer';
+import '@vocaret/mic-button/define';
+import type { MicState } from '@vocaret/mic-button';
+import { Composer, type Effect } from '@vocaret/composer';
 
 // ---------------------------------------------------------------- types ----
 
@@ -15,7 +15,7 @@ interface EngineWord {
 }
 interface EngineEvent {
   type: 'event';
-  kind: 'speech_start' | 'partial' | 'speech_end' | 'final' | 'finished' | 'cancelled' | 'overrun' | 'error';
+  kind: 'speech_start' | 'partial' | 'speech_end' | 'final' | 'finished' | 'flushed' | 'cancelled' | 'overrun' | 'error';
   utterance: number;
   text: string;
   verbatim_text?: string;
@@ -65,7 +65,7 @@ const vocabEl = $<HTMLTextAreaElement>('vocab');
 const log = $('log');
 const lang = $<HTMLSelectElement>('lang');
 
-vocabEl.value = localStorage.getItem('parlance.vocab') ?? DEFAULT_VOCAB.join('\n');
+vocabEl.value = localStorage.getItem('vocaret.vocab') ?? DEFAULT_VOCAB.join('\n');
 
 // --------------------------------------------------------------- engine ----
 
@@ -129,7 +129,7 @@ events.onerror = () => {
 
 // ----------------------------------------------------------------- takes ----
 //
-// A take runs from mic-on to FINISHED. The Composer (@parlance/composer) puts
+// A take runs from mic-on to FINISHED. The Composer (@vocaret/composer) puts
 // its text at the caret, applies voice commands to the draft and underlines
 // what the engine was unsure of or rewrote; this page handles the audio.
 
@@ -220,18 +220,29 @@ async function startMic() {
     audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
   });
   const ctx = new AudioContext({ sampleRate: 16000 });
-  await ctx.audioWorklet.addModule(new URL('./capture-worklet.js', import.meta.url));
-  const src = ctx.createMediaStreamSource(stream);
-  const node = new AudioWorkletNode(ctx, 'pcm-capture', { processorOptions: { chunk: 1600 } });
-  const mute = ctx.createGain();
-  mute.gain.value = 0;
-  src.connect(node).connect(mute).connect(ctx.destination);
-  node.port.onmessage = (m) => rec && !rec.stopping && pushAudio(m.data as ArrayBuffer);
-  return () => {
-    node.port.onmessage = null;
+  const release = () => {
     stream.getTracks().forEach((t) => t.stop());
-    void ctx.close();
+    if (ctx.state !== 'closed') void ctx.close();
   };
+  try {
+    // The engine is told 16 kHz; a context at another rate would be heard at the wrong speed.
+    if (ctx.sampleRate !== 16000) throw new Error(`The audio context runs at ${ctx.sampleRate} Hz, not 16000`);
+    await ctx.audioWorklet.addModule(new URL('./capture-worklet.js', import.meta.url));
+    const src = ctx.createMediaStreamSource(stream);
+    const node = new AudioWorkletNode(ctx, 'pcm-capture', { processorOptions: { chunk: 1600 } });
+    const mute = ctx.createGain();
+    mute.gain.value = 0;
+    src.connect(node).connect(mute).connect(ctx.destination);
+    await ctx.resume(); // created after an await: the browser may have left it suspended
+    node.port.onmessage = (m) => rec && !rec.stopping && pushAudio(m.data as ArrayBuffer);
+    return () => {
+      node.port.onmessage = null;
+      release();
+    };
+  } catch (err) {
+    release(); // the microphone must not stay open when setup fails
+    throw err;
+  }
 }
 
 /** Decode any audio file to 16 kHz mono int16. */
@@ -278,8 +289,8 @@ async function toggle() {
   try {
     const stop = await startMic();
     const r = rec as Recording | null; // set by startTake; may have ended while the mic opened
-    if (r) r.stopCapture = stop;
-    else stop();
+    if (r && !r.stopping) r.stopCapture = stop;
+    else stop(); // already stopped (or finished): nobody would call it later
   } catch (err) {
     rec = null;
     composer.handle({ kind: 'cancelled' });
@@ -292,7 +303,7 @@ mic.addEventListener('toggle', () => void toggle());
 window.addEventListener('keydown', (e) => {
   if (e.altKey && e.code === 'Space') {
     e.preventDefault();
-    void toggle();
+    if (!e.repeat) void toggle(); // holding the keys must not toggle on every repeat
   }
 });
 
@@ -311,14 +322,14 @@ function sendMessage(byVoice = false) {
 send.addEventListener('click', () => sendMessage());
 draft.addEventListener('input', () => (send.disabled = !draft.value.trim()));
 draft.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey) {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { // Enter also commits IME text
     e.preventDefault();
     sendMessage();
   }
 });
 
 vocabEl.addEventListener('change', () => {
-  localStorage.setItem('parlance.vocab', vocabEl.value);
+  localStorage.setItem('vocaret.vocab', vocabEl.value);
   void post('/api/context', JSON.stringify({ context: draft.value, vocab: vocabTerms() }));
 });
 

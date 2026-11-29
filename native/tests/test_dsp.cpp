@@ -6,10 +6,11 @@
 #include "level.h"
 #include "resampler.h"
 #include "stabilizer.h"
+#include "sysinfo.h"
 #include "text.h"
 #include "vad.h"
 
-using namespace parlance;
+using namespace vocaret;
 
 namespace {
 
@@ -129,7 +130,7 @@ void test_level() {
     CHECK(m.peak > 0.9f);
     // Band 4 is centred on ~1075 Hz and dominates.
     int best = 0;
-    for (int k = 1; k < PARLANCE_LEVEL_BANDS; ++k)
+    for (int k = 1; k < VOCARET_LEVEL_BANDS; ++k)
         if (m.bands[k] > m.bands[best]) best = k;
     CHECK(best == 4);
     // Peak releases slowly, RMS faster.
@@ -137,7 +138,7 @@ void test_level() {
     CHECK(m.peak > 0.7f && m.peak < 0.95f);
     LevelSnapshot snap;
     snap.publish(m);
-    float r, p, b[PARLANCE_LEVEL_BANDS];
+    float r, p, b[VOCARET_LEVEL_BANDS];
     snap.read(&r, &p, b);
     CHECK(r == m.rms && p == m.peak);
 }
@@ -281,7 +282,42 @@ void test_guard() {
 
 } // namespace
 
+// The CPU check that guards engine creation (no run-time SIMD dispatch).
+void test_cpu_baseline() {
+    // Any x86-64 CPU that runs these tests has SSE4.2; elsewhere nothing is needed.
+    CHECK(missing_cpu_features("sse4").empty());
+    // An unknown baseline never blocks the engine.
+    CHECK(missing_cpu_features("nonsense").empty());
+    CHECK(missing_cpu_features(nullptr).empty());
+    // Each level needs everything the one below needs.
+    const std::string avx = missing_cpu_features("avx"), avx2 = missing_cpu_features("avx2");
+    CHECK(avx2.size() >= avx.size());
+    if (!avx.empty()) CHECK(avx2.find("AVX") != std::string::npos);
+}
+
+// Default thread count: unchanged on a CPU with one kind of core; on a hybrid
+// CPU the performance cores when they are at least half of what all cores
+// would give (a thread on an efficiency core holds the others back).
+void test_default_threads() {
+    CHECK_EQ(default_compute_threads(8, 8, 8), 8);    // 8 cores, one kind
+    CHECK_EQ(default_compute_threads(4, 4, 8), 4);
+    CHECK_EQ(default_compute_threads(16, 16, 8), 8);  // capped
+    CHECK_EQ(default_compute_threads(14, 6, 8), 6);   // 6P+8E laptop: P cores only
+    CHECK_EQ(default_compute_threads(10, 2, 8), 8);   // 2P+8E: two threads would be slower than eight
+    CHECK_EQ(default_compute_threads(8, 4, 8), 4);    // 4P+4E, Apple M1
+    CHECK_EQ(default_compute_threads(12, 8, 8), 8);   // 8P+4E
+    CHECK_EQ(default_compute_threads(24, 8, 8), 8);   // 8P+16E
+    CHECK_EQ(default_compute_threads(0, 0, 8), 1);    // nothing detected
+    CHECK_EQ(default_compute_threads(4, 9, 8), 4);    // more "fast" than physical: ignored
+    const int phys = physical_cores(), perf = performance_cores();
+    CHECK(phys >= 1 && perf >= 1 && perf <= phys);
+    std::printf("cores: %d physical, %d performance -> %d compute threads by default\n", phys, perf,
+                default_compute_threads(phys, perf, 8));
+}
+
 int main() {
+    test_cpu_baseline();
+    test_default_threads();
     test_resampler();
     test_energy_vad();
     test_level();

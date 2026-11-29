@@ -13,7 +13,7 @@ import soundfile as sf
 from scipy.signal import resample_poly
 from piper import PiperVoice
 
-ROOT = "B:/Github Projects/parlance/bench"
+ROOT = "B:/Github Projects/vocaret/bench"
 OUT = ROOT + "/data/mixed"
 TTS = ROOT + "/tts"
 

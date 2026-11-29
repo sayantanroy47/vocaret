@@ -1,7 +1,7 @@
 /** Dictation state as reported by the native speech engine. */
 export type MicState = 'idle' | 'listening' | 'speech' | 'finalizing' | 'error' | 'disabled';
 
-/** Per-frame level snapshot from the native engine (`parlance_level`). */
+/** Per-frame level snapshot from the native engine (`vocaret_level`). */
 export interface MicLevel {
   /** 0..1, already dB-mapped and smoothed. */
   rms: number;
@@ -25,7 +25,12 @@ export type MicTheme = (typeof MIC_THEMES)[number];
 export const MIC_FILLS = ['gradient', 'flat'] as const;
 export type MicFill = (typeof MIC_FILLS)[number];
 
-export const MIC_EXPANDS = ['start', 'end', 'center'] as const;
+/**
+ * Where the pill opens, i.e. which side of the mic the visual is on:
+ * `start` / `end` follow the writing direction, `left` / `right` do not,
+ * `center` opens both ways with the mic in the middle.
+ */
+export const MIC_EXPANDS = ['start', 'end', 'center', 'left', 'right'] as const;
 export type MicExpand = (typeof MIC_EXPANDS)[number];
 
 export const MIC_ICON_SIDES = ['auto', 'start', 'end'] as const;
@@ -60,9 +65,9 @@ export type MicColourKey =
   | 'finalizingAccent';
 
 /**
- * Every visual property of `<parlance-mic>`. Each key is available as a JS
+ * Every visual property of `<vocaret-mic>`. Each key is available as a JS
  * option, as an HTML attribute (kebab-case) and as a CSS custom property
- * (`--parlance-mic-<kebab-case>`). See `OPTION_KEYS` for the authoritative table.
+ * (`--vocaret-mic-<kebab-case>`). See `OPTION_KEYS` for the authoritative table.
  */
 export interface MicStyle {
   // ---- colour
@@ -153,10 +158,44 @@ export type ResolvedStyle = Required<Omit<MicStyle, MicColourKey>> & Pick<MicSty
 export interface StyleLayers {
   /** JS options object (highest). */
   js?: MicStyle;
-  /** HTML attributes (`<parlance-mic>` only). */
+  /** HTML attributes (`<vocaret-mic>` only). */
   attrs?: MicStyle;
   /** Preset bundle, see `MIC_PRESETS`. */
   preset?: MicPresetName;
+}
+
+/** `detail` of the `toggle` event fired by `<vocaret-mic>`. */
+export interface MicToggleDetail {
+  /**
+   * True when the click asks to start (the state was `idle` or `error`),
+   * false when it asks to stop (`listening`, `speech` or `finalizing`).
+   */
+  on: boolean;
+  /** The state at click time. */
+  state: MicState;
+}
+
+/** The `toggle` event: does not bubble; listen on the element itself. */
+export type MicToggleEvent = CustomEvent<MicToggleDetail>;
+
+/**
+ * Localisable strings. Every key is optional when set through `labels`;
+ * unset keys keep the English default (`MIC_DEFAULT_LABELS`).
+ */
+export interface MicLabels {
+  /** Accessible name of the button. The `label` attribute wins over this. Default "Dictate". */
+  label: string;
+  /** Status text (described-by) per state. `idle` defaults to empty. */
+  idle: string;
+  listening: string;
+  speech: string;
+  finalizing: string;
+  error: string;
+  disabled: string;
+  /** Announced (polite live region) when a take starts. Default "Listening". */
+  started: string;
+  /** Announced when the button returns to idle after a take or an error. Default "Stopped". */
+  stopped: string;
 }
 
 export interface RendererOptions extends StyleLayers {
@@ -171,6 +210,12 @@ export interface RendererOptions extends StyleLayers {
   onExtent?: (width: number, anchor: 'left' | 'right' | 'center') => void;
   /** Called after the style has been re-resolved (CSS, attributes, theme or scheme changed). */
   onChange?: () => void;
+  /**
+   * Called when the canvas is resized or re-anchored (see `box`). The backing
+   * store is sized to what is drawn, so it grows when the pill opens and
+   * shrinks when it has closed. Hosts that mount their own `<canvas>` re-position it here.
+   */
+  onLayout?: (box: CanvasBox) => void;
 }
 
 /** Where the renderer's canvas sits relative to the button's top-left corner. */

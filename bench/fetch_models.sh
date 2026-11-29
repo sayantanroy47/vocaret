@@ -1,9 +1,9 @@
 #!/bin/bash
 # Downloads the whisper.cpp candidate models (sizes/hashes from HF tree API).
 set -u
-PY="B:/Github Projects/parlance/.tools/venv/Scripts/python.exe"
-F="B:/Github Projects/parlance/bench/fetch.py"
-M="B:/Github Projects/parlance/models"
+PY="B:/Github Projects/vocaret/.tools/venv/Scripts/python.exe"
+F="B:/Github Projects/vocaret/bench/fetch.py"
+M="B:/Github Projects/vocaret/models"
 R="https://huggingface.co/ggerganov/whisper.cpp/resolve/main"
 while read -r name size sha; do
   "$PY" -I "$F" "$M/$name" "$R/$name" "$size" "$sha"

@@ -1,4 +1,4 @@
-PARLANCE: from handy-computer/transcribe.cpp, patches/ggml/0001-fix-threadpool-oversubscription.patch
+VOCARET: from handy-computer/transcribe.cpp, patches/ggml/0001-fix-threadpool-oversubscription.patch
 (MIT, Copyright (c) 2026 The transcribe.cpp authors; licence text in LICENSE-transcribe.cpp next to
 this file). Applied by native/CMakeLists.txt at configure time to a copy of ggml-cpu.c in the build
 tree; the source tree is never modified. Text before the first 'diff --git' line is ignored by git apply.
