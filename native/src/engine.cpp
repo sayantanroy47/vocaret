@@ -284,7 +284,7 @@ vocaret_status Engine::load_model_async(const std::string &id, const std::string
     std::unique_lock<std::mutex> lk(loaders_m_);
     // destroy() sets shutdown_ before it takes loaders_m_ to join loaders, so
     // checking here under the lock means no loader can start after destroy
-    // began (R12): the call fails cleanly and `done` is never called.
+    // began: the call fails cleanly and `done` is never called.
     if (shutdown_.load()) {
         lk.unlock();
         rollback();

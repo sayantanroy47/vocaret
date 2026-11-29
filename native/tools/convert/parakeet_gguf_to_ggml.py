@@ -17,7 +17,7 @@ not mapped (Ultra's voice-activity head "vad.*") are reported and dropped.
   python parakeet_gguf_to_ggml.py convert  TEMPLATE.bin TEMPLATE.gguf SOURCE.gguf MAPPING.json OUT.bin [--f32]
   python parakeet_gguf_to_ggml.py compare  A.bin B.bin
 
-Needs numpy and gguf (.tools/venv-ort has both).
+Needs numpy and gguf (pip install numpy gguf).
 """
 import hashlib
 import itertools

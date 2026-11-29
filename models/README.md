@@ -75,6 +75,25 @@ time (a 10-second utterance: about 0.60 s instead of 0.47 s on 8 cores).
 The developer-sentence figure was measured after the vocabulary search was
 added; `bench/out/report.md` predates it and shows 11.2% (80%) for that cell.
 
+## A model you can download today
+
+The recommended file has to be produced once (above). To try the engine
+without that step, `npm run setup` downloads the public model Ultra was
+trained from, already in the engine's format:
+
+| | |
+|---|---|
+| File | `ggml-parakeet-tdt-0.6b-v3-q4_k.bin` |
+| URL | https://huggingface.co/ggml-org/parakeet-GGUF/resolve/main/ggml-parakeet-tdt-0.6b-v3-q4_k.bin |
+| Size | 415,611,879 bytes |
+| SHA-256 | `8b205b8b39c6535e153de6fb11c51db46125d45c4f16ba496fe41a0fe71b885e` |
+| What it is | NVIDIA Parakeet TDT 0.6B v3, quantised to q4_k |
+| Licence of the weights | CC-BY-4.0: credit NVIDIA (https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) |
+
+It loads as it is and runs at the same speed. In the tests here it makes
+about one more error per hundred English words than Ultra (see "Tested and
+not recommended" below), so use it to evaluate and Ultra to ship.
+
 ## Other files of the same model
 
 Not kept in this folder; produce them with the same recipe (other quantiser
@@ -107,4 +126,4 @@ All measured on the same clips and machine.
 | Parakeet v3 in ONNX Runtime, 8-bit | 11.0% against 6.1% on the same 8 clips | Accuracy loss; the full-precision ONNX model needs 2.5 GB |
 
 Whisper models still load in the engine (the backend is chosen from the file),
-but they are not part of the product.
+but Parakeet is what the engine is tuned and measured for.

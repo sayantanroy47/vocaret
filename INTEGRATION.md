@@ -3,19 +3,25 @@
 This guide is for the team embedding dictation into a chat composer. It covers
 the three pieces you integrate and how they connect:
 
-1. **The engine**: a static native library with a C interface, used through
-   the Rust crate `vocaret`.
+1. **The engine**: a native library with a C interface. Use it from Rust
+   (the `vocaret` crate), from Node or Electron (`@vocaret/node`), or from
+   anything that can call C.
 2. **The model**: one file, `ggml-parakeet-ultra-q6_k.bin`.
-3. **The mic button**: a separate web component, `<vocaret-mic>`, that shows
-   state and level. Optional; the engine does not depend on it.
+3. **The UI**, optional: `<vocaret-mic>`, a mic button that shows state and
+   level, and `@vocaret/composer`, which puts the text into a `<textarea>`.
+   The engine does not depend on them.
 
 ```
- your audio capture ──push_audio──▶ ┌──────────── vocaret (Rust crate) ────────────┐
+ your audio capture ──push audio──▶ ┌────────────────── the engine ─────────────────┐
                                     │ Engine (1 per process) ── Session (1 per take)│
  your composer ◀──── events ─────── │   partial text, final text, running transcript│
  <vocaret-mic> ◀─ state + level ── │   level snapshot (wait-free)                  │
                                     └───────────────────────────────────────────────┘
 ```
+
+To see all of it working before you write any code, run the playground:
+`npm install && npm run setup && npm run playground` (see the
+[README](README.md#try-it)).
 
 The engine never opens an audio device, starts no async runtime and never
 blocks the caller on inference. You capture audio; it turns PCM into text.
@@ -24,10 +30,14 @@ blocks the caller on inference. You capture audio; it turns PCM into text.
 
 | Your application | Engine | UI |
 |---|---|---|
-| Rust (Tauri, a native Rust app) | the `vocaret` crate, linked against a prebuilt install tree (`VOCARET_LIB_DIR`) | optional: the npm packages in your webview |
-| C, C++, Swift, C#, anything with a C FFI | `include/vocaret.h` and the libraries named in `lib/vocaret-link.txt` | your own, or the npm packages in a webview |
-| Electron or another Node host | the C library behind an addon or a helper process you write (no Node binding ships here; `apps/demo` drives `vocaret-cli stream` over stdin/stdout as an example) | the npm packages |
+| Rust (Tauri, a native Rust app) | the `vocaret` crate, linked against a prebuilt install tree (`VOCARET_LIB_DIR`): sections 3 and 4 | optional: the npm packages in your webview |
+| Electron or another Node host | [`@vocaret/node`](packages/node/README.md), which runs the prebuilt `vocaret-cli`: [Node and Electron](#node-and-electron) | the npm packages |
+| C, C++, Swift, C#, anything with a C FFI | `include/vocaret.h` and the libraries named in `lib/vocaret-link.txt`: [C and C++](#c-and-c) | your own, or the npm packages in a webview |
 | Web UI only, engine elsewhere | whatever runs the engine and forwards its events | the npm packages |
+
+Sections 1 and 2 (the library and the model) apply to every host. Sections 3
+and 4 show the Rust API; the Node and C interfaces have the same calls under
+the same names, so the wiring in section 4 carries over.
 
 The two halves are independent. The npm packages (`@vocaret/mic-button`,
 `@vocaret/composer`) contain no speech engine: they take the engine's state,
@@ -36,6 +46,7 @@ Neither needs the other, and the model file is separate from both.
 
 Reference documentation, when you need more than this page:
 [crates/vocaret/README.md](crates/vocaret/README.md) (Rust API),
+[packages/node/README.md](packages/node/README.md) (Node API),
 [native/include/vocaret.h](native/include/vocaret.h) (the C contract),
 [native/README.md](native/README.md) (behaviour, configuration, measurements),
 [packages/mic-button/README.md](packages/mic-button/README.md) (the component),
@@ -45,8 +56,19 @@ Reference documentation, when you need more than this page:
 
 ## 1. Get the native library
 
-Build it once per platform and publish the install tree to your artifact
-store. Nothing native is compiled in the application build then.
+Download it: every [release](https://github.com/sayantanroy47/vocaret/releases)
+has one archive per platform, with `SHA256SUMS`. Unpack it and you have the
+install tree described below, including `bin/vocaret-cli`. Mirror the
+archives in your own artifact store so that application builds do not depend
+on GitHub.
+
+| Archive | For |
+|---|---|
+| `windows-x64-dispatch`, `linux-x64-dispatch` | Any x86-64 CPU: a small loader to link, and two engine libraries to ship next to your executable. The loader picks one from the CPU at run time |
+| `windows-x64-avx2`, `linux-x64-avx2`, `macos-x64-avx2` | Machines known to have AVX2: one static library set, nothing extra to ship |
+| `macos-arm64` | Apple silicon |
+
+Or build it yourself, once per platform:
 
 ```sh
 cmake -S native -B native/build -DCMAKE_BUILD_TYPE=Release
@@ -55,8 +77,8 @@ ctest --test-dir native/build --output-on-failure      # optional but recommende
 cmake --install native/build --prefix dist
 ```
 
-On Windows run these in an MSVC developer environment (this repository's
-wrapper is `.tools\dev.cmd`). The build fetches whisper.cpp at a pinned commit;
+On Windows run these in an MSVC developer environment ("x64 Native Tools
+Command Prompt"). The build fetches whisper.cpp at a pinned commit;
 behind a proxy, mirror it and pass `-DVOCARET_WHISPER_DIR=<checkout>`.
 
 The install tree is what you publish, one archive per platform:
@@ -104,11 +126,11 @@ memory while loaded.
 
 ## 3. Add the Rust crate
 
-`Cargo.toml` of the host (path or your internal registry):
+`Cargo.toml` of the host:
 
 ```toml
 [dependencies]
-vocaret = { path = "crates/vocaret" }     # serde support is on by default
+vocaret = "1.1"     # serde support is on by default
 ```
 
 Tell the build where the native install tree is, for example in
@@ -155,10 +177,10 @@ proportion to how contended the cores are.
 ```rust
 use vocaret::SessionConfig;
 
-let mut cfg = SessionConfig::new(model.id());
-cfg.input_sample_rate = capture_rate;                  // whatever your device gives; resampled inside
-cfg.languages = vec!["en".into(), "de".into()];        // the languages your users speak
-cfg.context.vocabulary = harness_terms();              // file names, identifiers, product words
+let cfg = SessionConfig::new(model.id())
+    .with_sample_rate(capture_rate)        // whatever your device gives; resampled inside
+    .with_languages(["en", "de"])          // the languages your users speak
+    .with_vocabulary(harness_terms());     // file names, identifiers, product words
 let session = engine.open_session(&cfg)?;
 ```
 
@@ -236,10 +258,10 @@ started, and keep replacing that region until `Finished`.
 
 `flush()` is always answered by one `Flushed`, also when nothing was being
 said, so a host can wait for it without knowing whether speech had started.
-For push-to-talk, open the session with `vad_mode: Off` (everything between
-press and release is the utterance), push while the key is down, call
-`flush()` on release and insert the text when `Flushed` arrives. `finish()` is
-still what ends the take.
+For push-to-talk, open the session with `SessionConfig::push_to_talk()`
+(`vad_mode: Off`: everything between press and release is the utterance),
+push while the key is down, call `flush()` on release and insert the text
+when `Flushed` arrives. `finish()` is still what ends the take.
 
 All of these return immediately and can be called from any thread. The event
 stream does not keep the session alive: when your last `Session` handle is
@@ -355,9 +377,89 @@ in your own config file; see "Configuration from JSON/TOML" in the crate
 README. Unknown keys are rejected, so a typo in a settings file is an error
 rather than a silently ignored setting.
 
-### If you use the C interface directly
+## Node and Electron
 
-The Rust crate handles these for you; a C or C++ host must do them itself:
+`@vocaret/node` runs the engine as a child process (the prebuilt
+`vocaret-cli` from the release archive) and gives you the same session as
+above: push audio, receive events, `finish`, `flush`, `cancel`, `reset`,
+`setContext`. There is no native addon to build.
+
+```ts
+import { Engine } from '@vocaret/node';
+
+const engine = new Engine({
+  cli: path.join(process.resourcesPath, 'vocaret', 'bin', 'vocaret-cli'),
+  model: modelPath,
+  languages: ['en', 'de'],
+});
+engine.on('event', (e) => window.webContents.send('dictation:event', e));   // to the renderer
+engine.on('level', (l) => window.webContents.send('dictation:level', l));
+await engine.start();
+
+ipcMain.on('dictation:audio', (_e, pcm) => engine.pushAudio(pcm));          // from the renderer's capture
+ipcMain.on('dictation:stop', () => engine.finish());
+```
+
+Events carry the same fields as in Rust, under the C names (`transcript`,
+`transcript_stable_bytes`, `words`, `command`); `@vocaret/composer` consumes
+them directly. Everything in section 4 about the transcript, stop and
+cancel, vocabulary, cleanup and commands applies. The full API, the option
+table and a microphone capture example are in
+[packages/node/README.md](packages/node/README.md); `apps/playground` is a
+complete host in two files.
+
+## C and C++
+
+Link the libraries that `lib/vocaret-link.txt` names, in its order, and
+include `vocaret.h`. The header documents every call; this is the whole flow:
+
+```c
+#include "vocaret.h"
+
+vocaret_engine_config ec;
+vocaret_engine_config_init(&ec);
+vocaret_engine *engine;
+if (vocaret_engine_create(&ec, &engine) != VOCARET_OK) fail(vocaret_last_error_message());
+
+vocaret_model_config mc;
+vocaret_model_config_init(&mc);
+mc.id = "stt";
+mc.path = "ggml-parakeet-ultra-q6_k.bin";
+vocaret_engine_load_model(engine, &mc);            /* blocking; vocaret_engine_load_model_async does not block */
+
+vocaret_session_config sc;
+vocaret_session_config_init(&sc);
+sc.model_id = "stt";
+sc.input_sample_rate = 48000;                      /* whatever your device gives */
+sc.languages = "en,de";
+vocaret_session *session;
+vocaret_session_open(engine, &sc, &session);
+
+/* From the capture callback: copies and returns. */
+vocaret_session_push_audio(session, samples, sample_count);
+
+/* When the user stops. */
+vocaret_session_finish(session);
+
+/* On another thread: render events until the take is done. */
+for (;;) {
+    vocaret_event *ev = NULL;
+    if (vocaret_session_poll(session, 100, &ev) != VOCARET_OK) break;
+    if (!ev) continue;                             /* nothing within 100 ms */
+    if (ev->kind == VOCARET_EVENT_PARTIAL || ev->kind == VOCARET_EVENT_FINAL)
+        show(ev->transcript, ev->transcript_stable_bytes);
+    int done = ev->kind == VOCARET_EVENT_FINISHED || ev->kind == VOCARET_EVENT_CANCELLED;
+    vocaret_event_free(ev);
+    if (done) break;
+}
+
+vocaret_session_close(session);
+vocaret_engine_destroy(engine);
+```
+
+`native/tools/link-check/main.c` is a complete program built from nothing but
+the install tree. The Rust crate handles the following for you; a C or C++
+host must do them itself:
 
 - Compare `vocaret_abi_version()` with `VOCARET_ABI_VERSION` at startup and
   refuse to continue on a mismatch.
@@ -379,8 +481,7 @@ about the engine; you feed it two things, a state and a level.
 
 ### Install and place it
 
-Build the package (`npm run build -w @vocaret/mic-button`) and consume it
-from your registry or as a tarball. In the composer:
+`npm install @vocaret/mic-button`, then in the composer:
 
 ```html
 <script type="module">
@@ -459,7 +560,7 @@ this precedence: JS options, then HTML attributes, then CSS custom properties
 - **Motion and theme**: `motion` (`auto` follows the reduced-motion setting),
   `fps`, `theme`.
 
-The demo (`npm run demo -w @vocaret/mic-button`) has a gallery of every
+The gallery (`npm run playground:mic-button` in this repository) has every
 preset, every visual in every state, and a playground that prints the
 snippet for whatever you configure. The full option table is in the package
 README. The button exposes `aria-pressed`, `aria-busy` and a status text, and
@@ -484,7 +585,7 @@ within a few hundred milliseconds of speech starting.
 
 ## 7. Checklist
 
-- [ ] Native install tree published per platform; `VOCARET_LIB_DIR` set in the build.
+- [ ] Native install tree mirrored per platform; `VOCARET_LIB_DIR` set in the build (Rust), or `vocaret-cli` shipped with the application (Node).
 - [ ] Model downloaded, hash verified, attribution in the product notices.
 - [ ] One `Engine`, model loaded asynchronously at startup, `disabled` button until ready.
 - [ ] Capture thread only calls `push_audio`; one task renders events; UI reads `level()` per frame.

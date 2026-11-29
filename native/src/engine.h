@@ -100,7 +100,7 @@ private:
     bool ingest_round(Session &s, const std::shared_ptr<Session> &sp);
 
     // Decode (decode.cpp).
-    std::shared_ptr<Job> pick_job_locked(double now, double *wait_ms);
+    std::shared_ptr<Job> pick_job_locked(double now, double *wait_ms, std::vector<std::shared_ptr<Session>> &retired);
     void run_job(Job &job, JobResult &res);
     void publish(Job &job, JobResult &res);
     void publish_failed(Job &job) noexcept;

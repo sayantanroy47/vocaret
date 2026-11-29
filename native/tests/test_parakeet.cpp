@@ -318,7 +318,7 @@ int main() {
         std::printf("onset tests skipped: no Silero model\n");
     }
 
-    // 4a. Regression (pass 6): first words of LATER utterances. Three FLEURS
+    // 4a. Regression: first words of LATER utterances. Three FLEURS
     //     clips of very different levels (-65, -29, -64 dBFS) with 1.6 s of
     //     digital silence after each. Silero confirmed the third onset 0.5 s
     //     late and "Built by" went to the previous utterance's context; the
@@ -474,7 +474,7 @@ int main() {
         }
     }
 
-    // 7b. Pass 7: the vocabulary search (TDT beam) must not drop words or
+    // 7b. The vocabulary search (TDT beam) must not drop words or
     //     corrupt word timings where no term is spoken. A vocabulary that is
     //     not in the audio switches the search on; the result is compared
     //     with plain greedy decoding (no vocabulary) of the same audio.
@@ -619,7 +619,7 @@ int main() {
 
     vocaret_engine_destroy(e);
 
-    // 10. Built-in Silero (pass 6): no vad_model_path, vad_mode AUTO. A pure
+    // 10. Built-in Silero: no vad_model_path, vad_mode AUTO. A pure
     //     tone is speech to the energy VAD but not to Silero: no utterance.
     {
         vocaret_engine_config ec2;

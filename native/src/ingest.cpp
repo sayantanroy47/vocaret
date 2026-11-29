@@ -34,7 +34,7 @@ constexpr size_t kIngestReserve = 3;      // SPEECH_END + SPEECH_START + OVERRUN
 constexpr uint32_t kTailMs = 200;         // audio kept after the last speech frame
 // Speculative final: once kTailMs of silence has passed, the FINAL's window
 // is complete and is decoded at final quality while the endpoint is still
-// being confirmed (pass 6: started at the earliest point; at half the endpoint
+// being confirmed (started at the earliest point; at half the endpoint
 // time it rarely beat a normal final).
 constexpr double kSpecFinalShare = 0.0;
 constexpr uint32_t kMinPartialWindowMs = 400;

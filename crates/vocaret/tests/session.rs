@@ -595,7 +595,15 @@ fn bad_configs_are_reported() {
     let mut cfg = session_config(&model);
     cfg.languages = vec!["zz".into()];
     assert!(matches!(engine.open_session(&cfg), Err(Error::InvalidConfig { .. })));
-    let en_only = engine.load_model(&vocaret::ModelConfig::new("en-only", "fake:multilingual=0:")).expect("load");
+    // One code per entry: several codes in one entry, or an empty entry, are
+    // refused here rather than passed on; surrounding spaces are not an error.
+    for bad in ["en,de", "", "  "] {
+        let cfg = session_config(&model).with_languages([bad]);
+        assert!(matches!(engine.open_session(&cfg), Err(Error::InvalidRequest { .. })), "{bad:?}");
+    }
+    let cfg = session_config(&model).with_languages(["en", " de "]);
+    assert!(engine.open_session(&cfg).is_ok());
+    let en_only =engine.load_model(&vocaret::ModelConfig::new("en-only", "fake:multilingual=0:")).expect("load");
     let mut cfg = session_config(&en_only);
     cfg.languages = vec!["de".into()];
     assert!(matches!(engine.open_session(&cfg), Err(Error::Unsupported { .. })));
@@ -603,7 +611,7 @@ fn bad_configs_are_reported() {
     assert!(matches!(err, Error::ModelNotFound { .. }), "{err:?}");
 }
 
-/// Review F4: failed decodes are reported, not fatal.
+/// Failed decodes are reported, not fatal.
 ///
 /// What is asserted is what holds at any speed. The audio is pushed far
 /// faster than real time, so how the library's threads interleave with this

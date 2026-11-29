@@ -1,28 +1,39 @@
-//! Safe Rust API for Vocaret native: streaming speech-to-text for chat
-//! composers (C++ core on whisper.cpp, linked statically).
+//! Safe Rust API for the Vocaret engine: streaming speech-to-text for chat
+//! composers. Your application captures the microphone and pushes PCM; the
+//! engine returns live text while the user speaks and cleaned text at each
+//! pause. The engine is a C++ library (Parakeet and Whisper backends on
+//! ggml), linked statically.
 //!
 //! ```no_run
 //! use vocaret::{Engine, EngineConfig, Event, ModelConfig, SessionConfig};
-//! use std::time::Duration;
 //!
 //! # fn main() -> vocaret::Result<()> {
 //! let engine = Engine::new(EngineConfig::default())?;
-//! let model = engine.load_model(&ModelConfig::new("base", "models/ggml-base.en.bin"))?; // blocking
-//! let session = engine.open_session(&SessionConfig::new(model.id()))?;
+//! // Blocking; `load_model_async` returns a Future instead.
+//! let model = engine.load_model(&ModelConfig::new("stt", "ggml-parakeet-ultra-q6_k.bin"))?;
 //!
-//! let pcm: Vec<f32> = vec![0.0; 1600]; // 100 ms of 16 kHz mono from your capture
-//! session.push_audio(&pcm)?;           // non-blocking
-//! session.finish()?;
-//! while let Some(event) = session.next_event(Some(Duration::from_secs(5)))? {
+//! let config = SessionConfig::new(model.id())
+//!     .with_sample_rate(48_000)                 // whatever your capture delivers
+//!     .with_languages(["en", "de"])
+//!     .with_vocabulary(["kubectl", "useEffect"]);
+//! let session = engine.open_session(&config)?;
+//!
+//! let pcm: Vec<f32> = vec![0.0; 4800];          // 100 ms from your capture callback
+//! session.push_audio(&pcm)?;                    // copies and returns
+//! session.finish()?;                            // the user stopped
+//! for event in session.blocking_events() {      // or `session.events()`, a Stream
 //!     match event {
-//!         Event::Partial(p) => println!("~ {}|{}", p.stable(), p.unstable()),
-//!         Event::Final(t) => println!("= {}", t.text),
-//!         Event::Finished { .. } => break,
+//!         // The whole take so far: settled text, then the live tail.
+//!         Event::Partial(p) => println!("{}[{}]", p.transcript_stable(), p.transcript_unstable()),
+//!         Event::Final(t) => println!("{}", t.transcript),
 //!         _ => {}
 //!     }
 //! }
 //! # Ok(()) }
 //! ```
+//!
+//! The model file is not part of the crate; the repository's
+//! `models/README.md` says where it comes from.
 //!
 //! # Threads and blocking
 //! - [`Engine`], [`Session`] and [`Events`] are `Send + Sync`; every method
@@ -152,6 +163,34 @@ mod tests {
         }
     }
 
+    #[test]
+    fn builders_set_the_fields_they_name() {
+        let c = SessionConfig::new("stt")
+            .with_sample_rate(48_000)
+            .with_languages(["en", "de"])
+            .with_vocabulary(["kubectl"])
+            .with_cleanup(Cleanup::Off)
+            .with_word_details(true)
+            .with_partials(false)
+            .with_overrun_policy(OverrunPolicy::DropOldest);
+        let mut want = SessionConfig::new("stt");
+        want.input_sample_rate = 48_000;
+        want.languages = vec!["en".into(), "de".into()];
+        want.context.vocabulary = vec!["kubectl".into()];
+        want.cleanup = Cleanup::Off;
+        want.word_details = true;
+        want.partials = false;
+        want.overrun_policy = OverrunPolicy::DropOldest;
+        assert_eq!(c, want);
+        assert_eq!(SessionConfig::new("stt").push_to_talk().vad_mode, VadMode::Off);
+        assert_eq!(SessionConfig::new("stt").with_vad_mode(VadMode::Energy).vad_mode, VadMode::Energy);
+        let ctx = Context::new().with_preceding_text("so far");
+        assert_eq!(SessionConfig::new("stt").with_context(ctx.clone()).context, ctx);
+        let e = EngineConfig::new().with_num_threads(4).with_memory_budget(1 << 30);
+        assert_eq!((e.num_threads, e.memory_budget_bytes), (4, 1 << 30));
+        assert!(ModelConfig::new("stt", "m.bin").with_warmup(true).warmup);
+    }
+
     #[cfg(feature = "serde")]
     mod serde_round_trips {
         use super::super::*;
@@ -201,6 +240,14 @@ mod tests {
                     said: "Replace pods with nodes.".into(),
                 }),
             }
+        }
+
+        #[test]
+        fn command_default_is_no_command() {
+            assert_eq!(CommandKind::default(), CommandKind::Unknown(0));
+            assert_eq!(Command::default().kind, CommandKind::Unknown(0));
+            let c: Command = serde_json::from_str(r#"{"said": "x"}"#).unwrap();
+            assert_eq!(c.kind, CommandKind::Unknown(0));
         }
 
         #[test]

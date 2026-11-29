@@ -7,6 +7,9 @@ dist/
 artifacts/
 .claude/
 
+# downloads made by `npm run setup` (the prebuilt engine)
+.vocaret/
+
 # native toolchain + build output
 .tools/
 target/

@@ -2,20 +2,23 @@
   "name": "vocaret-workspace",
   "private": true,
   "type": "module",
-  "description": "Vocaret web tooling: the <vocaret-mic> mic button and a test page for the native engine (apps/demo). The engine is native/ and crates/.",
+  "description": "Vocaret web tooling: the npm packages (packages/) and the playground (apps/playground). The engine is native/ and crates/.",
   "license": "Apache-2.0",
   "workspaces": [
     "packages/mic-button",
     "packages/composer",
-    "apps/demo"
+    "packages/node",
+    "apps/playground"
   ],
   "scripts": {
-    "build": "npm run build -w @vocaret/mic-button -w @vocaret/composer",
+    "build": "npm run build -w @vocaret/mic-button -w @vocaret/composer -w @vocaret/node",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm test --workspaces --if-present",
     "test:browser": "npm run test:browser --workspaces --if-present",
-    "demo": "npm run dev -w @vocaret/demo",
-    "demo:mic-button": "npm run demo -w @vocaret/mic-button"
+    "setup": "node scripts/setup.mjs",
+    "release": "node scripts/release.mjs",
+    "playground": "npm run dev -w @vocaret/playground",
+    "playground:mic-button": "npm run demo -w @vocaret/mic-button"
   },
   "devDependencies": {
     "@vitest/browser-playwright": "^5.1.2",

@@ -4,6 +4,66 @@ Notable changes to the native engine, the Rust crates and the npm packages.
 `1.0.0` is the first release; nothing was published before it. The entries
 below describe it against the development tree it grew from.
 
+## 1.1.0 (2026-11-29)
+
+Everything is now released together under one version: the native library,
+the crates and the npm packages.
+
+### Added
+
+- `@vocaret/node`: runs the engine from Node or an Electron main process. It
+  starts the prebuilt `vocaret-cli` and gives a typed session: `pushAudio`,
+  `setContext`, `finish`, `flush`, `cancel`, `reset`, and `event`, `level`,
+  `log` and `exit` listeners; `transcribeFile` for one recording. No native
+  addon.
+- `npm run setup`: downloads the prebuilt engine for this platform from the
+  latest release and a public Parakeet model, each checked against its
+  SHA-256. `npm run playground` then runs without a compiler.
+- The playground (`apps/playground`, before: `apps/demo`): hands-free and
+  push-to-talk modes, German, every engine event with timings, the Node and
+  Rust code for the chosen settings, and a message that says what to do when
+  the engine or the model is missing or the engine stops.
+- Rust: builder methods on the configs. `SessionConfig::with_sample_rate`,
+  `with_languages`, `with_vocabulary`, `with_context`, `with_cleanup`,
+  `with_word_details`, `with_partials`, `with_vad_mode`,
+  `with_overrun_policy` and `push_to_talk`; `EngineConfig::with_num_threads`
+  and `with_memory_budget`; `ModelConfig::with_warmup`.
+- One release workflow started by a version tag, and `npm run release --
+  <version>`, which writes the version to every manifest. It replaces the two
+  manual workflows.
+
+### Fixed
+
+- Native: a FINAL whose publish failed (out of memory) arrived with
+  `VOCARET_JOIN_FIRST` and an empty `transcript`, which blanked the take in a
+  host that displays the transcript. It now has `VOCARET_JOIN_NONE` and the
+  transcript as it was.
+- Native: the last reference to a closed session could be released while the
+  scheduler lock was held, which stalled every other session for as long as
+  freeing its buffers (and possibly its model) took.
+- `vocaret-cli stream`: audio sent after `F` (finish) while the last final
+  was still decoding was dropped, so the next take lost its beginning; a take
+  started in that window could also be left without its last final when
+  stdin closed.
+- `@vocaret/composer`: choosing a suggestion while the take was still live
+  was undone, or left stray characters, when the next event arrived. A
+  composer destroyed during an IME composition stopped writing to its
+  textarea if it was used again.
+- Rust: `CommandKind::default()` (and so `Command::default()`) was `NewLine`;
+  it is now `Unknown(0)`, which is no command. `SessionConfig::languages`
+  entries are trimmed, and an entry that is empty or holds several codes
+  (`"en,de"`) is an `InvalidRequest` instead of being passed on.
+  `Events::session()` could hand out a handle to a session that was closing.
+
+### Changed
+
+- `vocaret.h` states the valid range of every session setting, the limits on
+  the vocabulary and the preceding text, the default vocabulary boost, and
+  what a push that runs concurrently with `finish`, `reset` or `cancel` does.
+  No field or function changed; the ABI version is still 1.
+- `native/README.md` is the reference; the measurements moved to
+  `native/MEASUREMENTS.md`. The test `test_pass2` is now `test_engine`.
+
 ## 1.0.0 (2026-11-29)
 
 ### Name

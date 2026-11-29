@@ -879,7 +879,12 @@ impl Events {
     /// open (`None` once it was closed or every `Session` handle was dropped).
     /// Holding the returned handle keeps the session open.
     pub fn session(&self) -> Option<Session> {
-        self.session.upgrade().filter(|inner| !inner.is_closed()).map(Session::from_inner)
+        let inner = self.session.upgrade().filter(|inner| !inner.is_closed())?;
+        // Count the new handle only while another one exists: once the last
+        // handle is being dropped the session is closing, and a handle
+        // revived at that moment would fail every call.
+        inner.handles.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| (n > 0).then_some(n.saturating_add(1))).ok()?;
+        Some(Session { inner })
     }
 
     /// Why the stream ended, once it has: [`Error::Closed`],

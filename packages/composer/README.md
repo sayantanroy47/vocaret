@@ -31,23 +31,25 @@ const composer = new Composer(textarea, {
 
 // Call startTake() once per take, when the mic turns ON (not on every click):
 // it anchors the take at the caret and replaces a selection.
+// `dictation` is your link to the engine: IPC to @vocaret/node, a Tauri command, a WebSocket.
 mic.addEventListener('toggle', (e) => {
   if (e.detail.on) {                     // true when the click asks to start
     composer.startTake();
-    engine.start();
+    dictation.start();
   } else {
-    engine.stop();
+    dictation.stop();
   }
 });
-engine.onEvent = (e) => composer.handle(e);                   // partial / final / finished / cancelled
+dictation.onEvent = (e) => composer.handle(e);                // partial / final / finished / cancelled
 ```
 
-Events are the engine's events with the C API's field names (as
-`vocaret-cli stream` prints them): `kind`, `text`, `transcript`,
+Events are the engine's events with the C API's field names, which is how
+`@vocaret/node` delivers them: `kind`, `text`, `transcript`,
 `transcript_stable_bytes`, `join`, `command`, `command_target`,
 `command_replacement`, `command_said`, and `words` (`text`, `confidence`,
-`flags`, `original`). Turn on `word_details` in the session config for
-underlines.
+`flags`, `original`). From Rust, serialise the fields under these names.
+Underlines need per-word details: on by default in `@vocaret/node`
+(`wordDetails`), `word_details` in a Rust or C session config.
 
 ## Options
 
@@ -78,7 +80,7 @@ underlines.
 | `destroy()` | remove every listener, observer, node and timer the composer added; idempotent |
 | `draft` | the `Draft` behind it (below) |
 
-`Effect` is `{ send?: true, command?: { kind, applied, label, dictated?, disabled? } }`:
+`Effect` is `{ send?: boolean, command?: { kind, applied, label, dictated?, disabled? } }`:
 `applied` when the command edited the draft (or asked to send), `dictated`
 when its sentence went in as text instead, `disabled` when that was because
 of the `commands` option.
@@ -260,4 +262,4 @@ Sentence commands and lists know `。！？` as well as `.!?`, and spoken target
 are found in scripts without letter case (Chinese, Japanese, Korean, Arabic,
 Hebrew, Thai, Devanagari).
 
-`apps/demo` uses it end to end: `npm run demo`.
+`apps/playground` uses it end to end: `npm run playground` in this repository.

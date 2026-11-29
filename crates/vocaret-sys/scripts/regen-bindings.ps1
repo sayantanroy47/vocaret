@@ -3,13 +3,13 @@
 # bindings.rs is checked in and never generated at build time. Run this after
 # any change to vocaret.h, review the diff, and commit both together.
 #
-# Requirements (once, from the repo root, through the toolchain wrapper):
-#   .tools\dev.cmd cargo install bindgen-cli --locked      # bindgen 0.73.x
-#   .tools\dev.cmd pip install libclang                    # libclang 18.1.1 wheel
+# Requirements (once):
+#   cargo install bindgen-cli --locked      # bindgen 0.73.x
+#   pip install libclang                    # libclang 18.1.1 wheel
 #
-# Usage (PowerShell, repo root):
-#   .tools\dev.cmd powershell -NoProfile -File crates\vocaret-sys\scripts\regen-bindings.ps1
-# or set LIBCLANG_PATH and put bindgen on PATH yourself and run it directly.
+# Usage (PowerShell, repo root), with bindgen on PATH and LIBCLANG_PATH set to
+# the wheel's clang\native directory:
+#   powershell -NoProfile -File crates\vocaret-sys\scripts\regen-bindings.ps1
 #
 # It also writes src/bindings.header.sha256: the SHA-256 of the header with
 # every CR byte removed (so CRLF/LF checkouts agree). build.rs compares it with

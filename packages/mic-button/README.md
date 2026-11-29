@@ -7,7 +7,7 @@ Audio-reactive dictation mic button. Zero runtime dependencies, Canvas 2D, ESM.
 - Every visual property is configurable from JavaScript, HTML attributes or CSS custom properties. Presets bundle them.
 - `RibbonRenderer` class for hosts that don't want a custom element.
 
-Demo: `npm run demo -w @vocaret/mic-button`, then open http://localhost:5179. It has a gallery of presets, every visual in every state, and a playground that prints the same configuration as HTML, CSS and JS.
+Gallery: in this repository, `npm run playground:mic-button`, then open http://localhost:5179. It has every preset, every visual in every state, and a configurator that prints what you chose as HTML, CSS and JS.
 
 ## Quick start
 
@@ -294,15 +294,4 @@ Canvas 2D, zero runtime dependencies. One animation loop per button; it sleeps w
 
 The canvas backing store covers what is drawn: the disc while closed, the pill from the moment it starts to open until it has closed (at size 40 and DPR 2: about 98 KB closed, 200 KB open). It is capped at 4 Mi device pixels (16 MB); a very large button at a high DPR renders at a slightly lower scale instead.
 
-Library bundle: 16,430 bytes minified and gzipped (`src/index.ts`, esbuild, gzip -9). It was 14,742 bytes, measured the same way, before the accessibility, forced-colours and colour-resolution work.
-
-## Migrating from 0.1
-
-- **`toggle` no longer bubbles.** It shares its name with the native `<details>`/popover event, so ancestors' `toggle` listeners fired on every mic click. Listen on the element itself. `detail.on` tells start from stop; `detail.state` is unchanged.
-
-- `variant="aura"` and `variant="halo"` are retired. They fall back to the ribbon with one warning. The aura and halo sources are kept, unbuilt, in `attic/`.
-- `variant="ribbon"` still works and is the only value.
-- `expand` gained `center`. `motion` and `theme` are unchanged.
-- The `palette` option is replaced by the colour options (`accent`, `accent2`, `bg`, `fg`, `onAccent`, `error`) and their CSS properties.
-- `reducedMotion` on the renderer is replaced by `style.motion` (`'auto' | 'reduce' | 'full'`).
-- Renderer options: `preset`, `js`, `attrs` (style layers) replace `palette`, `reducedMotion`, `theme` and `expand`.
+Library bundle: 16,430 bytes minified and gzipped (`src/index.ts`, esbuild, gzip -9).

@@ -71,7 +71,7 @@ VOCARET_ASSERT_LAYOUT(vocaret_model_info, reserved_, 160);
 VOCARET_ASSERT_LAYOUT(vocaret_context, reserved_, 32);
 VOCARET_ASSERT_LAYOUT(vocaret_session_config, endpoint_open_silence_ms, 144);
 VOCARET_ASSERT_LAYOUT(vocaret_word, flags, 24);
-VOCARET_ASSERT_LAYOUT(vocaret_event, word_originals, 160); // pass 8 appended command..word_originals (was 120)
+VOCARET_ASSERT_LAYOUT(vocaret_event, word_originals, 160); // command .. word_originals end the struct
 VOCARET_ASSERT_LAYOUT(vocaret_level, audio_ms, 64);
 #endif
 
@@ -99,7 +99,7 @@ vocaret_status report_status(vocaret_status st) { return report(st, status_detai
 
 constexpr uint32_t kDefaultCommitPauseMs = 300;
 constexpr uint32_t kDefaultCommitMinSpeechMs = 2000;
-constexpr uint32_t kDefaultEndpointOpenMs = 1000; // endpoint while the text is mid-sentence (pass 6)
+constexpr uint32_t kDefaultEndpointOpenMs = 1000; // endpoint while the text is mid-sentence
 
 constexpr size_t kMaxVocabulary = 1000;
 constexpr size_t kMaxTermBytes = 256;

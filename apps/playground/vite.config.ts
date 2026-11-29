@@ -3,10 +3,10 @@ import { fileURLToPath } from 'node:url';
 import { defaultClientConditions, defineConfig } from 'vite';
 import { enginePlugin } from './engine.ts';
 
-// `npm run demo` from the repo root (or `npx vite --config apps/demo/vite.config.ts`).
+// `npm run playground` from the repo root.
 // The page talks to the native engine through the dev server (see engine.ts);
-// the mic button comes straight from packages/mic-button/src via its `source`
-// export condition.
+// the packages come straight from packages/*/src via their `source` export
+// condition, so nothing has to be built first.
 export default defineConfig({
   root: dirname(fileURLToPath(import.meta.url)),
   plugins: [enginePlugin()],

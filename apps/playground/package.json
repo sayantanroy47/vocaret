@@ -1,0 +1,16 @@
+{
+  "name": "@vocaret/playground",
+  "private": true,
+  "type": "module",
+  "description": "Playground for the engine: a chat composer with the <vocaret-mic> button, live dictation, voice commands, test clips and every event the engine sends. The engine runs through @vocaret/node behind the Vite dev server.",
+  "license": "Apache-2.0",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@vocaret/composer": "*",
+    "@vocaret/mic-button": "*",
+    "@vocaret/node": "*"
+  }
+}

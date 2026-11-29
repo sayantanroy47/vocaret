@@ -63,7 +63,7 @@ const char *const kV3Languages[] = {"bg", "hr", "cs", "da", "nl", "en", "et", "f
                                     "lv", "lt", "mt", "pl", "pt", "ro", "sk", "sl", "es", "sv", "ru", "uk"};
 
 const char *const kSpmSpace = "\xE2\x96\x81"; // U+2581, SentencePiece word start
-constexpr int kBeamWidth = 2;      // TDT beam with a vocabulary (pass 7: 2 beat 1, 3 and 4 on the mixed set)
+constexpr int kBeamWidth = 2;      // TDT beam with a vocabulary (2 beat 1, 3 and 4 on the mixed set)
 constexpr float kBeamMargin = 5.0f; // widen where a boosted token is this close to the best
 constexpr float kBoostScale = 2.0f;               // vocabulary_boost -> joint-logit boost
 

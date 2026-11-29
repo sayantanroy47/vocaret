@@ -319,7 +319,23 @@ export class Draft {
     const old = s.text;
     const { start, end } = s;
     const caret = this.caret;
+    const t = this.take;
+    const liveEnd = t ? t.start + t.len : 0;
     this.replace(s.start, s.end, alt);
+    if (t) {
+      const d = alt.length - old.length;
+      if (end <= t.start) t.start += d;
+      else if (start < liveEnd) {
+        // The word is in the live text. The next event would render the
+        // transcript over it and undo the choice: commit what is there and
+        // let the take continue after it.
+        t.consumed = t.last;
+        t.start = liveEnd + d;
+        t.len = 0;
+        t.restLen = 0;
+        t.settledLen = 0;
+      }
+    }
     this.caret = caret >= end ? caret + alt.length - old.length : caret > start ? start + alt.length : caret;
     this.spans.push({ id: nextSpanId++, start, end: start + alt.length, kind: 'corrected', text: alt, alternatives: [old], confidence: 1 });
     this.pushUndo(before);

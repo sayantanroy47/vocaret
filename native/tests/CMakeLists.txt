@@ -14,7 +14,7 @@ set(VOCARET_FAKE_TESTS
     test_partials
     test_notify
     test_stress
-    test_pass2
+    test_engine
     test_cleanup
     test_fuzz
 )

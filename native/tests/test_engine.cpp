@@ -1,11 +1,11 @@
-// Pass-2 features and review regressions, all on the FakeBackend:
+// Engine behaviour on the FakeBackend:
 //   two-model routing and refcounts, phrase commits (ordering, seams, word
-//   details), old-size structs (R6), close vs parked poll (R1), close /
-//   set_notify from inside the hook (R15), coalesced ERROR ordering (R9),
-//   huge pushes (R3), async load vs destroy (R12), reset after a gap (R8),
-//   slow log callback (R2), runner-up retry for empty voiced results,
-//   pass 4: capabilities of a transducer-like backend (language from text,
-//   vocabulary correction, model_info family/capabilities).
+//   details), old-size structs, close vs parked poll, close / set_notify from
+//   inside the hook, coalesced ERROR ordering, huge pushes, async load vs
+//   destroy, reset after a gap, a slow log callback, the runner-up retry for
+//   empty voiced results, allocation failures, and the capabilities of a
+//   transducer-like backend (language from text, vocabulary correction,
+//   model_info family/capabilities).
 #include "test_util.h"
 
 #include <cstddef>
@@ -346,7 +346,7 @@ void test_old_struct_sizes() {
 }
 
 void test_close_while_poll_parked() {
-    // R1: closing a handle while another thread is parked in poll is legal.
+    // Closing a handle while another thread is parked in poll is legal.
     t::Engine eng;
     eng.load("m", "fake:");
     for (int round = 0; round < 20; ++round) {
@@ -389,7 +389,7 @@ void closing_hook(void *u) {
 }
 
 void test_close_from_hook() {
-    // R15: close / set_notify(NULL) from inside the session's own hook.
+    // Close / set_notify(NULL) from inside the session's own hook.
     {
         t::Engine eng;
         eng.load("m", "fake:");
@@ -451,7 +451,7 @@ void test_close_from_hook() {
 }
 
 void test_error_coalescing_order() {
-    // R9: a coalesced ERROR is appended after events queued since the first one.
+    // A coalesced ERROR is appended after events queued since the first one.
     t::Engine eng;
     eng.load("m", "fake:fail=1");
     vocaret_session_config c = t::session_config();
@@ -483,7 +483,7 @@ void test_error_coalescing_order() {
 }
 
 void test_huge_push() {
-    // R3: one huge chunk is processed in bounded slices; reset/close stay fast.
+    // One huge chunk is processed in bounded slices; reset/close stay fast.
     t::Engine eng;
     eng.load("m", "fake:");
     vocaret_session_config c = t::session_config();
@@ -519,7 +519,7 @@ std::atomic<int> g_async_done{0};
 void async_done(void *, const char *, vocaret_status, const char *) { g_async_done++; }
 
 void test_async_load_vs_destroy() {
-    // R12: a load_model_async racing destroy either starts (done runs once)
+    // A load_model_async racing destroy either starts (done runs once)
     // or fails with SHUTDOWN (done never runs); never a stray thread.
     for (int i = 0; i < 20; ++i) {
         vocaret_engine_config ec;
@@ -545,7 +545,7 @@ void test_async_load_vs_destroy() {
 }
 
 void test_reset_after_gap() {
-    // R8: after a DROP_OLDEST gap and reset, the new generation's clock starts at 0.
+    // After a DROP_OLDEST gap and reset, the new generation's clock starts at 0.
     t::Engine eng;
     eng.load("m", "fake:");
     vocaret_session_config c = t::session_config();
@@ -573,7 +573,7 @@ void slow_log(void *, vocaret_log_level, const char *) {
 }
 
 void test_slow_log_callback() {
-    // R2: a slow log callback must not block open/close/unload/get_stats.
+    // A slow log callback must not block open/close/unload/get_stats.
     vocaret_engine_config ec;
     vocaret_engine_config_init(&ec);
     ec.log_fn = slow_log;
@@ -648,7 +648,7 @@ void test_runner_up_retry() {
     vocaret_session_close(s);
 }
 
-// Pass 4: a backend without language selection/detection or prompt (the
+// A backend without language selection/detection or prompt (the
 // fake in transducer mode, like Parakeet): capabilities in model_info, the
 // language label estimated from the text, correction-based vocabulary.
 struct CapsFinal {
@@ -776,7 +776,7 @@ std::vector<FinalEv> run_finals(const char *spec, const std::vector<float> &audi
     return out;
 }
 
-// Pass 5, context carry + transcript: a transducer that ends every window
+// Context carry and transcript: a transducer that ends every window
 // with a full stop; the second utterance is decoded with the first one as
 // context, which shows no sentence end there: JOIN_CONTINUE and the
 // transcript drops the first FINAL's full stop.
@@ -801,7 +801,7 @@ void test_context_join() {
     CHECK(g[1].transcript == g[0].text + " " + g[1].text);
 }
 
-// Pass 5, speculative final: the window is decoded while the endpoint
+// Speculative final: the window is decoded while the endpoint
 // silence is confirmed, so the FINAL follows the endpoint at once; a pause
 // that turns out not to be the end (speech resumes) must not produce a FINAL.
 void test_spec_final() {
@@ -822,7 +822,7 @@ void test_spec_final() {
     CHECK(words.size() >= 9); // both bursts (2.45 s at 250 ms per word), not the first one alone
 }
 
-// ----------------------------------------------------- pass 8 (API review) ---
+// ----------------------------------------------------- API contract ------------
 
 struct RawEv {
     int kind;
@@ -864,8 +864,8 @@ std::vector<RawEv> run_raw(const char *spec, const std::vector<float> &audio, do
     return out;
 }
 
-// Item 3: no byte that an event reported stable (transcript_stable_bytes)
-// differs in any later event of the generation. The reviewer's case: "I I
+// No byte that an event reported stable (transcript_stable_bytes)
+// differs in any later event of the generation. For example: "I I
 // think ..." is settled in partials but the FINAL's repeat rule removes "I".
 void test_transcript_stable_never_retracts() {
     std::vector<float> a = t::tone(3.0);
@@ -902,7 +902,7 @@ void test_transcript_stable_never_retracts() {
     CHECK(final_ok);
 }
 
-// Item 4: PARTIAL stable_bytes is never inside a UTF-8 character, also when
+// PARTIAL stable_bytes is never inside a UTF-8 character, also when
 // the cleanup stage shortened the text.
 void test_partial_stable_utf8() {
     std::vector<float> a = t::tone(3.5);
@@ -919,7 +919,7 @@ void test_partial_stable_utf8() {
     CHECK(partials >= 3);
 }
 
-// Item 5: vocaret_session_wake.
+// Vocaret_session_wake.
 void test_wake() {
     t::Engine eng;
     eng.load("m", "fake:hello world");
@@ -964,7 +964,7 @@ void test_wake() {
     CHECK_ST(vocaret_session_wake(nullptr), VOCARET_ERR_INVALID_ARGUMENT);
 }
 
-// Item 6: an empty FINAL reports VOCARET_JOIN_NONE.
+// An empty FINAL reports VOCARET_JOIN_NONE.
 void test_join_none() {
     std::vector<float> a = t::tone(1.0);
     t::append(a, t::silence(1.0));
@@ -981,7 +981,7 @@ void test_join_none() {
     CHECK(seen);
 }
 
-// Item 7: the level shows silence when nothing is pushed, and after finish.
+// The level shows silence when nothing is pushed, and after finish.
 void test_level_decays() {
     t::Engine eng;
     eng.load("m", "fake:");
@@ -1006,7 +1006,7 @@ void test_level_decays() {
     vocaret_session_close(s);
 }
 
-// Item 9: a zero-length push after finish/cancel is still INVALID_STATE.
+// A zero-length push after finish/cancel is still INVALID_STATE.
 void test_zero_push_state() {
     t::Engine eng;
     eng.load("m", "fake:");
@@ -1052,8 +1052,52 @@ FaultRun run_with_fault(int site, int count, int utterances) {
     return r;
 }
 
+// A FINAL whose publish failed is replaced by one built in advance. It has
+// no text, so nothing joins (VOCARET_JOIN_NONE) and the take's transcript is
+// what it was: a host that displays `transcript` must not see it go blank.
+void test_failed_final_keeps_transcript() {
+    t::Engine eng;
+    eng.load("m", script_spec("w", 100, 5).c_str());
+    vocaret_session_config c = t::session_config();
+    c.partials = 0;
+    c.commit_pause_ms = VOCARET_COMMIT_OFF;
+    vocaret_session *s = t::open(eng.e, c);
+    struct Final {
+        std::string text, transcript;
+        uint32_t join = 99;
+    };
+    auto next_final = [&](Final &f) {
+        for (;;) {
+            vocaret_event *e = nullptr;
+            if (vocaret_session_poll(s, 10000, &e) != VOCARET_OK || !e) return false;
+            const bool is_final = e->kind == VOCARET_EVENT_FINAL;
+            if (is_final) {
+                f.text = e->text;
+                f.transcript = e->transcript;
+                f.join = e->join;
+            }
+            vocaret_event_free(e);
+            if (is_final) return true;
+        }
+    };
+    Final first, second;
+    t::push_all(s, phrases(1, 1.0, 1.2, 1.2));
+    CHECK(next_final(first));
+    CHECK(!first.text.empty());
+    CHECK_EQ(first.join, uint32_t(VOCARET_JOIN_FIRST));
+    vocaret_debug_inject_fault(kFaultPublishSite, 1);
+    t::push_all(s, phrases(1, 1.0, 1.2, 1.2));
+    vocaret_session_finish(s);
+    CHECK(next_final(second));
+    vocaret_debug_inject_fault(kFaultPublishSite, 0);
+    CHECK(second.text.empty());
+    CHECK_EQ(second.join, uint32_t(VOCARET_JOIN_NONE));
+    CHECK(second.transcript == first.transcript);
+    vocaret_session_close(s);
+}
+
 void test_allocation_failures() {
-    // R5: publishing the first FINAL throws -> ERROR + (empty) FINAL from the
+    // Publishing the first FINAL throws -> ERROR + (empty) FINAL from the
     // preallocated events, outstanding finals still drop to 0, FINISHED comes;
     // the second utterance is normal.
     FaultRun p = run_with_fault(kFaultPublishSite, 1, 2);
@@ -1061,7 +1105,7 @@ void test_allocation_failures() {
     CHECK(p.errors >= 1);
     CHECK_EQ(p.finished, 1);
     CHECK(!p.last_final.empty());
-    // R4: building a decode job and an ingest round throw a few times: the
+    // Building a decode job and an ingest round throw a few times: the
     // threads survive, report, retry; nothing is lost.
     FaultRun b = run_with_fault(kFaultBuildJobSite, 3, 2);
     CHECK_EQ(b.finals, 2);
@@ -1093,6 +1137,7 @@ int main() {
     RUN(test_reset_after_gap());
     RUN(test_slow_log_callback());
     RUN(test_runner_up_retry());
+    RUN(test_failed_final_keeps_transcript());
     RUN(test_allocation_failures());
     RUN(test_transducer_caps());
     RUN(test_context_join());
@@ -1110,5 +1155,5 @@ int main() {
     CHECK_EQ(c.jobs, 0);
     CHECK_EQ(c.models, 0);
     CHECK_EQ(c.handles, 0);
-    return t::finish("test_pass2");
+    return t::finish("test_engine");
 }

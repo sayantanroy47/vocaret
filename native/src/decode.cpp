@@ -302,18 +302,32 @@ std::string join_display_prefix(const UttText &tr) {
     return join_words(all);
 }
 
-EventPtr spare(int kind, uint32_t utt, const char *message, int status) {
+size_t transcript_stable_end(const Session &s); // below, with the publish code
+
+// An event allocated before the decode, to queue if building the real one
+// fails. A spare FINAL stands for an utterance without text: nothing joins
+// (VOCARET_JOIN_NONE) and the running transcript is what it was, so a host
+// that displays `transcript` keeps the take's text.
+EventPtr spare(int kind, uint32_t utt, const char *message, int status, const Session *s = nullptr) {
     EventSpec e;
     e.kind = kind;
     e.utterance_id = utt;
     e.status = status;
     if (message) e.message = message;
+    if (kind == VOCARET_EVENT_FINAL) {
+        e.join = VOCARET_JOIN_NONE;
+        if (s) {
+            e.transcript = s->transcript;
+            e.transcript_stable = static_cast<uint32_t>(transcript_stable_end(*s));
+        }
+    }
     return EventPtr(make_event(e, 0, 0));
 }
 
 } // namespace
 
-std::shared_ptr<Job> Engine::pick_job_locked(double now, double *wait_ms) {
+std::shared_ptr<Job> Engine::pick_job_locked(double now, double *wait_ms,
+                                             std::vector<std::shared_ptr<Session>> &retired) {
     *wait_ms = -1;
     if (take_fault(kFaultBuildJob)) throw std::bad_alloc(); // tests: nothing taken yet
     std::shared_ptr<Session> seg_s, part_s, spec_s;
@@ -324,6 +338,12 @@ std::shared_ptr<Job> Engine::pick_job_locked(double now, double *wait_ms) {
         Session &s = *keep;
         std::lock_guard<std::mutex> lk(s.m);
         if (s.closed.load() || s.engine_gone) {
+            // This may be the last reference to a closed session. The caller
+            // releases it after dropping the scheduler lock: destroying a
+            // session frees its buffers and VAD state and can free the
+            // model, which must not hold up every other session (or run the
+            // host's log callback under a library lock).
+            retired.push_back(keep);
             s.in_runq = false;
             it = runq_.erase(it);
             continue;
@@ -399,7 +419,9 @@ std::shared_ptr<Job> Engine::pick_job_locked(double now, double *wait_ms) {
                                  "internal error while publishing a decode result", VOCARET_ERR_INTERNAL);
             EventPtr fin, done;
             if (s.segq.front()->final) {
-                fin = spare(VOCARET_EVENT_FINAL, s.segq.front()->tr->id, nullptr, VOCARET_OK);
+                // Finals of one session are decoded one at a time, so the
+                // transcript cannot change before this job publishes.
+                fin = spare(VOCARET_EVENT_FINAL, s.segq.front()->tr->id, nullptr, VOCARET_OK, &s);
                 done = spare(VOCARET_EVENT_FINISHED, s.segq.front()->tr->id, nullptr, VOCARET_OK);
             }
             std::string prompt = join_words(s.segq.front()->tr->committed);
@@ -501,12 +523,19 @@ void Engine::worker_loop(int index) {
     ScopedLogSink sink(&log_);
     while (true) {
         std::shared_ptr<Job> job;
+        std::vector<std::shared_ptr<Session>> retired; // destroyed without the scheduler lock
         try {
             std::unique_lock<std::mutex> lk(sched_m_);
             while (true) {
                 if (shutdown_.load()) return;
                 double wait_ms = -1;
-                job = pick_job_locked(now_ms(), &wait_ms);
+                job = pick_job_locked(now_ms(), &wait_ms, retired);
+                if (!retired.empty()) {
+                    lk.unlock();
+                    retired.clear();
+                    lk.lock();
+                    if (!job) continue; // the queue may have changed meanwhile
+                }
                 if (job) break;
                 ++idle_workers_;
                 if (wait_ms >= 0)

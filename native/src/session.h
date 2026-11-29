@@ -227,7 +227,7 @@ struct Job {
     size_t reserved = 0;
     std::atomic<bool> abort{false};
     double started_ms = 0;
-    // Preallocated so a failing publish can still terminate the utterance (R5).
+    // Preallocated so a failing publish can still terminate the utterance.
     EventPtr spare_error, spare_final, spare_finished;
     // Publish progress, so a publish that throws half-way is finished exactly once.
     bool reserve_released = false;
