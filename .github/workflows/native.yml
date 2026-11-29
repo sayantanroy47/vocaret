@@ -98,13 +98,17 @@ jobs:
         run: cargo test --workspace
 
       # The Node package speaks vocaret-cli's stream protocol: test the two
-      # together whenever either changes.
+      # together whenever either changes. Not with the Metal build: the
+      # package runs the CPU builds, and on these runners the first launches
+      # of a Metal-linked vocaret-cli take longer than the tests allow.
       - uses: actions/setup-node@v4
+        if: matrix.name != 'macos-arm64-metal'
         with:
           node-version: 22
           cache: npm
 
       - name: Test @vocaret/node against the built vocaret-cli
+        if: matrix.name != 'macos-arm64-metal'
         shell: bash
         run: |
           set -euo pipefail

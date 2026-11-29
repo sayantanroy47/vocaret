@@ -888,7 +888,16 @@ impl Events {
         // Count the new handle only while another one exists: once the last
         // handle is being dropped the session is closing, and a handle
         // revived at that moment would fail every call.
-        inner.handles.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| (n > 0).then_some(n.saturating_add(1))).ok()?;
+        let mut n = inner.handles.load(Ordering::SeqCst);
+        loop {
+            if n == 0 {
+                return None;
+            }
+            match inner.handles.compare_exchange_weak(n, n.saturating_add(1), Ordering::SeqCst, Ordering::SeqCst) {
+                Ok(_) => break,
+                Err(now) => n = now,
+            }
+        }
         Some(Session { inner })
     }
 
