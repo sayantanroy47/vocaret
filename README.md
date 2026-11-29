@@ -261,10 +261,12 @@ link), `bin/vocaret-cli` and the licence texts. A Rust host points
 The workflow [.github/workflows/native-release.yml](.github/workflows/native-release.yml)
 builds the trees for Windows, Linux and macOS and attaches the archives, with
 `SHA256SUMS`, to a draft GitHub release. It is manual (Actions → native
-release → Run workflow, with the version from `native/CMakeLists.txt`) and
-has not been run yet; start it once with `create_release` off and read the
-logs. Locally, `cmake --install native/build --prefix <dir>` produces the same
-tree.
+release → Run workflow, with the version from `native/CMakeLists.txt`); with
+`create_release` off it builds and tests the archives without creating a
+release. Publishing the draft is a separate step and creates the tag. The
+archives of each release are on the
+[releases page](https://github.com/sayantanroy47/vocaret/releases). Locally,
+`cmake --install native/build --prefix <dir>` produces the same tree.
 
 x86-64 archives come in two kinds. The **dispatch** archive holds a small
 loader to link and two engine libraries to ship (AVX2 and SSE4.2); it picks
