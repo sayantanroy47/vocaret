@@ -1,6 +1,6 @@
 {
   "name": "@vocaret/composer",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Binds a textarea to the Vocaret engine: live dictation at the caret, voice commands (replace, delete, new line, lists, scratch that, send it) and suggestion underlines for words the engine was unsure of or rewrote. Zero runtime dependencies.",
   "keywords": [
     "dictation",

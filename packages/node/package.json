@@ -1,6 +1,6 @@
 {
   "name": "@vocaret/node",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Runs the Vocaret speech-to-text engine from Node or an Electron main process: downloads the prebuilt engine and a Parakeet model, takes PCM audio, emits typed events and microphone levels. No native addon, zero dependencies.",
   "keywords": [
     "dictation",

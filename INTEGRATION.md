@@ -137,7 +137,7 @@ it compares.
 
 ```toml
 [dependencies]
-vocaret = "1.3"     # serde support is on by default
+vocaret = "1.4"     # serde support is on by default
 ```
 
 Tell the build where the native install tree is, for example in

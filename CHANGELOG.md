@@ -4,7 +4,7 @@ Notable changes to the native engine, the Rust crates and the npm packages.
 `1.0.0` is the first release; nothing was published before it. The entries
 below describe it against the development tree it grew from.
 
-## Unreleased
+## 1.4.0 (2026-11-30)
 
 Voice commands that hear more ways of saying them and fewer instructions
 by mistake, speech from a quiet microphone that is no longer lost, and the
