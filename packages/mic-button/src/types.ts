@@ -15,6 +15,13 @@ export interface MicLevel {
 
 export const MIC_STATES: readonly MicState[] = ['idle', 'listening', 'speech', 'finalizing', 'error', 'disabled'];
 
+/**
+ * What `state` accepts: a `MicState`, or one of the engine's two closing
+ * states (`finished`, `cancelled`), which the button shows as `idle`. So the
+ * engine's state can be passed on as it is: `mic.state = level.state`.
+ */
+export type MicStateInput = MicState | 'finished' | 'cancelled';
+
 /** The ribbon is the only family. */
 export const MIC_VARIANTS = ['ribbon'] as const;
 export type MicVariant = (typeof MIC_VARIANTS)[number];

@@ -1,4 +1,5 @@
 import type { MicLevel } from '../src/index';
+import { approach, clamp } from '../src/motion';
 
 /** Band centres, log-spaced 80 Hz .. 7.6 kHz (matches the native engine). */
 export const BAND_HZ = Array.from({ length: 8 }, (_, i) => 80 * Math.pow(7600 / 80, i / 7));
@@ -14,12 +15,10 @@ const VOWELS: [number, number][] = [
 ];
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
-const clamp = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const gauss = (hz: number, centre: number, sigmaOct: number) => {
   const d = Math.log2(hz / centre) / sigmaOct;
   return Math.exp(-0.5 * d * d);
 };
-const approach = (c: number, t: number, dt: number, tau: number) => c + (t - c) * (1 - Math.exp(-dt / tau));
 
 /**
  * A speech-like level source: talk spurts and pauses, syllables at ~3.5-5.5 Hz

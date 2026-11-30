@@ -1,7 +1,7 @@
 import './style.css';
 import '@vocaret/mic-button/define';
 import type { MicState } from '@vocaret/mic-button';
-import { Composer, WORD_REMOVED, WORD_UNCERTAIN, WORD_VOCABULARY, type Effect } from '@vocaret/composer';
+import { Composer, WORD_REMOVED, WORD_UNCERTAIN, WORD_VOCABULARY, utf16Offset, type Effect } from '@vocaret/composer';
 // Types only: @vocaret/node itself runs in the dev server, not in the page.
 import type { CleanupRule, EngineEvent, Level, Rejection } from '@vocaret/node';
 import type { Status } from '../engine';
@@ -221,13 +221,13 @@ function setIdle() {
 
 /** What the engine heard this take: settled text normal, the live tail dimmed. */
 function caption(transcript: string, stableBytes: number) {
-  const settled = new TextDecoder().decode(new TextEncoder().encode(transcript).slice(0, stableBytes));
+  const cut = utf16Offset(transcript, stableBytes);
   live.innerHTML = '';
   const a = document.createElement('span');
-  a.textContent = settled;
+  a.textContent = transcript.slice(0, cut);
   const b = document.createElement('span');
   b.className = 'tail';
-  b.textContent = transcript.slice(settled.length);
+  b.textContent = transcript.slice(cut);
   live.append(a, b);
 }
 

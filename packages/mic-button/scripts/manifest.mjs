@@ -65,7 +65,7 @@ export function buildManifest(api) {
               'Audio-reactive dictation toggle. Feed it `state` and `setLevel()` from the speech engine; it fires `toggle` when the user asks to start or stop.',
             superclass: { name: 'HTMLElement', package: 'global:' },
             attributes: [
-              { name: 'state', type: { text: union(MIC_STATES) }, default: '"idle"', fieldName: 'state', description: 'Dictation state as reported by the engine.' },
+              { name: 'state', type: { text: union(MIC_STATES) }, default: '"idle"', fieldName: 'state', description: 'Dictation state as reported by the engine. Its finished and cancelled count as idle.' },
               { name: 'disabled', type: { text: 'boolean' }, fieldName: 'disabled', description: 'Same as state="disabled".' },
               { name: 'label', type: { text: 'string' }, default: '"Dictate"', fieldName: 'label', description: 'Accessible name. Wins over labels.label.' },
               { name: 'preset', type: { text: union(MIC_PRESET_NAMES) }, default: '"default"', fieldName: 'preset', description: 'Bundle of options under every other layer.' },
@@ -73,7 +73,7 @@ export function buildManifest(api) {
               ...optionAttributes,
             ],
             members: [
-              field('state', union(MIC_STATES), 'Dictation state (reflects the attribute).', { default: '"idle"', attribute: 'state' }),
+              field('state', union(MIC_STATES), 'Dictation state (reflects the attribute). Setting finished or cancelled sets idle.', { default: '"idle"', attribute: 'state' }),
               field('disabled', 'boolean', 'Reflects the attribute.', { attribute: 'disabled' }),
               field('label', 'string', 'Accessible name: the label attribute, else labels.label, else "Dictate".', { attribute: 'label' }),
               field('labels', 'MicLabels', `Localised strings; set a partial object (${labelKeys.join(', ')}).`),

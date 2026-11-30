@@ -11,6 +11,7 @@ export type {
   MicOpen,
   MicPresetName,
   MicState,
+  MicStateInput,
   MicStyle,
   MicTheme,
   MicToggleDetail,

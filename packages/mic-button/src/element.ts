@@ -6,6 +6,7 @@ import {
   type MicLevel,
   type MicPresetName,
   type MicState,
+  type MicStateInput,
   type MicStyle,
   type MicTheme,
   type MicToggleDetail,
@@ -75,6 +76,9 @@ export const MIC_DEFAULT_LABELS: Readonly<MicLabels> = Object.freeze({
 
 /** Coarse phases that are announced; listening and speech are one phase. */
 type Phase = 'idle' | 'recording' | 'finalizing' | 'error' | 'disabled';
+/** The engine's states for a take that is over: the button is idle then. */
+const isClosingState = (s: string): boolean => s === 'finished' || s === 'cancelled';
+
 const phaseOf = (s: MicState): Phase =>
   s === 'listening' || s === 'speech' ? 'recording' : (s as Exclude<MicState, 'listening' | 'speech'>);
 
@@ -226,8 +230,9 @@ export class VocaretMicElement extends Base {
     const s = this.getAttribute('state') as MicState;
     return MIC_STATES.includes(s) ? s : 'idle';
   }
-  set state(s: MicState) {
-    this.setAttribute('state', s);
+  /** Also takes the engine's `finished` and `cancelled`: the button is idle then. */
+  set state(s: MicStateInput) {
+    this.setAttribute('state', isClosingState(s) ? 'idle' : s);
   }
 
   /** Button height in px (resolved; set with the `size` attribute or option). */
@@ -329,7 +334,7 @@ export class VocaretMicElement extends Base {
           }
           break;
         case 'state':
-          if (newV !== null && !MIC_STATES.includes(newV as MicState)) {
+          if (newV !== null && !MIC_STATES.includes(newV as MicState) && !isClosingState(newV)) {
             warnOnce(`state:${newV}`, `state="${newV}" ignored: expected ${MIC_STATES.join(' | ')}. Treated as idle.`);
           }
           this.onStateChange();

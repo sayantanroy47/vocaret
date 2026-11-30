@@ -14,7 +14,7 @@
  * through a ref.
  */
 import type * as React from 'react';
-import type { MicLabels, MicLevel, MicPresetName, MicState, MicStyle, MicVariant, VocaretMicElement } from './index';
+import type { MicLabels, MicLevel, MicPresetName, MicStateInput, MicStyle, MicVariant, VocaretMicElement } from './index';
 
 type Digit = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
 /** `barCount` -> `bar-count`, `accent2` -> `accent-2` (the same rule as `attributeName`). */
@@ -42,7 +42,7 @@ export type VocaretMicAttributes = {
 
 /** `<vocaret-mic>`'s own attributes and properties, on top of the standard HTML ones. */
 export interface VocaretMicProps extends VocaretMicAttributes {
-  state?: MicState;
+  state?: MicStateInput;
   preset?: MicPresetName;
   /** Accessible name (default "Dictate"). */
   label?: string;

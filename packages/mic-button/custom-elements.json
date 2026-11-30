@@ -24,7 +24,7 @@
               },
               "default": "\"idle\"",
               "fieldName": "state",
-              "description": "Dictation state as reported by the engine."
+              "description": "Dictation state as reported by the engine. Its finished and cancelled count as idle."
             },
             {
               "name": "disabled",
@@ -347,7 +347,7 @@
               "type": {
                 "text": "'idle' | 'listening' | 'speech' | 'finalizing' | 'error' | 'disabled'"
               },
-              "description": "Dictation state (reflects the attribute).",
+              "description": "Dictation state (reflects the attribute). Setting finished or cancelled sets idle.",
               "default": "\"idle\"",
               "attribute": "state"
             },

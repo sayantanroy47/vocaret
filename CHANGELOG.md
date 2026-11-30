@@ -4,6 +4,25 @@ Notable changes to the native engine, the Rust crates and the npm packages.
 `1.0.0` is the first release; nothing was published before it. The entries
 below describe it against the development tree it grew from.
 
+## Unreleased
+
+### Added
+
+- `@vocaret/mic-button`: `state` also takes the engine's two closing states,
+  `finished` and `cancelled`, and shows them as idle, so the state of a
+  level from `@vocaret/node` can be passed on as it is
+  (`mic.state = level.state`) without a guard and without a console warning.
+  The property and the React prop are typed `MicStateInput`; reading `state`
+  still returns a `MicState`.
+
+### Changed
+
+- The release workflow runs the browser tests of the packages before
+  anything is published.
+- The playground splits the transcript with `utf16Offset` from
+  `@vocaret/composer`, and the mic-button gallery uses the package's own
+  math helpers.
+
 ## 1.2.2 (2026-11-30)
 
 A cleanup release. The C header, the crates' public items and the packages'

@@ -230,6 +230,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      # Chrome is preinstalled on the runner; the tests drive it headless.
+      - run: npm run test:browser
       - run: npm run build
 
       - name: Tarball contents

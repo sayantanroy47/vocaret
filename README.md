@@ -155,7 +155,7 @@ dictation.onEvent = (e) => {
 };
 dictation.onLevel = (l) => {
   mic.setLevel(l);                  // rms, peak, speechProb, bands
-  if (l.state !== 'finished' && l.state !== 'cancelled') mic.state = l.state;
+  mic.state = l.state;              // listening, speech, finalizing
 };
 ```
 
