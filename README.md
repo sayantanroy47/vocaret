@@ -88,7 +88,7 @@ is no native addon to rebuild for each Electron version. Details:
 
 ```toml
 [dependencies]
-vocaret = "1.2"
+vocaret = "1.3"
 ```
 
 ```rust
