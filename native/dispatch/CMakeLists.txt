@@ -192,7 +192,7 @@ if(VOCARET_BUILD_CLI)
         target_link_libraries(vocaret-cli PRIVATE shell32)
     endif()
     target_include_directories(vocaret-cli PRIVATE "${VOCARET_NATIVE_DIR}/tools/vocaret-cli")
-    # `langid` uses the engine's internal debug hook, which the loader does not forward.
+    # `langid` and `cleanup` use the engine's internals, which the loader does not forward.
     target_compile_definitions(vocaret-cli PRIVATE VOCARET_CLI_NO_DEBUG)
     target_compile_features(vocaret-cli PRIVATE cxx_std_17)
     if(MSVC)

@@ -2,7 +2,10 @@
 // one live session from stdin (`stream`, used by @vocaret/node and apps/playground).
 #include "vocaret.h"
 #ifndef VOCARET_CLI_NO_DEBUG
-#include "debug.h" // the engine's internal hooks: `langid` (not available through the dispatch loader)
+// The engine's internals, for `langid` and `cleanup` (not available through the dispatch loader).
+#include "cleanup.h"
+#include "debug.h"
+#include "text.h"
 #endif
 #include "wav.h"
 
@@ -16,6 +19,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -36,6 +40,7 @@ const char *kUsage =
     "  vocaret-cli transcribe --model <path|fake:...> [options] file.wav...\n"
     "  vocaret-cli stream --model <path|fake:...> [options] [--rate 16000]   (framed audio on stdin)\n"
     "  vocaret-cli langid --model <path> [--lang en,de] [--slice-ms 3000] [--ctx N] [--threads N] file.wav...\n"
+    "  vocaret-cli cleanup [--lang en] [--cleanup <list>] [file.txt...]   (one utterance per line, or stdin)\n"
     "\n"
     "options:\n"
     "  --model <path|fake:...>    model for commits and finals (or a FakeBackend spec, see README)\n"
@@ -150,6 +155,40 @@ int log_level_from(const std::string &s) {
 void log_to_stderr(void *, vocaret_log_level level, const char *msg) {
     static const char *names[] = {"off", "error", "warn", "info", "debug"};
     std::fprintf(stderr, "[%s] %s\n", names[level >= 0 && level <= 4 ? level : 0], msg);
+}
+
+// "--cleanup" value -> VOCARET_CLEANUP_* bits; 0 = the library default.
+bool parse_cleanup_list(const std::string &c, uint32_t &out) {
+    if (c == "default") {
+        out = 0;
+        return true;
+    }
+    if (c == "off") {
+        out = VOCARET_CLEANUP_OFF;
+        return true;
+    }
+    out = 0;
+    size_t p0 = 0;
+    while (p0 <= c.size()) {
+        size_t p1 = c.find(',', p0);
+        if (p1 == std::string::npos) p1 = c.size();
+        const std::string k = c.substr(p0, p1 - p0);
+        if (k == "fillers") out |= VOCARET_CLEANUP_FILLERS;
+        else if (k == "repeats") out |= VOCARET_CLEANUP_REPEATS;
+        else if (k == "hygiene") out |= VOCARET_CLEANUP_HYGIENE;
+        else if (k == "self") out |= VOCARET_CLEANUP_SELF_CORRECTION;
+        else if (k == "punct") out |= VOCARET_CLEANUP_SPOKEN_PUNCTUATION;
+        else if (k == "numbers") out |= VOCARET_CLEANUP_NUMBERS;
+        else if (k == "symbols") out |= VOCARET_CLEANUP_SPOKEN_SYMBOLS;
+        else if (k == "commands") out |= VOCARET_CLEANUP_COMMANDS;
+        else {
+            std::fprintf(stderr, "--cleanup: unknown rule '%s'\n", k.c_str());
+            return false;
+        }
+        p0 = p1 + 1;
+    }
+    if (out == 0) out = VOCARET_CLEANUP_OFF;
+    return true;
 }
 
 struct Options {
@@ -282,32 +321,7 @@ bool parse_args(int argc, char **argv, Options &o, std::string &err, bool need_f
         }
         else if (a == "--cleanup") {
             if (!(v = val("--cleanup"))) return false;
-            const std::string c = v;
-            if (c == "default") o.cleanup = 0;
-            else if (c == "off") o.cleanup = VOCARET_CLEANUP_OFF;
-            else {
-                o.cleanup = 0;
-                size_t p0 = 0;
-                while (p0 <= c.size()) {
-                    size_t p1 = c.find(',', p0);
-                    if (p1 == std::string::npos) p1 = c.size();
-                    const std::string k = c.substr(p0, p1 - p0);
-                    if (k == "fillers") o.cleanup |= VOCARET_CLEANUP_FILLERS;
-                    else if (k == "repeats") o.cleanup |= VOCARET_CLEANUP_REPEATS;
-                    else if (k == "hygiene") o.cleanup |= VOCARET_CLEANUP_HYGIENE;
-                    else if (k == "self") o.cleanup |= VOCARET_CLEANUP_SELF_CORRECTION;
-                    else if (k == "punct") o.cleanup |= VOCARET_CLEANUP_SPOKEN_PUNCTUATION;
-                    else if (k == "numbers") o.cleanup |= VOCARET_CLEANUP_NUMBERS;
-                    else if (k == "symbols") o.cleanup |= VOCARET_CLEANUP_SPOKEN_SYMBOLS;
-                    else if (k == "commands") o.cleanup |= VOCARET_CLEANUP_COMMANDS;
-                    else {
-                        std::fprintf(stderr, "--cleanup: unknown rule '%s'\n", k.c_str());
-                        return false;
-                    }
-                    p0 = p1 + 1;
-                }
-                if (o.cleanup == 0) o.cleanup = VOCARET_CLEANUP_OFF;
-            }
+            if (!parse_cleanup_list(v, o.cleanup)) return false;
         }
         else if (a == "--warmup") { o.warmup = true; }
         else if (a == "--json") { o.json = true; }
@@ -534,9 +548,98 @@ int cmd_langid(int argc, char **argv) {
     vocaret_engine_destroy(engine);
     return rc;
 }
+
+// Diagnostic: the cleanup stage alone, on text instead of audio. Each input
+// line is one utterance as a recogniser would write it; the output line says
+// what the stage makes of it and which voice command, if any, it reports.
+//   vocaret-cli cleanup [--lang en] [--cleanup <list>] [file.txt...]
+// Without files the utterances are read from stdin. Lines that are empty or
+// start with '#' are skipped. Every word is 300 ms long with 50 ms to the
+// next and confidence 0.9; "<gap>" between two words adds a 300 ms pause.
+int cmd_cleanup(int argc, char **argv) {
+    std::string lang = "en";
+    uint32_t mask = 0;
+    std::vector<std::string> files;
+    for (int i = 2; i < argc; ++i) {
+        const std::string a = argv[i];
+        if (a == "--lang" || a == "--cleanup") {
+            if (i + 1 >= argc) {
+                std::fprintf(stderr, "%s needs a value\n", a.c_str());
+                return 1;
+            }
+            const std::string v = argv[++i];
+            if (a == "--lang") lang = v;
+            else if (!parse_cleanup_list(v, mask)) return 1;
+        } else if (a.size() > 1 && a[0] == '-' && a[1] == '-') {
+            std::fprintf(stderr, "cleanup: unknown option '%s'\n", a.c_str());
+            return 1;
+        } else {
+            files.push_back(a);
+        }
+    }
+    if (mask == 0) mask = VOCARET_CLEANUP_DEFAULT;
+    if (mask == VOCARET_CLEANUP_OFF) mask = 0;
+
+    const auto run = [&](std::istream &in) {
+        std::string line;
+        while (std::getline(in, line)) {
+            while (!line.empty() && (line.back() == '\r' || line.back() == ' ' || line.back() == '\t')) line.pop_back();
+            if (line.empty() || line[0] == '#') continue;
+            std::vector<vocaret::Word> words;
+            int32_t t = 0;
+            bool gap = false;
+            for (vocaret::Word &w : vocaret::split_words(line)) {
+                if (w.text == "<gap>") {
+                    gap = true;
+                    continue;
+                }
+                if (gap) t += 300;
+                gap = false;
+                w.conf = 0.9f;
+                w.t0_ms = t;
+                w.t1_ms = t + 300;
+                t += 350;
+                if (!words.empty() && w.sep.empty()) w.sep = " ";
+                words.push_back(std::move(w));
+            }
+            vocaret::fill_norms(words);
+            const vocaret::CleanupResult r = vocaret::cleanup_words(words, mask, lang);
+            std::string out = "{\"type\":\"cleanup\",\"in\":\"" + json_escape(line.c_str()) + "\",\"text\":\"" +
+                              json_escape(vocaret::join_words(r.kept).c_str()) + "\",\"command\":" +
+                              std::to_string(r.command);
+            if (r.command) {
+                out += ",\"command_target\":\"" + json_escape(r.command_target.c_str()) + "\"";
+                out += ",\"command_replacement\":\"" + json_escape(r.command_replacement.c_str()) + "\"";
+                out += ",\"command_said\":\"" + json_escape(r.command_said.c_str()) + "\"";
+            }
+            out += "}\n";
+            std::fputs(out.c_str(), stdout);
+        }
+    };
+    if (files.empty()) {
+        run(std::cin);
+        return 0;
+    }
+    int rc = 0;
+    for (const auto &f : files) {
+        std::ifstream in(std::filesystem::u8path(f), std::ios::binary);
+        if (!in) {
+            std::fprintf(stderr, "%s: cannot open\n", f.c_str());
+            rc = 3;
+            continue;
+        }
+        run(in);
+    }
+    return rc;
+}
 #else
 int cmd_langid(int, char **) {
     std::fputs("langid is not available in this build (it needs the engine's debug hook; use the static build)\n",
+               stderr);
+    return 1;
+}
+int cmd_cleanup(int, char **) {
+    std::fputs("cleanup is not available in this build (it needs the engine's internals; use the static build)\n",
                stderr);
     return 1;
 }
@@ -1092,6 +1195,7 @@ int main(int argc, char **argv) {
     std::string cmd = argv[1];
     if (cmd == "info") return cmd_info();
     if (cmd == "langid") return cmd_langid(argc, argv);
+    if (cmd == "cleanup") return cmd_cleanup(argc, argv);
     if (cmd == "--help" || cmd == "-h" || cmd == "help") {
         std::fputs(kUsage, stdout);
         return 0;

@@ -1,0 +1,200 @@
+The timeout is too short for slow networks. Change the timeout to thirty seconds.
+The staging bucket is full of old logs. Delete the old logs.
+The intro paragraph repeats the same point twice. Remove the second sentence.
+The pricing table has the wrong currency symbol on every row. Replace the dollar signs with euros.
+The config file still points at the old database host. Swap it for the new host name.
+Our onboarding email has three typos in the greeting. Fix the typos and send it to Jordan.
+The release notes use the old product name in the header. Change the header to the new product name.
+The report has an empty section near the bottom. Erase the empty section.
+The table of contents is out of date after the rewrite. Regenerate it and number the headings.
+The mobile menu hides the logout button on small screens. Move the logout button into the footer.
+The CSV export includes a header row that nobody needs. Strip the header row.
+The cron job runs at two in the morning during the backup window. Move the cron job to five.
+The error message in the login form is too vague. Replace it with a clear message about the password rule.
+The test fixture uses a hardcoded date from last year. Turn the date into a relative offset.
+The draft proposal has no pricing section yet. Make a list of the pricing questions for finance.
+The meeting notes are a single wall of text. Format them as bullet points under each heading.
+The changelog is missing the security fix from last week. Add the security fix and bullet it under Fixed.
+The old feature flag is still in three files. Remove the flag from all three files.
+The batch job retries forever when the API is down. Cap the retries at five.
+The onboarding checklist has seven steps but the doc says six. Update the doc to say seven.
+The image assets are twice their needed size. Scale them down and submit the new set for review.
+The chart on page four uses random colours. Swap the colours for the brand palette.
+The invoice template still has last year's address. Replace the address with the new office.
+The Slack channel for the incident is noisy. Mute the bot notifications in that channel.
+Our terms page has an outdated refund clause. Strike the old refund clause and paste the new one.
+The migration script never finished on the prod snapshot. Undo the partial migration and run it again.
+The CSS for the sidebar breaks on Firefox. Change the flex layout to a simple grid.
+The job queue has a stuck message from Tuesday. Clear the stuck message and retry the job.
+The vendor sent a contract with the wrong start date. Replace the start date with the first of April.
+The spreadsheet has duplicate customer rows at the bottom. Delete the duplicates and keep the newest row.
+The API docs list the old pagination parameter. Swap it for the cursor parameter in every example.
+The deploy notes mention a server we no longer run. Remove that server from the list.
+The new analytics dashboard has no empty state. Make an empty state with a short explanation.
+The meeting invite has the wrong time zone. Change it to Eastern time and resend the invite.
+The unit test for rounding is flaky on Windows. Replace the random seed with a fixed one.
+The support macro has the wrong refund policy. Update the macro to thirty days.
+The README install steps skip the environment variable. Add a new line for the variable after step two.
+The release train got delayed by a week. Push the release date to the twentieth.
+The customer list file has names in all caps. Format the names in title case.
+The privacy notice mentions an old email address. Replace the address with the support mailbox.
+The draft release email is too long for the subject line. Shorten the subject to six words.
+The helper script prints a stack trace on success. Remove the stack trace and keep the summary line.
+The Dockerfile uses an unpinned base image. Pin the base image to a specific tag.
+The design doc has no owner listed. Put your name at the top as owner.
+The search index is missing the new product pages. Reindex everything after the next deploy.
+The old CI job is still running every hour. Turn off the hourly schedule.
+The newsletter sign-up form has a broken link. Fix the link and send a test email to me.
+The quarterly deck has four slides about the same metric. Merge them into a single slide.
+The unit converter returns negative values for small inputs. Clamp the output at zero.
+The public status page shows last week's incident as open. Close the incident and add a resolution note.
+The team handbook has an outdated vacation policy. Replace the policy with the one HR approved.
+The retry logic logs every single attempt at error level. Change those logs to debug level.
+The invoice PDF has a blank last page. Remove the blank page and regenerate the file.
+The new button is misaligned on the settings page. Align it with the save button.
+The partner list is alphabetical except for two entries at the top. Sort the whole list alphabetically.
+The prototype video has no captions. Add captions to every scene and export the file again.
+The benchmark numbers in the slide are from the old build. Update the numbers from the latest run.
+The shared folder has three copies of the same spreadsheet. Delete the two older copies.
+The bug report template asks for a phone number. Remove the phone number field from the template.
+The launch checklist still lists the beta sign-up step. Strike that step from the list.
+Remove the debug flag.
+Send it to Maria.
+Delete the stale branches today.
+Change the font to Inter.
+Undo the last commit.
+Swap the two columns.
+Erase the test database contents.
+Submit the expense form now.
+Make a bullet list here.
+Turn the heading into bold.
+Format the table as CSV.
+Number the steps in the guide.
+Scratch the old draft entirely.
+Strike the outdated line from the doc.
+Clear the cache on staging.
+Replace every tab with spaces.
+Add a new line after line twelve.
+Start a new paragraph here.
+Bullet the three risks below.
+Send the report to finance.
+Remove the unused import here.
+Change the port to 8080.
+Submit the pull request tonight.
+Undo the migration on staging.
+Make the button full width.
+Turn off the verbose logging.
+Format the dates as ISO.
+Erase the cookies from the test.
+Replace the placeholder logo.
+Swap the two titles.
+Send the invoice to accounting.
+Clear the old reminders now.
+Remove the extra spaces.
+Bullet the action items below.
+Number the list from one.
+Make the heading bigger.
+Submit the form to HR.
+Delete the old screenshots folder.
+Change the default region.
+Scratch the closing paragraph.
+Send everything in the shared folder to the archive bucket, excluding the drafts.
+Add a new line at the end of the file.
+Insert a new paragraph after the introduction, then bullet the three goals.
+Could you make the summary a list of five bullet points? Keep each under ten words.
+On the settings page, turn the toggle off by default and leave the label as it is.
+Undo the last change to the config and rerun the tests.
+Please send the draft to Priya for review before lunch.
+The export is missing the date column. Add the date column between name and amount.
+The bug is in the parser, not the lexer. Remove the workaround in the lexer and fix the real issue.
+Format the output as JSON, and number each record starting at zero.
+Erase the stale entries from the cache, but keep the ones from the last hour.
+I want the commit message to mention the ticket number. Put the ticket number in the first line.
+Scratch the first version of the intro and rewrite it in a friendlier tone.
+Turn every heading in the guide into sentence case.
+Strike the duplicate rows from the import list and log how many were removed.
+Replace the old logo on the landing page with the new SVG file.
+Make the table responsive so it scrolls sideways on phones.
+Swap the order of the two migration steps so the index gets built first.
+Clear the browser storage in the test fixture before each run.
+Submit the signed contract to the vendor portal, then email the confirmation to Tom.
+Bullet point the main risks in the risk register, one risk per row.
+The meeting ran over, so cut the agenda to the two most urgent items.
+Could you turn the bullet list into a numbered list and keep the order?
+Change the date format in the invoice footer to day month year.
+Remove every trailing space in the generated files before committing.
+The email needs a clearer subject. Make the subject mention the deadline.
+The meeting notes are too long to read. Summarise them into a short list of decisions.
+Delete the old migration files that were already applied to production.
+Please erase the sample customer records from the demo database before the call.
+Swap the English and French strings in the locale file, they are the wrong way round.
+Turn on the feature flag for internal users only, not for the whole beta group.
+Submit the bug to the tracker with the logs attached, and tag it as urgent.
+Make a new line in the signature block for the phone number.
+Format the spreadsheet so the totals row is bold and the currency column uses two decimals.
+Number the test cases in the plan so the QA team can refer to them by number.
+Bullet each of the open questions in the planning doc, then send the link to the team.
+Undo the last merge on the release branch, because it pulled in the experimental code.
+Clear the queue of old jobs but leave the failed ones so we can inspect them.
+Change the sender name on the reminder emails to the support team.
+Remove the last paragraph of the disclaimer, it is no longer accurate.
+The onboarding script runs twice. Delete the second call to the setup function.
+Replace the hard coded API base URL with the value from the environment file.
+Turn the long sentence in the abstract into two shorter ones.
+Scratch that idea from the backlog, the team decided it is out of scope.
+Please format the new section headings to match the rest of the document.
+Make the search box sticky at the top of the page when scrolling.
+Send the quarterly figures to finance by five, and copy the regional leads.
+The table has two rows with the same ID. Delete the older row and keep the newer one.
+Strike the reference to the retired product from the sales deck.
+Clear the old test accounts from the staging identity provider this afternoon.
+Could you turn off notifications for the build channel while the release runs?
+Replace the sample text in the placeholder with a real customer quote.
+Erase the old screenshots from the docs folder, they are all out of date now.
+Swap the two cards on the homepage so the pricing card comes first.
+Undo the style change you made to the footer and keep the new copy.
+Make a short list of the three things blocking the release, numbered by priority.
+Turn the transcript into meeting minutes with a list of decisions and owners.
+Submit the change request for the firewall rule before the change window closes.
+The chart legend overlaps the axis on small screens. Move the legend below the chart.
+Send a reminder to the reviewers about the open pull requests before standup.
+Format the release notes with a heading for each version and a bullet point per change.
+The config file has three database entries. Remove the two that point to the retired cluster.
+Add a new line in the README explaining how to run the migrations locally.
+Could you bullet the steps in the runbook so the on-call person can follow them quickly?
+The draft policy is too vague about data retention. Replace the vague wording with the ninety day rule.
+Please remove the trailing commas from the JSON fixture so the parser stops complaining.
+Change the name of the function to something clearer, and update every caller in the repo.
+Erase the old reminder emails from the outbox queue, they were sent by mistake.
+Make a list of the customers who have not logged in for six months and send it to Sam.
+Turn the warning into an error for empty input, since silent failures caused the bug.
+The retry count is set to fifty. Change the retry count to three.
+Send the final deck to the printers by Thursday, and copy the events team.
+Bullet point the benefits in the proposal, but keep the technical details in a separate section.
+Undo the rename in the test folder, it broke the snapshot paths.
+Please number the figures in the thesis draft so the references match.
+Scratch the appendix, it is redundant with the main tables and nobody reads it.
+The button label says submit, but the action only saves a draft. Change the label to save draft.
+Clear the input field after a successful submission so people do not resend by accident.
+Replace every instance of the old brand colour with the new hex value in the stylesheet.
+Turn on the new retention rule for the audit logs and submit the change for approval.
+Format the phone numbers in the contact export with the country code in front.
+Make the first paragraph of the blog post shorter and move the example further down.
+Strike the line about the beta from the release email before it goes to customers.
+Could you send the updated agenda to the whole group, including the two new attendees?
+The log viewer loads slowly with big files. Replace the full load with paginated results.
+Swap the sample data for the anonymised set so the screenshots do not show real names.
+Submit the translation files to the agency, and mark the strings that changed since last week.
+Erase the temporary files in the build folder before the packaging step runs.
+Turn the checklist into a table with columns for owner, status, and due date.
+The meeting room calendar is out of sync. Clear the stale bookings and resync the calendar.
+Make the error text in the modal friendlier and remove the technical code from it.
+Please replace the stock images on the about page with photos from our team.
+Undo the change to the default timeout, because the old value was correct after all.
+Format the timestamps in the report to the local time zone of each region.
+Add a new line between the two signature lines and bullet the phone numbers.
+Send the invoice reminder to the client, but leave the late fee out of the email.
+The search results are sorted by date by default. Change the default sort to relevance.
+Scratch the old onboarding video from the site and replace it with the new one.
+Could you clear the draft comments in the document before we send it to legal?
+Remove the trailing whitespace in the config files and submit the cleanup as its own commit.

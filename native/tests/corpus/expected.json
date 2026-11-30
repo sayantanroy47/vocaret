@@ -1,0 +1,44 @@
+{
+  "command-phrasings.de.tsv": {
+    "right": 23
+  },
+  "command-phrasings.en.tsv": {
+    "right": 65
+  },
+  "dictation-general.de.txt": {
+    "altered": 0,
+    "applies": 0,
+    "commands": 0,
+    "reformatted": 0
+  },
+  "dictation-general.en.txt": {
+    "altered": 0,
+    "applies": 0,
+    "commands": 0,
+    "reformatted": 0
+  },
+  "dictation-instructions.de.txt": {
+    "altered": 0,
+    "applies": 0,
+    "commands": 29,
+    "reformatted": 0
+  },
+  "dictation-instructions.en.txt": {
+    "altered": 2,
+    "applies": 11,
+    "commands": 43,
+    "reformatted": 1
+  },
+  "dictation-short.de.txt": {
+    "altered": 0,
+    "applies": 1,
+    "commands": 4,
+    "reformatted": 0
+  },
+  "dictation-short.en.txt": {
+    "altered": 1,
+    "applies": 1,
+    "commands": 5,
+    "reformatted": 0
+  }
+}

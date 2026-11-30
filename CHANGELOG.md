@@ -4,6 +4,36 @@ Notable changes to the native engine, the Rust crates and the npm packages.
 `1.0.0` is the first release; nothing was published before it. The entries
 below describe it against the development tree it grew from.
 
+## Unreleased
+
+Tools for measuring accuracy. The engine's behaviour, the C header, the
+crates and the npm packages are unchanged.
+
+### Added
+
+- `vocaret-cli cleanup`: the cleanup stage on text instead of audio. One
+  utterance per line in, one JSON line out with the cleaned text and the voice
+  command it would report. In the static build only, like `langid`.
+- `bench/run_commands.py` and `native/tests/corpus/`: 774 dictated sentences
+  that must stay dictation and 264 ways people phrase the voice commands, in
+  English and German, with the counts of the current engine recorded in
+  `expected.json`. CI fails when a change makes a count worse.
+- Larger test sets: `bench/build_fleurs.py` builds 300 utterances per
+  language (about 6,500 words each) next to the 40-utterance sets, and can
+  download the FLEURS files itself (`--fetch`). `bench/build_noisy.py` makes
+  degraded copies: fan noise, other people talking, a low level, a clipped
+  input.
+- `bench/run_bench.py` reports a 95% interval with every WER and F1 for
+  sentence ends, commas and capitals; `bench/compare.py` compares two runs
+  file by file and says whether the difference is outside the noise.
+- A recorded-voice set: 150 sentences to read (`bench/voice/prompts.txt`:
+  technical terms, names, every voice command, self-corrections, spoken
+  symbols), a local recorder page (`bench/record.py`) and
+  `bench/build_voice.py`, which turns the recordings into a set that
+  `run_bench.py` scores for WER, term recall and reported commands.
+- `bench/README.md` describes all of it; the results are in
+  `native/MEASUREMENTS.md`.
+
 ## 1.3.0 (2026-11-30)
 
 ### Added

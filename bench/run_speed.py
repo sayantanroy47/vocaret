@@ -1,6 +1,6 @@
 """Speed, batch-decode and memory runner for vocaret-cli (stdlib + numpy/soundfile from the venv).
 
-Run 3. Refuses to start while cl, ninja, cmake, cargo, rustc or link runs, or while
+Refuses to start while cl, ninja, cmake, cargo, rustc or link runs, or while
 bench/out/HOLD_SPEED exists.
 
 SPEED (bench/out/speed.jsonl): subset = first 6 en, first 6 de, first 6 mixed (sorted by name,

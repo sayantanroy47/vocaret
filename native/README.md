@@ -207,7 +207,7 @@ dist-dispatch/lib/vocaret.lib          the loader: plain C, about 50 KB (libvoca
 dist-dispatch/lib/vocaret-link.txt     static:vocaret (plus pthread and dl on Linux)
 dist-dispatch/bin/vocaret-avx2.dll     the engine for AVX2 + FMA + F16C   (Unix: lib/libvocaret-avx2.so)
 dist-dispatch/bin/vocaret-sse4.dll     the engine for SSE4.2              (Unix: lib/libvocaret-sse4.so)
-dist-dispatch/bin/vocaret-cli(.exe)    linked against the loader (no `langid`)
+dist-dispatch/bin/vocaret-cli(.exe)    linked against the loader (no `langid`, no `cleanup`)
 dist-dispatch/share/licenses/vocaret/
 ```
 
@@ -843,6 +843,7 @@ vocaret-cli transcribe --model <path|fake:...> [options] file.wav...
   --no-partials   --words   --no-guard   --warmup   --json   --log-level off|error|warn|info|debug
 vocaret-cli stream --model <path|fake:...> [the same options] [--rate 16000]
 vocaret-cli langid --model <path> [--lang en,de] [--slice-ms 3000] [--ctx N] [--threads N] file.wav...
+vocaret-cli cleanup [--lang en] [--cleanup <list>] [file.txt...]
 ```
 
 `stream` holds one live session for a host process: framed audio and
@@ -859,6 +860,16 @@ encoder-only language pre-pass on the first `--slice-ms` (default 3000) of
 each 16 kHz file with `audio_ctx` = `--ctx` encoder positions (default 0 =
 full 1500; sessions use slice / 20 ms + 10, rounded up to 16) and prints one
 JSON line per file (decided language, its probability, ms).
+
+`cleanup` (diagnostic) runs the cleanup stage on text instead of audio: one
+utterance per line, from the files or from stdin, written as a recogniser
+would write it. For each it prints a JSON line with the cleaned `text` and the
+voice `command` it would report (0 = none; with `command_target`,
+`command_replacement` and `command_said` when there is one). No model is
+loaded. Every word counts as 300 ms long, 50 ms from the next, with confidence
+0.9; `<gap>` between two words adds a 300 ms pause. `bench/run_commands.py`
+uses it to count dictation taken for a command. Like `langid` it is not in the
+CLI built against the dispatch loader.
 
 Reads 16/24/32-bit PCM and 32-bit float WAV at any rate (channels averaged)
 and pushes at the file's rate (the library resamples). Default pacing is as

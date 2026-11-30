@@ -9,9 +9,11 @@ name: native
 
 on:
   push:
-    paths: ['native/**', 'crates/**', 'packages/node/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/native.yml']
+    paths: ['native/**', 'crates/**', 'packages/node/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/native.yml',
+            'bench/wer.py', 'bench/run_bench.py', 'bench/run_commands.py', 'bench/build_voice.py', 'bench/voice/**']
   pull_request:
-    paths: ['native/**', 'crates/**', 'packages/node/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/native.yml']
+    paths: ['native/**', 'crates/**', 'packages/node/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/native.yml',
+            'bench/wer.py', 'bench/run_bench.py', 'bench/run_commands.py', 'bench/build_voice.py', 'bench/voice/**']
   workflow_dispatch:
     inputs:
       real_model:
@@ -70,6 +72,18 @@ jobs:
 
       - name: Test (native)
         run: ctest --test-dir native/build --output-on-failure
+
+      # Voice commands on text: which sentences of native/tests/corpus the
+      # cleanup stage takes for a command, against the counts recorded in
+      # expected.json, and the reading list of the recorded-voice set against
+      # the same stage. One platform is enough: the stage is the same C++
+      # everywhere.
+      - name: Voice-command corpus
+        if: runner.os == 'Linux'
+        run: |
+          python3 bench/wer.py --selftest
+          python3 bench/run_commands.py --cli native/build/vocaret-cli --check
+          python3 bench/build_voice.py --cli native/build/vocaret-cli --check-prompts
 
       - name: Install
         run: cmake --install native/build --prefix native/dist
