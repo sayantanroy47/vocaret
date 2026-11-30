@@ -33,14 +33,10 @@ export interface GlyphOptions {
   mic?: number;
   /** 0..1 progress of the error slash being drawn. */
   slash?: number;
-  /** Opacity of the three "working" dots that replace the mic. */
+  /** Opacity of the three still "working" dots that replace the mic. */
   dots?: number;
-  /** Seconds, drives the dots wave. */
-  time?: number;
   /** Colour under the glyph, used to cut a gap around the slash. */
   knock?: string;
-  /** Freeze the dots (reduced motion). */
-  still?: boolean;
 }
 
 /** Draw the glyph centred at (x, y) in a box `px` CSS px wide. */
@@ -87,15 +83,12 @@ export function drawGlyph(ctx: CanvasRenderingContext2D, x: number, y: number, p
     }
   }
   if (dots > 0.001) {
-    const t = o.time ?? 0;
     const r = Math.max(1.55, 0.9 / s);
     ctx.fillStyle = color;
+    ctx.globalAlpha = ga * dots;
     for (let i = 0; i < 3; i++) {
-      const ph = o.still ? 0 : Math.sin((t / 0.95 - i * 0.16) * Math.PI * 2);
-      const lift = o.still ? 0 : Math.max(0, ph) * 2.2;
-      ctx.globalAlpha = ga * dots * (0.55 + 0.45 * (o.still ? 1 : 0.5 + 0.5 * ph));
       ctx.beginPath();
-      ctx.arc(7 + i * 5, 12 - lift, r, 0, Math.PI * 2);
+      ctx.arc(7 + i * 5, 12, r, 0, Math.PI * 2);
       ctx.fill();
     }
   }

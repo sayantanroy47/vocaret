@@ -152,7 +152,7 @@ macro_rules! status_table {
                 }
             }
 
-            #[allow(dead_code)]
+            #[cfg(feature = "serde")]
             pub(crate) fn from_kind(kind: &str, code: Option<i32>, message: String) -> Error {
                 match kind {
                     $( $kind => Error::$variant { message }, )*

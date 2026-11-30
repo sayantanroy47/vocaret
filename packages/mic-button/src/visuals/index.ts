@@ -7,7 +7,7 @@ import { Meter } from './meter';
 import { Strands } from './strands';
 import type { Visual } from './common';
 
-export { HALF, Ramp, type Visual, type VizCtx } from './common';
+export { Ramp, type Visual, type VizCtx } from './common';
 
 /** One instance of each visual (they keep their own state). */
 export function createVisuals(): Record<MicVisual, Visual> {

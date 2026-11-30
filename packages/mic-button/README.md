@@ -15,9 +15,15 @@ Gallery: in this repository, `npm run playground:mic-button`, then open http://l
 <script type="module">
   import '@vocaret/mic-button/define'; // registers <vocaret-mic>
   const mic = document.querySelector('vocaret-mic');
-  mic.addEventListener('toggle', (e) => (e.detail.on ? engine.start() : engine.stop())); // on the element: it does not bubble
-  engine.onState = (s) => (mic.state = s);       // 'idle' | 'listening' | 'speech' | 'finalizing' | 'error' | 'disabled'
-  engine.onLevel = (lvl) => mic.setLevel(lvl);   // every frame; cheap, values are copied
+  // `dictation` is your link to the engine: IPC to @vocaret/node in Electron, a Tauri command, a WebSocket.
+  mic.addEventListener('toggle', (e) => (e.detail.on ? dictation.start() : dictation.stop())); // on the element: it does not bubble
+  dictation.onLevel = (l) => {
+    mic.setLevel(l);                             // rms, peak, speechProb, bands; cheap, values are copied
+    if (l.state !== 'finished' && l.state !== 'cancelled') mic.state = l.state; // 'listening' | 'speech' | 'finalizing'
+  };
+  dictation.onEvent = (e) => {
+    if (e.kind === 'finished' || e.kind === 'cancelled') mic.state = 'idle';    // also: 'error', 'disabled'
+  };
 </script>
 
 <vocaret-mic preset="glass" visual="bars" label="Dictate"></vocaret-mic>

@@ -32,11 +32,6 @@ namespace {
 constexpr uint32_t kRoundMs = 200;
 constexpr size_t kIngestReserve = 3;      // SPEECH_END + SPEECH_START + OVERRUN
 constexpr uint32_t kTailMs = 200;         // audio kept after the last speech frame
-// Speculative final: once kTailMs of silence has passed, the FINAL's window
-// is complete and is decoded at final quality while the endpoint is still
-// being confirmed (started at the earliest point; at half the endpoint
-// time it rarely beat a normal final).
-constexpr double kSpecFinalShare = 0.0;
 constexpr uint32_t kMinPartialWindowMs = 400;
 constexpr uint32_t kPartialStepMs = 100;
 constexpr uint32_t kOnsetGapMs = 60;      // dropouts tolerated while confirming onset
@@ -668,10 +663,12 @@ Step apply_frame(Session &s, IngestState &is, const float *x, float p, bool voic
     }
     // Speculative final: the FINAL's window ends kTailMs after the last
     // speech, so once that much silence has passed it is complete and can be
-    // decoded while the endpoint is being confirmed. Only for an utterance
-    // with no commits (the FINAL is then this one window).
+    // decoded while the endpoint is being confirmed. It starts at that
+    // earliest point: started later (at half the endpoint time) it rarely
+    // beat a normal final. Only for an utterance with no commits (the FINAL
+    // is then this one window).
     if (!vad_off && spec_final_enabled() && is.silence_started && s.spec_utt != tr.id &&
-        is.silence_run >= ms_to_samples(std::max<uint32_t>(kTailMs, static_cast<uint32_t>(cfg.endpoint_silence_ms * kSpecFinalShare))) &&
+        is.silence_run >= ms_to_samples(kTailMs) &&
         is.silence_run < ms_to_samples(cfg.endpoint_silence_ms) && tr.pending.empty() && tr.committed.empty() &&
         !pending_commit(s) && w.start_sample == tr.start_sample && !s.spec_inflight && !s.spec_waiting) {
         const uint64_t end = std::min<uint64_t>(is.last_speech_end + ms_to_samples(kTailMs), is.clock);

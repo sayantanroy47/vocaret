@@ -575,7 +575,7 @@ private:
         // (bench/data/mixed: whisper's default 2.0 corresponds to 4 here), so
         // vocabulary_boost keeps one meaning across backends.
         f->boost = boost * kBoostScale;
-        f->start_boost = boost * start_ratio();
+        f->start_boost = boost * vocab_start_boost_ratio();
         f->nodes.emplace_back();
         std::vector<std::string> forms;
         auto add = [&](const std::string &s) {
@@ -642,14 +642,6 @@ private:
         return f;
     }
 
-    static float start_ratio() {
-        static const float r = [] {
-            const char *e = std::getenv("VOCARET_VOCAB_START_RATIO");
-            return e ? static_cast<float>(std::atof(e)) : 0.35f;
-        }();
-        return r;
-    }
-
     void warmup() {
         std::vector<float> noise(kSampleRate, 0.0f);
         uint32_t seed = 12345;
@@ -703,8 +695,6 @@ uint64_t estimate_parakeet_model_bytes(uint64_t file_bytes, int n_states) {
     return file_bytes + per_state * static_cast<uint64_t>(std::max(1, n_states));
 }
 
-bool parakeet_backend_available() { return true; }
-
 #else // !VOCARET_HAVE_PARAKEET
 
 std::shared_ptr<BackendModel> load_parakeet_model(const std::string &path, const LoadOptions &) {
@@ -712,7 +702,6 @@ std::shared_ptr<BackendModel> load_parakeet_model(const std::string &path, const
     fail(VOCARET_ERR_UNSUPPORTED, "this build has no Parakeet backend (VOCARET_PARAKEET=OFF)");
 }
 uint64_t estimate_parakeet_model_bytes(uint64_t file_bytes, int) { return file_bytes; }
-bool parakeet_backend_available() { return false; }
 
 #endif
 

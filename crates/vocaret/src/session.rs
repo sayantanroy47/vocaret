@@ -708,7 +708,11 @@ impl Session {
         let rate = self.sample_rate();
         if req.sample_rate != 0 && req.sample_rate != rate {
             return Err(Error::InvalidRequest {
-                message: format!("request is {} Hz but the session expects {} Hz", req.sample_rate, rate),
+                message: format!(
+                    "request is {} Hz but the session expects {} Hz: resample, open the session with that rate \
+                     (`with_sample_rate`), or leave `sample_rate` at 0 to use the session's",
+                    req.sample_rate, rate
+                ),
             });
         }
         Ok((req.sample_count() as u64).saturating_mul(1000) / u64::from(rate.max(1)))
@@ -1125,7 +1129,6 @@ impl Iterator for BlockingEvents {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::AtomicUsize;
     use std::task::Wake;
 
     fn final_event(text: &str, transcript: &str, join: Join) -> Event {

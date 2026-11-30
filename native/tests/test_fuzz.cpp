@@ -267,7 +267,7 @@ void fuzz_cleanup(Rng &r, uint64_t iters) {
     for (g_iter = 0; g_iter < iters; ++g_iter) {
         const std::vector<Word> w = random_words(r, r.chance(0.1) ? 60 : 14);
         uint32_t mask = r.below(256);
-        if (r.chance(0.3)) mask = kCleanDefault;
+        if (r.chance(0.3)) mask = VOCARET_CLEANUP_DEFAULT;
         if (r.chance(0.05)) mask = VOCARET_CLEANUP_OFF;
         if (r.chance(0.05)) mask = static_cast<uint32_t>(r.next());
         const std::string lang = r.pick(langs);
@@ -300,7 +300,10 @@ void fuzz_cleanup(Rng &r, uint64_t iters) {
         FUZZ_CHECK(c.all.size() == kept.size(), in);
 
         (void)starts_with_correction(w, lang);
-        (void)cleanup_text(text, mask, lang);
+        // The joined text split into words again cleans without trouble too.
+        std::vector<Word> resplit = split_words(text);
+        fill_norms(resplit);
+        (void)cleanup_words(resplit, mask, lang);
     }
 }
 
@@ -365,18 +368,15 @@ void fuzz_stabilizer(Rng &r, uint64_t iters) {
             // Settled words are never retracted by a partial.
             FUZZ_CHECK(st.stable.size() >= stable_before, in);
             stable_before = st.stable.size();
-            uint32_t stable_bytes = 0;
-            const std::string text = stab_text(st, &stable_bytes);
+            // The window's text is the settled words, then the live tail.
+            std::vector<Word> all = st.stable;
+            all.insert(all.end(), st.tail.begin(), st.tail.end());
+            const std::string text = join_words(all);
+            const size_t stable_bytes = join_words(all, 0, st.stable.size()).size();
             FUZZ_CHECK(stable_bytes <= text.size(), in);
             FUZZ_CHECK(utf8_valid(text) && utf8_valid(text.substr(0, stable_bytes)), in);
-            if (r.chance(0.1) && !st.stable.empty()) {
-                stab_commit(st, r.below(static_cast<uint32_t>(st.stable.size()) + 1));
-                stable_before = st.stable.size();
-            }
         }
         std::vector<Word> fin = r.chance(0.3) ? std::vector<Word>() : base;
-        stab_apply_final(st, fin);
-        (void)stab_words(st);
         bool reliable = false, exact = false;
         (void)align_after_stable(base, fin, &reliable, &exact);
     }

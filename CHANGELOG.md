@@ -4,6 +4,37 @@ Notable changes to the native engine, the Rust crates and the npm packages.
 `1.0.0` is the first release; nothing was published before it. The entries
 below describe it against the development tree it grew from.
 
+## Unreleased
+
+A cleanup release. The C header, the crates' public items and the packages'
+exports are unchanged.
+
+### Removed
+
+- Native: functions, fields and constants that nothing used any more, among
+  them stabiliser and cleanup helpers that only the tests still called. The
+  vocabulary start-of-term boost is defined once for both decoders.
+- `@vocaret/mic-button`: the retired aura and halo renderers (never built or
+  published) and the helpers only they used.
+- Rust: an unreachable fallback in the session configuration and two lint
+  exemptions that hid nothing.
+
+### Changed
+
+- Native: on a Parakeet session with more than one language, a partial reads
+  the language from its words once instead of twice.
+- Rust: the error for a native library with another ABI version says which
+  library to use, and the sample-rate mismatch of `transcribe` says how to
+  resolve it.
+
+### Fixed
+
+- Docs: the crate's test command passes an absolute `VOCARET_LIB_DIR` (a
+  relative one is refused), its link to INTEGRATION.md works on crates.io,
+  and the `<vocaret-mic>` quick start shows the level and event wiring as
+  `@vocaret/node` delivers them.
+- `regen-bindings.ps1` takes `bindgen` from `PATH` only.
+
 ## 1.2.1 (2026-11-29)
 
 ### Fixed

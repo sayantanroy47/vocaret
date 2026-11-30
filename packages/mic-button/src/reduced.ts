@@ -48,7 +48,6 @@ export function drawReduced(ctx: CanvasRenderingContext2D, f: Frame) {
   drawGlyph(ctx, 0, 0, discR * 1.06, css(tones.glyph), {
     mic: 1 - f.finalizing,
     dots: f.finalizing,
-    still: true,
     slash: slashOf(f) > 0 ? f.error : 0,
     knock: css(tones.mid),
   });

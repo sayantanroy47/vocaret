@@ -42,11 +42,6 @@ export class SpeechSim {
   private f0 = 150;
   private bandState = new Float32Array(8);
 
-  /** True while inside a talk spurt (drives the demo's speech state). */
-  get speaking() {
-    return this.level.speechProb > 0.5;
-  }
-
   step(dt: number): MicLevel {
     dt = Math.min(dt, 0.1);
     this.modeLeft -= dt;

@@ -174,6 +174,14 @@ std::vector<Word> W(const char *s, int t0 = 0, int step = 300) {
     return v;
 }
 
+// The window's text (stable + tail) and the byte length of its settled part.
+std::string stab_text(const StabState &st, uint32_t *stable_bytes) {
+    std::vector<Word> all = st.stable;
+    all.insert(all.end(), st.tail.begin(), st.tail.end());
+    *stable_bytes = static_cast<uint32_t>(join_words(all, 0, st.stable.size()).size());
+    return join_words(all);
+}
+
 void test_stabilizer() {
     StabState st;
     uint32_t sb = 0;
@@ -202,10 +210,6 @@ void test_stabilizer() {
     stab_update_partial(g, W("a b c d"), true, 300);
     stab_update_partial(g, W("a b c d e"), true, 300);
     CHECK(g.stable.size() == 1);
-    // Final replaces stable + tail, committed stays.
-    stab_commit(st, 2);
-    stab_apply_final(st, W("brown fox jumps over the lazy dog"));
-    CHECK(join_words(stab_words(st)) == "the quick brown fox jumps over the lazy dog");
     // Language undecided: nothing settles.
     StabState u;
     stab_update_partial(u, W("x y z"), false);

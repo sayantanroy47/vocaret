@@ -244,7 +244,7 @@ let popoverIds = 0;
  * const composer = new Composer(textarea, { vocabulary: () => terms, onSend });
  * // once per take, when the mic turns on (toggle fires on every click):
  * mic.addEventListener('toggle', (e) => { if (e.detail.on) composer.startTake(); });
- * engine.onEvent = (e) => composer.handle(e);   // partial / final / finished events
+ * dictation.onEvent = (e) => composer.handle(e);   // your link to the engine: partial / final / finished events
  * ```
  */
 export class Composer {

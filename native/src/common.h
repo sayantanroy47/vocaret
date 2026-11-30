@@ -46,8 +46,6 @@ const char *last_error();
 
 bool utf8_valid(const char *s, size_t n);
 inline bool utf8_valid(const std::string &s) { return utf8_valid(s.data(), s.size()); }
-// Replaces invalid sequences with U+FFFD.
-std::string utf8_sanitize(const std::string &s);
 // Largest p <= pos that starts a code point.
 size_t utf8_floor(const std::string &s, size_t pos);
 // Decodes one code point at s[i]; returns its byte length (>=1). Invalid -> U+FFFD, len 1.

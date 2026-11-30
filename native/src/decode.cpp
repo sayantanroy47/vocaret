@@ -551,7 +551,7 @@ void Engine::worker_loop(int index) {
         } catch (...) {
             // Allocation failure while building a job; whatever was not taken
             // stays queued. Back off and retry.
-            PL_LOG(&log_, VOCARET_LOG_ERROR, "vocaret: worker could not build a decode job (out of memory?)");
+            VOCARET_LOGF(&log_, VOCARET_LOG_ERROR, "vocaret: worker could not build a decode job (out of memory?)");
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
             continue;
         }
@@ -703,7 +703,7 @@ void Engine::publish_failed(Job &job) noexcept {
         }
         s.update_state_locked();
     }
-    PL_LOG(&log_, VOCARET_LOG_ERROR, "vocaret: publishing a decode result failed; reported as ERROR");
+    VOCARET_LOGF(&log_, VOCARET_LOG_ERROR, "vocaret: publishing a decode result failed; reported as ERROR");
     if (notify) s.fire_notify();
     if (job.kind != JobKind::Partial) {
         try {
@@ -859,7 +859,7 @@ void Engine::run_job(Job &job, JobResult &r) {
         // window is never decoded.
         r.rejected = is_seg;
         r.gated = true;
-        PL_LOG(&log_, VOCARET_LOG_DEBUG, "vocaret: utt %u: %llu ms of speech-energy but %llu ms voiced: not decoded",
+        VOCARET_LOGF(&log_, VOCARET_LOG_DEBUG, "vocaret: utt %u: %llu ms of speech-energy but %llu ms voiced: not decoded",
                job.utt_id, static_cast<unsigned long long>(job.speech_ms),
                static_cast<unsigned long long>(job.voiced_ms));
         return;
@@ -1071,7 +1071,7 @@ void Engine::run_job(Job &job, JobResult &r) {
             adopt(oc, alt);
             job.window_offset_ms = saved;
             keep_core(job, alt.hyp, alt.seg_t0);
-            PL_LOG(&log_, VOCARET_LOG_INFO,
+            VOCARET_LOGF(&log_, VOCARET_LOG_INFO,
                    "vocaret: utt %u: context decode kept %zu words for %.1f s of speech; without context: %zu",
                    job.utt_id, r.hyp.size(), speech_s, alt.hyp.size());
             r.hyp = std::move(alt.hyp);
@@ -1121,7 +1121,7 @@ void Engine::run_job(Job &job, JobResult &r) {
             apply_guard(alt, cfg.suppress_hallucinations, job.speech_ms, caps.hallucination_prone);
             if (cfg.suppress_hallucinations && caps.prompt && too_many_words(job, alt.hyp)) alt.rejected = true;
             if (!alt.rejected && !alt.hyp.empty()) {
-                PL_LOG(&log_, VOCARET_LOG_INFO, "vocaret: utt %u: %s produced no text (%s); used runner-up language %s",
+                VOCARET_LOGF(&log_, VOCARET_LOG_INFO, "vocaret: utt %u: %s produced no text (%s); used runner-up language %s",
                        job.utt_id, r.lang.c_str(), r.empty_reason.c_str(), other.c_str());
                 r.runner = r.lang;
                 r.runner_p = r.lang_conf;
@@ -1139,10 +1139,10 @@ void Engine::run_job(Job &job, JobResult &r) {
         }
     }
     if (is_seg && r.hyp.empty() && evidence_ms >= kRetryVoicedMs)
-        PL_LOG(&log_, VOCARET_LOG_INFO, "vocaret: utt %u: %llu ms of %s speech produced no text: %s", job.utt_id,
+        VOCARET_LOGF(&log_, VOCARET_LOG_INFO, "vocaret: utt %u: %llu ms of %s speech produced no text: %s", job.utt_id,
                static_cast<unsigned long long>(evidence_ms), job.voicing_known ? "voiced" : "VAD",
                r.empty_reason.c_str());
-    PL_LOG(&log_, VOCARET_LOG_DEBUG,
+    VOCARET_LOGF(&log_, VOCARET_LOG_DEBUG,
            "vocaret: %s decode utt %u: window %zu ms, lang %s, mean_p %.2f, avg_logprob %.2f, no_speech %.2f, "
            "repetition %d, rejected %d%s%s, %zu words, cut %zu/%zu/%zu (loop/echo/crammed), audio_ctx %d, "
            "%d pass(es), %.0f ms + LID %.0f ms",
@@ -1249,12 +1249,18 @@ bool emit_partial(Session &s, LiveWindow &w, float confidence, uint32_t decode_m
     uint32_t stable_bytes = static_cast<uint32_t>(join_words(all, 0, n_settled).size());
     // Cleanup on partials: only the rules that never change settled text.
     const uint32_t pmask = s.cfg.cleanup & (kCleanPartialSafe | kCleanSpokenPunctuation);
+    // The language read from the words, where the backend reports none.
+    const bool lang_from_words = tr.lang_from_text && s.cfg.languages.size() > 1;
+    LanguageGuess guess;
+    bool guessed = false;
+    const auto guessed_language = [&]() -> const LanguageGuess & {
+        if (!guessed) guess = guess_language(all, s.cfg.languages);
+        guessed = true;
+        return guess;
+    };
     if (pmask && !all.empty()) {
         std::string lang = tr.lang_decided ? tr.lang : s.last_lang;
-        if (tr.lang_from_text && s.cfg.languages.size() > 1) {
-            const LanguageGuess g = guess_language(all, s.cfg.languages);
-            if (g.decided) lang = g.lang;
-        }
+        if (lang_from_words && guessed_language().decided) lang = guess.lang;
         const CleanupResult ca = cleanup_words(all, pmask, lang);
         if (ca.changed) {
             verbatim = text;
@@ -1291,12 +1297,9 @@ bool emit_partial(Session &s, LiveWindow &w, float confidence, uint32_t decode_m
     ev.stable_bytes = stable_bytes;
     ev.language = tr.lang_decided ? tr.lang : "";
     ev.language_confidence = tr.lang_decided ? tr.lang_conf : 0.0f;
-    if (tr.lang_from_text && s.cfg.languages.size() > 1) {
-        const LanguageGuess g = guess_language(all, s.cfg.languages);
-        if (g.decided) {
-            ev.language = g.lang;
-            ev.language_confidence = g.confidence;
-        }
+    if (lang_from_words && guessed_language().decided) {
+        ev.language = guess.lang;
+        ev.language_confidence = guess.confidence;
     }
     ev.confidence = confidence;
     ev.audio_start_ms = static_cast<uint32_t>(tr.start_sample / kSamplesPerMs);
@@ -1641,7 +1644,7 @@ void Engine::publish(Job &job, JobResult &r) {
         }
         s.update_state_locked();
     }
-    if (info[0]) PL_LOG(&log_, VOCARET_LOG_INFO, "%s", info);
+    if (info[0]) VOCARET_LOGF(&log_, VOCARET_LOG_INFO, "%s", info);
     if (notify) s.fire_notify();
     if (job.kind != JobKind::Partial) kick_ingest(job.session); // may be waiting to queue the next segment
 }

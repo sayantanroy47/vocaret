@@ -74,8 +74,7 @@ public:
     void kick_ingest(const std::shared_ptr<Session> &s);
     void kick_scheduler(const std::shared_ptr<Session> &s);
     void abort_partials_for_segment();
-    void note_partial_skipped(uint64_t n = 1) { partial_skipped_ += n; }
-    void release_memory(uint64_t bytes) { mem_used_ -= bytes; }
+    void note_partial_skipped() { ++partial_skipped_; }
 
     LogSink &log() { return log_; }
     const EngineConfig &config() const { return cfg_; }
@@ -113,7 +112,6 @@ private:
     EngineConfig cfg_;
     LogSink log_;
     std::atomic<bool> shutdown_{false};
-    std::atomic<bool> started_{false};
     std::shared_ptr<const SileroModelData> silero_;
     bool silero_embedded_ = false; // silero_ is the built-in model (no vad_model_path)
 

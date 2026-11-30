@@ -10,8 +10,6 @@
 
 namespace vocaret {
 
-bool try_reserve(std::atomic<uint64_t> &used, uint64_t budget, uint64_t bytes);
-
 namespace {
 
 bool is_fake_path(const std::string &p) { return p.compare(0, 5, "fake:") == 0; }
@@ -71,8 +69,7 @@ void Engine::start() {
         destroy();
         throw;
     }
-    started_.store(true);
-    PL_LOG(&log_, VOCARET_LOG_INFO, "vocaret: engine started (%u workers x %u threads, max %u sessions)",
+    VOCARET_LOGF(&log_, VOCARET_LOG_INFO, "vocaret: engine started (%u workers x %u threads, max %u sessions)",
            cfg_.max_parallel_decodes, cfg_.num_threads, cfg_.max_sessions);
 }
 
@@ -132,7 +129,7 @@ void Engine::destroy() {
             if (kv.second->backend) kv.second->backend->release();
     }
     silero_.reset();
-    PL_LOG(&log_, VOCARET_LOG_INFO, "vocaret: engine destroyed");
+    VOCARET_LOGF(&log_, VOCARET_LOG_INFO, "vocaret: engine destroyed");
     log_.disable();
 }
 
@@ -228,7 +225,7 @@ void Engine::finish_load(const std::shared_ptr<ModelEntry> &e, uint32_t flags, d
         fail(VOCARET_ERR_BUDGET_EXCEEDED, "model '" + e->id + "' uses " + std::to_string(actual >> 20) +
                                                " MiB once loaded, over memory_budget_bytes");
     }
-    PL_LOG(&log_, VOCARET_LOG_INFO, "vocaret: model '%s' loaded in %u ms (%llu MiB accounted)", e->id.c_str(),
+    VOCARET_LOGF(&log_, VOCARET_LOG_INFO, "vocaret: model '%s' loaded in %u ms (%llu MiB accounted)", e->id.c_str(),
            e->load_ms, static_cast<unsigned long long>(actual >> 20));
 }
 
@@ -583,7 +580,7 @@ void Engine::ingest_loop() {
         if (failed != VOCARET_OK) {
             // Nothing above allocated; reporting is best effort (an ERROR
             // event needs memory) and must never take the thread down.
-            PL_LOG(&log_, VOCARET_LOG_ERROR, "vocaret: ingest round failed (%s)", vocaret_status_string(failed));
+            VOCARET_LOGF(&log_, VOCARET_LOG_ERROR, "vocaret: ingest round failed (%s)", vocaret_status_string(failed));
             bool notify = false;
             try {
                 std::lock_guard<std::mutex> lk(s->m);

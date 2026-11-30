@@ -6,19 +6,6 @@ export const clamp = (v: number, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi :
 export const approach = (cur: number, target: number, dt: number, tau: number) =>
   cur + (target - cur) * (1 - Math.exp(-dt / tau));
 
-/** Smooth step 0..1. */
-export const smooth = (t: number) => {
-  const x = clamp(t);
-  return x * x * (3 - 2 * x);
-};
-
-/** Wrap an angle to (-PI, PI]. */
-export const wrapAngle = (a: number) => {
-  a = (a + Math.PI) % TAU;
-  if (a < 0) a += TAU;
-  return a - Math.PI;
-};
-
 /** Damped spring, semi-implicit Euler with fixed substeps (stable at any dt). */
 export class Spring {
   v = 0;

@@ -13,7 +13,7 @@
 
 namespace {
 
-constexpr uint32_t D = vocaret::kCleanDefault;
+constexpr uint32_t D = VOCARET_CLEANUP_DEFAULT;
 // The rules before self-correction and spoken symbols became default.
 constexpr uint32_t BASE = vocaret::kCleanFillers | vocaret::kCleanRepeats | vocaret::kCleanHygiene;
 constexpr uint32_t SC = BASE | vocaret::kCleanSelfCorrection;
@@ -501,7 +501,7 @@ void test_commands() {
     };
     int failed = 0;
     for (const C &c : cases) {
-        const vocaret::CleanupResult r = vocaret::cleanup_words(make_words(c.in), vocaret::kCleanDefault, c.lang);
+        const vocaret::CleanupResult r = vocaret::cleanup_words(make_words(c.in), D, c.lang);
         const std::string got = vocaret::join_words(r.kept);
         if (got != c.text || r.command != c.command || r.command_target != c.target ||
             r.command_replacement != c.replacement) {
@@ -515,7 +515,7 @@ void test_commands() {
     std::printf("commands: %zu cases, %d failed\n", sizeof(cases) / sizeof(cases[0]), failed);
     CHECK(failed == 0);
     // Commands off: everything is dictation.
-    const auto off = vocaret::cleanup_words(make_words("Send it."), vocaret::kCleanDefault & ~vocaret::kCleanCommands, "en");
+    const auto off = vocaret::cleanup_words(make_words("Send it."), D & ~vocaret::kCleanCommands, "en");
     CHECK(off.command == 0 && vocaret::join_words(off.kept) == "Send it.");
 }
 
@@ -531,9 +531,9 @@ void test_originals() {
         if (got != want) std::fprintf(stderr, "originals: got '%s' expected '%s'\n", got.c_str(), want);
         CHECK(got == want);
     };
-    expect(originals("Move it to Redis, no wait, actually Postgres.", vocaret::kCleanDefault),
+    expect(originals("Move it to Redis, no wait, actually Postgres.", D),
            "Postgres. <- Redis, no wait, actually Postgres");
-    expect(originals("Open source slash app dot tsx.", vocaret::kCleanDefault), "source/app.tsx. <- source slash app dot tsx");
+    expect(originals("Open source slash app dot tsx.", D), "source/app.tsx. <- source slash app dot tsx");
     std::vector<vocaret::Word> w = make_words("Move the data to post grace today.");
     vocaret::correct_vocabulary(w, {"Postgres"});
     std::string got;

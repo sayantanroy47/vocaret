@@ -213,7 +213,6 @@ export class RibbonRenderer extends MicRenderer {
       drawGlyph(ctx, 0, 0, R * 0.94 * pressK * (1 - 0.1 * think), css(glyphCol), {
         mic: 1 - dots,
         dots,
-        still: true,
         // Reduced motion: the slash is there at once instead of being drawn in.
         slash: f.reduced ? f.error : slashOf(f),
         knock: css(tones.mid),
