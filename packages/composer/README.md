@@ -14,7 +14,9 @@ Binds a `<textarea>` to the Vocaret engine. Zero runtime dependencies, ESM.
   "Replace X with Y." (finds `useState` for "use state" and keeps the
   identifier style), "Delete X.", "Delete the last word / sentence.", "New
   line.", "New paragraph.", "Make that a (numbered) list.", "Scratch that."
-  (undo), "Clear everything.", "Send it." (calls `onSend`). When a replace or
+  (undo), "Clear everything.", "Send it." (calls `onSend`), and the other
+  phrasings and German forms listed in
+  [INTEGRATION.md](../../INTEGRATION.md#voice-commands). When a replace or
   delete target is not in the draft, or the command is turned off, the
   sentence is dictated instead.
 - **Suggestions.** Words the engine was unsure of get a dotted underline;

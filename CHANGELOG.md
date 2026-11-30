@@ -6,16 +6,51 @@ below describe it against the development tree it grew from.
 
 ## Unreleased
 
-Tools for measuring accuracy. The engine's behaviour, the C header, the
-crates and the npm packages are unchanged.
+Voice commands that hear more ways of saying them and fewer instructions
+by mistake, speech from a quiet microphone that is no longer lost, and the
+tools that measured both. The C header, the crates' API and the packages'
+exports are unchanged.
+
+### Changed
+
+- Voice commands no longer take an instruction for an edit. A `Replace` or
+  `Delete` whose target starts with an article or a pronoun names a thing,
+  not the words to change, and is dictated: "Change the timeout to thirty
+  seconds.", "Remove it from the list.", "Lösche die alten Logs.". So is one
+  with "in the ..." inside it, and every question ("Can you send it?"). To
+  edit such words, say them as written ("Change timeout to deadline.") or
+  quote them ("Delete the word the."). Of 520 dictated instructions that use
+  the commands' verbs, 107 were taken for commands before and 5 now; the
+  remaining ones are sentences that are also natural commands ("Start a new
+  paragraph here.").
+- Voice commands understand more phrasings: "please" and "bitte" around
+  them, "start a new line", "take that back", "remove the previous word",
+  "delete that sentence", "turn these into bullets", "number those", "clear
+  the whole message", "get rid of the word X", and in German "Lösch das
+  letzte Wort", "Entferne den Satz davor", "Nimm das zurück", "Füge einen
+  neuen Absatz ein", "Mach das zu einer nummerierten Liste" (a bulleted list
+  before). Of 418 phrasings in the test corpus 94 were understood before and
+  304 now; on the 154 written to avoid the usual forms, 6 before and 80 now
+  (35 before the last round of phrasings, which was drawn from them).
+- "New line, please." is a line break, not "Please."; "Next line of the log"
+  at the start of an utterance stays prose; "a bullet point per change" is
+  not a list item.
+- Spoken symbols do not glue onto German verbs: "Tippe slash compact." is
+  "Tippe /compact.".
+- Quiet input: Silero now hears speech from a far or badly set microphone.
+  It gets a copy of the input raised by up to 24 dB; the decoded audio is
+  unchanged (`VOCARET_VAD_GAIN=0` turns it off for measurements).
+- Playground: a switch for the browser's microphone processing (echo
+  cancellation, noise suppression, automatic gain), test clips can be played
+  30 or 40 dB quieter, and the voice-command list shows the new phrasings.
 
 ### Added
 
 - `vocaret-cli cleanup`: the cleanup stage on text instead of audio. One
   utterance per line in, one JSON line out with the cleaned text and the voice
   command it would report. In the static build only, like `langid`.
-- `bench/run_commands.py` and `native/tests/corpus/`: 774 dictated sentences
-  that must stay dictation and 264 ways people phrase the voice commands, in
+- `bench/run_commands.py` and `native/tests/corpus/`: 974 dictated sentences
+  that must stay dictation and 418 ways people phrase the voice commands, in
   English and German, with the counts of the current engine recorded in
   `expected.json`. CI fails when a change makes a count worse.
 - Larger test sets: `bench/build_fleurs.py` builds 300 utterances per

@@ -17,10 +17,10 @@ build of `native/` (`native/build/vocaret-cli`), and the models in `models/`.
 |---|---|---|
 | Does it hear the words? | 300 FLEURS utterances per language (`en-large`, `de-large`), about 6,500 words each | WER with a 95% interval |
 | Does it punctuate and capitalise? | the same sets | F1 for sentence ends, commas and capitals |
-| What does a poor recording cost? | 100 of those utterances with fan noise, other people talking, a low level, a clipped input | WER against the clean files, paired |
+| What does a poor recording cost? | 100 of those utterances with fan noise, other people talking, a low level, a clipped input; noise with no speech | WER against the clean files, paired; text from the noise |
 | Does it get technical terms? | 36 synthetic developer sentences (`mixed`), each with its vocabulary | WER and term recall |
 | Does it work for real voices? | sentences you record (`voice-en`, `voice-de`): terms, names, commands, corrections | WER, term recall, commands reported |
-| Does it take dictation for a command? | 774 dictated sentences, 264 ways of saying the commands (text, no audio) | counts per file, checked in CI |
+| Does it take dictation for a command? | 974 dictated sentences, 418 ways of saying the commands (text, no audio) | counts per file, checked in CI |
 
 The small sets `en`, `de` and `switch` (40, 40 and 20 files) compare models
 quickly. They hold about 900 words each, so one word is 0.1 point of WER and
@@ -32,7 +32,7 @@ to the engine.
 ```sh
 python bench/build_fleurs.py --fetch      # FLEURS test split, English and German: 1.1 GB, CC-BY-4.0
 python bench/build_fleurs.py              # en, de, switch, en-large, de-large
-python bench/build_noisy.py               # degraded copies of 100 files of each large set
+python bench/build_noisy.py               # degraded copies of 100 files of each large set, and noise alone
 python bench/build_mixed.py               # the synthetic developer sentences (needs Piper)
 ```
 

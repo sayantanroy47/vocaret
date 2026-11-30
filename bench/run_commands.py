@@ -6,7 +6,7 @@ native/tests/corpus:
 
   dictation-general.<lang>.txt        ordinary chat messages
   dictation-short.<lang>.txt          short everyday replies ("Never mind.", "Send me the link.")
-  dictation-instructions.<lang>.txt   instructions to an assistant or a colleague that use the
+  dictation-instructions*.<lang>.txt  instructions to an assistant or a colleague that use the
                                       same verbs as the commands ("Delete the old logs.")
       Every line is dictation. Counted per file:
         command      a voice command was reported (the sentence is withheld from the text).
@@ -16,8 +16,11 @@ native/tests/corpus:
                      the draft.
         reformatted  no command, but a line break or a list item was put into the text
         altered      no command, but words were removed or rewritten
-  command-phrasings.<lang>.tsv        <command><TAB><what people say for it>, the whole utterance
-      Counted per command: right, wrong (another command) and missed (dictated).
+  command-phrasings*.<lang>.tsv       <command><TAB><what people say for it>, the whole utterance
+      Counted per command: right, wrong (another command) and missed (dictated). The "-varied"
+      files were written to avoid the usual forms ("New line.", "Send it."), so their counts are
+      the harder test.
+Every dictation-*.txt and command-phrasings*.tsv file in the folder is read.
 
 native/tests/corpus/expected.json holds the counts of the current engine. --check fails when a
 count got worse and says so when one got better; --update writes the current counts.
@@ -25,7 +28,7 @@ count got worse and says so when one got better; --update writes the current cou
 Usage
   python bench/run_commands.py [--cli PATH] [--check | --update] [--show N] [--out FILE]
 """
-import argparse, json, os, subprocess, sys
+import argparse, glob, json, os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -130,12 +133,11 @@ def main():
 
     records, summary = [], {}
     for lang in LANGS:
-        for kind in ("general", "short", "instructions"):
-            name = f"dictation-{kind}.{lang}.txt"
-            if os.path.exists(os.path.join(CORPUS, name)):
-                summary[name] = dictation(cli, lang, name, records)
-        name = f"command-phrasings.{lang}.tsv"
-        if os.path.exists(os.path.join(CORPUS, name)):
+        for path in sorted(glob.glob(os.path.join(CORPUS, f"dictation-*.{lang}.txt"))):
+            name = os.path.basename(path)
+            summary[name] = dictation(cli, lang, name, records)
+        for path in sorted(glob.glob(os.path.join(CORPUS, f"command-phrasings*.{lang}.tsv"))):
+            name = os.path.basename(path)
             summary[name] = phrasings(cli, lang, name, records)
 
     print("Dictation that must stay dictation")

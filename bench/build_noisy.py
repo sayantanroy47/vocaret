@@ -8,6 +8,9 @@ names and references as the source set:
   quiet<db>    the recording attenuated by <db> dB (a distant or badly set microphone)
   clip<db>     the recording amplified until its loud samples are <db> dB past full scale, then
                clipped (input gain too high)
+  noiseonly    no speech at all, as long as the recording: fan noise, hiss, mains hum or
+               keyboard-like clicks at -70 to -30 dBFS (RMS). The reference is empty; any text
+               is a false utterance.
 
 The speech level is the mean power of the 20 ms frames within 30 dB of the loud frames (the
 95th percentile), so leading and trailing silence does not count. Every file gets the same
@@ -27,7 +30,7 @@ import soundfile as sf
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data").replace("\\", "/")
 SR = 16000
-DEFAULT_VARIANTS = "pink20,pink10,babble10,quiet30,clip12"
+DEFAULT_VARIANTS = "pink20,pink10,babble10,quiet30,clip12,noiseonly"
 
 
 def speech_power(x):
@@ -68,7 +71,35 @@ def mix(x, noise, snr_db):
     return y / peak * 0.99 if peak > 0.99 else y  # scaled as a whole: the ratio stays
 
 
+def noise_only(n, rng):
+    """One of four noises, picked and levelled by the file's generator."""
+    kind = int(rng.integers(0, 4))
+    if kind == 0:
+        y = pink(n, rng)
+    elif kind == 1:
+        y = rng.standard_normal(n).astype(np.float32)
+    elif kind == 2:  # mains hum with harmonics, a little hiss
+        t = np.arange(n) / SR
+        f0 = 50.0 if rng.integers(0, 2) else 60.0
+        y = sum(np.sin(2 * np.pi * f0 * k * t) / k for k in range(1, 6)) + 0.05 * rng.standard_normal(n)
+    else:  # keyboard: short decaying bursts at random gaps over faint hiss
+        y = 0.02 * rng.standard_normal(n)
+        pos = 0
+        while True:
+            pos += int(rng.integers(SR // 20, SR // 4))
+            if pos >= n:
+                break
+            burst = rng.standard_normal(SR // 100) * np.exp(-np.arange(SR // 100) / (SR / 2000.0))
+            end = min(n, pos + len(burst))
+            y[pos:end] += burst[:end - pos]
+    y = np.asarray(y, dtype=np.float32)
+    y /= np.sqrt(np.mean(y ** 2)) + 1e-12
+    return y * 10.0 ** (float(rng.uniform(-70.0, -30.0)) / 20.0)
+
+
 def degrade(x, variant, name, others):
+    if variant == "noiseonly":
+        return noise_only(len(x), np.random.default_rng(zlib.crc32(f"{variant}/{name}".encode())))
     m = re.fullmatch(r"(pink|babble|quiet|clip)(\d+)", variant)
     if not m:
         sys.exit(f"unknown variant '{variant}'")
@@ -108,8 +139,12 @@ def main():
                 if sr != SR:
                     sys.exit(f"{path}: expected {SR} Hz")
                 others = [f for f in files if f != path]
-                sf.write(f"{out}/{name}.wav", degrade(x, variant, name, others), SR, subtype="PCM_16")
-                shutil.copyfile(path[:-4] + ".txt", f"{out}/{name}.txt")
+                sf.write(f"{out}/{name}.wav", np.clip(degrade(x, variant, name, others), -1.0, 1.0), SR,
+                         subtype="PCM_16")
+                if variant == "noiseonly":
+                    open(f"{out}/{name}.txt", "w", encoding="utf-8").close()
+                else:
+                    shutil.copyfile(path[:-4] + ".txt", f"{out}/{name}.txt")
             print(f"{source}-{variant}: {len(picks)} files")
 
 

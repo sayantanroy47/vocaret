@@ -50,6 +50,12 @@
             <label class="field">Microphone
               <select id="device"><option value="">System default</option></select>
             </label>
+            <label class="field">Browser processing
+              <select id="dsp" title="The browser's echo cancellation, noise suppression and automatic gain on the microphone">
+                <option value="browser">On (echo, noise, gain)</option>
+                <option value="raw">Off (the microphone as it is)</option>
+              </select>
+            </label>
             <label class="field">Mode
               <select id="mode">
                 <option value="auto">Hands-free (pauses end an utterance)</option>
@@ -84,6 +90,15 @@
         <section>
           <h2>Test audio</h2>
           <p class="note">Recorded clips, fed into the live session at real-time speed. No microphone needed.</p>
+          <div class="row">
+            <label class="field">Level
+              <select id="clip-level" title="Play the clips quieter, as from a far or badly set microphone">
+                <option value="0">As recorded</option>
+                <option value="-30">30 dB quieter</option>
+                <option value="-40">40 dB quieter</option>
+              </select>
+            </label>
+          </div>
           <div class="samples">
             <button data-sample="a.wav" title="Redis, no wait, actually Postgres; use state hook">Correction</button>
             <button data-sample="b.wav" title="kubectl rollout, payment service">Vocabulary</button>
@@ -99,14 +114,17 @@
 
         <section>
           <h2>Voice commands</h2>
-          <p class="note">Say them as a sentence of their own (a short pause before helps).</p>
+          <p class="note">Say them as a sentence of their own (a short pause before helps). “Please” around them is fine.</p>
           <dl class="commands">
-            <dt>Replace X with Y</dt><dd>also “change X to Y”; “use state” finds <code>useState</code></dd>
-            <dt>Delete X</dt><dd>“delete the last word / sentence”</dd>
-            <dt>New line · New paragraph</dt><dd>or between sentences: “… done. New line. Next …”</dd>
-            <dt>Make that a list</dt><dd>“… a numbered list”; “bullet point …” inline</dd>
-            <dt>Scratch that</dt><dd>undo the last dictation or command</dd>
-            <dt>Send it · Clear everything</dt><dd>“literally send it” types the words</dd>
+            <dt>Replace X with Y</dt><dd>“change X to Y”, “swap X for Y”; “use state” finds <code>useState</code></dd>
+            <dt>Delete X</dt><dd>“delete the word X”, “get rid of the word X”</dd>
+            <dt>Delete the last word</dt><dd>“remove the previous word”, “delete that sentence”</dd>
+            <dt>New line · New paragraph</dt><dd>“start a new line”, “line break”; between sentences: “… done. New line. Next …”</dd>
+            <dt>Make that a list</dt><dd>“turn these into bullets”, “make that a numbered list”, “number those”</dd>
+            <dt>Scratch that</dt><dd>“undo that”, “take that back”: undo the last dictation or command</dd>
+            <dt>Send it · Clear everything</dt><dd>“send the message”, “clear the whole message”</dd>
+            <dt>Dictated, not commands</dt><dd>a question (“Can you send it?”), “literally send it”, and an edit that names a thing instead of the words: “Change the timeout to 30 seconds.”, “Remove it from the list.”</dd>
+            <dt>German</dt><dd>“Neue Zeile”, “Lösch das letzte Wort”, “Ersetze X durch Y”, “Mach daraus eine Liste”, “Abschicken”</dd>
           </dl>
         </section>
 

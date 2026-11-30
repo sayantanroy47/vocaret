@@ -18,10 +18,12 @@ sections are kept for comparison and for hosts that load a Whisper model.
 ## Larger sets, poor recordings, punctuation, voice commands
 
 Engine 1.3.0, Ultra q6_k, default threads, `--cleanup off`, measured with the
-scripts in `bench/` ([bench/README.md](../bench/README.md) has the commands).
-The sets: 300 FLEURS utterances per language ("large"), copies of 100 of them
-degraded in five ways, and 1,038 sentences of text for the voice commands.
-Every WER has the 95% interval that resampling its files gives.
+scripts in `bench/` ([bench/README.md](../bench/README.md) has the commands);
+the paragraphs marked *Since 1.3.0* measure the changes made after it on the
+same files. The sets: 300 FLEURS utterances per language ("large"), copies of
+100 of them degraded in five ways, noise alone, and 1,392 sentences of text
+for the voice commands. Every WER has the 95% interval that resampling its
+files gives.
 
 **What a set can tell.**
 
@@ -86,8 +88,28 @@ falling levels, loud samples in dBFS (16-bit and float input behave the same):
 
 The recogniser reads speech 25 dB below the level at which the voice detector
 stops seeing it, so the text is lost before it is ever decoded, and the host
-gets no event that says why. Nothing in the engine normalises the level or
-reports a level that is too low or clipped.
+gets no event that says why.
+
+*Since 1.3.0* Silero gets the input raised by up to 24 dB (`VadGain`, see
+[README.md](README.md)); the decoded audio is unchanged. The same files,
+paired against 1.3.0:
+
+| recording | en 1.3.0 | en now | difference | de 1.3.0 | de now | difference |
+|---|---|---|---|---|---|---|
+| clean (300 files) | 5.8 | 5.8 | 0.0 (-0.2 to +0.3) | 4.9 | 4.8 | 0.0 (-0.1 to +0.1) |
+| 30 dB quieter | 76.2 | 17.8 | -58.3 (-66.6 to -50.0) | 9.4 | 5.8 | -3.7 (-6.3 to -1.4) |
+| fan noise 10 dB under | 6.9 | 5.7 | -1.2 (-2.1 to -0.4) | 9.3 | 9.4 | +0.1 (-0.3 to +0.5) |
+| six people talking | 6.3 | 6.0 | -0.3 (-1.1 to +0.4) | 7.6 | 7.5 | -0.1 (-0.6 to +0.3) |
+| fan noise 20 dB under | 4.8 | 4.6 | -0.2 (-0.6 to +0.1) | 5.6 | 5.7 | +0.1 (-0.3 to +0.6) |
+| clipped | 5.6 | 5.6 | 0.0 | 5.4 | 5.4 | 0.0 |
+
+The quiet English files that came back empty now come back with text (2 of
+100 still empty: their loud samples were near -76 dBFS after the 30 dB, below
+where the recogniser itself reads anything). German at -30 dB is now within a
+point of clean. Clean speech, clipped speech and the other noises are
+unchanged. Noise alone (100 files per language, the length of the
+recordings: fan noise, hiss, mains hum or keyboard clicks at -70 to -30 dBFS)
+gives no text either way, 0 of 200 files.
 
 **Voice commands, decided on text** (`bench/run_commands.py`, sentences in
 `tests/corpus/`; the cleanup stage alone, so no recognition errors are
@@ -125,6 +147,35 @@ slightly longer form fails ("New line please." is dictated as "Please.",
 "Go ahead and send." and "Start over." are dictated whole). German has no
 rule for deleting the last word or sentence (0 of 20), and "Mach das zu einer
 nummerierten Liste." gives a bulleted list.
+
+*Since 1.3.0* a `Replace` or `Delete` whose target starts with an article or
+a pronoun, or has "in the ..." inside it, is dictated; questions are never
+commands; "please" / "bitte" around a command are ignored; and the
+phrasings below are understood (details in [INTEGRATION.md](../INTEGRATION.md#voice-commands)).
+Two more sets were written afterwards by someone who saw neither the rules
+nor the sets above: 120 English and 80 German instructions, and 88 English and
+66 German phrasings told to avoid the usual forms ("New line.", "Send it.").
+
+| sentences | 1.3.0 | now |
+|---|---|---|
+| chat messages, en / de (400) | 0 commands | 0 |
+| short replies, en / de (54) | 9 | 2 ("Never mind.", "Vergiss das.": UNDO) |
+| instructions, first set (320) | 72 | 5 |
+| instructions, later set (200) | 35 | 0 |
+| phrasings, first set (264): right / wrong command | 88 / 14 | 224 / 0 |
+| phrasings, later set (154): right / wrong command | 6 / 3 | 80 / 0 |
+
+The later phrasings scored 35 of 154 with the first round of rules; a second
+round took patterns from them (other verbs for "delete the last word",
+"here" after a command, German infinitives such as "Das letzte Wort
+löschen."), so 80 is no longer a held-out figure. The five instructions
+still taken for commands are sentences that are just as natural as commands
+in a composer ("Start a new paragraph here.", "Mach das rückgängig bitte.",
+"Mach eine Aufzählung daraus."); three of them occur among the phrasings as
+well. What is still dictated: questions ("Can you start a new line?", about
+half of the remaining misses), phrasings that an agent could take as an
+instruction ("Start over.", "Go ahead and send.", "Use blue instead of
+red."), and rarer forms ("Drop down a line.", "Fire it off.").
 
 **Not measured yet.** Real voices at a laptop microphone: the sentences, a
 recorder and the scoring are in `bench/` (`voice_en`, `voice_de`), no

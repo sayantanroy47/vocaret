@@ -33,9 +33,13 @@ const mode = $<HTMLSelectElement>('mode');
 const modelEl = $<HTMLSelectElement>('model');
 const deviceEl = $<HTMLSelectElement>('device');
 const cancelBtn = $<HTMLButtonElement>('cancel');
+const dspEl = $<HTMLSelectElement>('dsp');
+const clipLevel = $<HTMLSelectElement>('clip-level');
 const allEvents = $<HTMLInputElement>('all-events');
 
 vocabEl.value = localStorage.getItem('vocaret.vocab') ?? DEFAULT_VOCAB.join('\n');
+dspEl.value = localStorage.getItem('vocaret.dsp') === 'raw' ? 'raw' : 'browser';
+dspEl.addEventListener('change', () => localStorage.setItem('vocaret.dsp', dspEl.value));
 const vocabTerms = () => vocabEl.value.split('\n').map((s) => s.trim()).filter(Boolean);
 const pushToTalk = () => mode.value === 'ptt';
 
@@ -263,12 +267,14 @@ async function startMic() {
     throw new Error('This page cannot use the microphone here. Open it at http://localhost:5181 (browsers only allow microphones on localhost or https).');
   }
   const device = deviceEl.value;
+  // "Off" hands the engine the microphone as it is: quiet, noisy, unlevelled.
+  const processing = dspEl.value !== 'raw';
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {
       channelCount: 1,
-      echoCancellation: true,
-      noiseSuppression: true,
-      autoGainControl: true,
+      echoCancellation: processing,
+      noiseSuppression: processing,
+      autoGainControl: processing,
       ...(device ? { deviceId: { exact: device } } : {}),
     },
   });
@@ -316,8 +322,8 @@ deviceEl.addEventListener('change', () => localStorage.setItem('vocaret.device',
 navigator.mediaDevices?.addEventListener?.('devicechange', () => void listDevices());
 void listDevices();
 
-/** Decode any audio file to 16 kHz mono int16. */
-async function decodeTo16k(buf: ArrayBuffer): Promise<Int16Array> {
+/** Decode any audio file to 16 kHz mono int16, `gainDb` louder (negative: quieter). */
+async function decodeTo16k(buf: ArrayBuffer, gainDb = 0): Promise<Int16Array> {
   const tmp = new AudioContext();
   let audio: AudioBuffer;
   try {
@@ -332,7 +338,8 @@ async function decodeTo16k(buf: ArrayBuffer): Promise<Int16Array> {
   src.start();
   const out = (await off.startRendering()).getChannelData(0);
   const pcm = new Int16Array(out.length);
-  for (let i = 0; i < out.length; i++) pcm[i] = Math.max(-1, Math.min(1, out[i])) * 0x7fff;
+  const g = 10 ** (gainDb / 20);
+  for (let i = 0; i < out.length; i++) pcm[i] = Math.max(-1, Math.min(1, out[i] * g)) * 0x7fff;
   return pcm;
 }
 
@@ -342,7 +349,7 @@ async function playClip(load: () => Promise<ArrayBuffer>) {
   if (rec) return flash('A take is running: stop it first');
   let pcm: Int16Array;
   try {
-    pcm = await decodeTo16k(await load());
+    pcm = await decodeTo16k(await load(), Number(clipLevel.value));
   } catch {
     return flash('That file could not be read as audio');
   }

@@ -335,21 +335,34 @@ and its words are not in `text` or `transcript`:
 
 | said | `CommandKind` | host does |
 |---|---|---|
-| "Replace X with Y." / "Change X to Y." | `Replace` (`target`, `replacement`) | find `target` in the draft loosely ("use state" is `useState`), replace it in the same identifier style |
-| "Delete X." | `Delete` (`target`) | remove it |
-| "Delete the last word / sentence." | `DeleteLastWord` / `DeleteLastSentence` | |
-| "New line." / "New paragraph." | `NewLine` / `NewParagraph` | insert a line break |
-| "Make that a list." / "... a numbered list." | `BulletList` / `NumberedList` | turn the take's text into list items |
-| "Scratch that." (on its own) | `Undo` | undo the previous dictation or command |
+| "Replace X with Y." / "Change X to Y." / "Swap X for Y." | `Replace` (`target`, `replacement`) | find `target` in the draft loosely ("use state" is `useState`), replace it in the same identifier style |
+| "Delete X." / "Delete the word X." | `Delete` (`target`) | remove it |
+| "Delete the last word / sentence." / "Remove the previous word." | `DeleteLastWord` / `DeleteLastSentence` | |
+| "New line." / "Start a new paragraph." | `NewLine` / `NewParagraph` | insert a line break |
+| "Make that a list." / "Turn these into bullets." / "... a numbered list." | `BulletList` / `NumberedList` | turn the take's text into list items |
+| "Scratch that." / "Undo that." / "Take that back." (on its own) | `Undo` | undo the previous dictation or command |
 | "Send it." / "Clear everything." | `Send` / `Clear` | |
+
+German: "Ersetze X durch Y.", "Lösch das letzte Wort.", "Neue Zeile.", "Mach
+daraus eine Liste.", "Streich das.", "Abschicken.", "Lösch alles.". "Please"
+and "bitte" around a command do not matter ("New line, please.").
 
 Insert `text` first, then apply the command. The engine does not know the
 draft, so applying it is the host's job; if a `Replace`/`Delete` target is
-not in the draft, dictate `command.said` instead ("Remove the feature flag."
-is often an instruction to the agent, not an edit). "Literally send it."
-dictates the words. Inline, "new line", "new paragraph" and "bullet point"
-between sentences become line breaks and `- ` items in `text`. A web host can
-use `packages/composer`, which does all of this for a `<textarea>`.
+not in the draft, dictate `command.said` instead.
+
+A message to an agent is full of instructions that use the same verbs, so
+the engine dictates these rather than reporting a command: a question ("Can
+you send it?"); a `Replace` or `Delete` whose target starts with an article or
+a pronoun, which names a thing rather than the words to change ("Change the
+timeout to thirty seconds.", "Remove it from the list.", "Lösche die alten
+Logs."); and one with "in the ..." inside it ("Replace dollars with euros in
+the pricing table."). To edit such words, say them as they are written
+("Replace timeout with deadline.") or quote them ("Delete the word the.").
+"Literally send it." dictates the words. Inline, "new line", "new paragraph"
+and "bullet point" between sentences become line breaks and `- ` items in
+`text`. A web host can use `packages/composer`, which does all of this for a
+`<textarea>`.
 
 Each `Word::original` (C: `word_originals`) is what was heard where a stage
 rewrote the word: "readies" for `Redis`, "source slash app" for

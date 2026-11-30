@@ -41,6 +41,12 @@ def compare(label, a, b):
         return
     rows = [(a[f][0], b[f][0], a[f][1]) for f in shared]
     words = sum(r[2] for r in rows)
+    if not words:
+        # A set with empty references (noise alone): every word is a false one.
+        print(f"{label}: no reference words; files with text A {sum(1 for r in rows if r[0])}, "
+              f"B {sum(1 for r in rows if r[1])} of {len(rows)}; words A {sum(r[0] for r in rows)}, "
+              f"B {sum(r[1] for r in rows)}")
+        return
     delta, lo, hi = wer.bootstrap_delta(rows)
     better = sum(1 for r in rows if r[1] < r[0])
     worse = sum(1 for r in rows if r[1] > r[0])

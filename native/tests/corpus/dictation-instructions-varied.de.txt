@@ -1,0 +1,80 @@
+Lösch den alten Branch.
+Ändere den Port auf 8080.
+Benenn die Funktion um.
+Entfern die Debug-Ausgaben.
+Ersetz den Sleep-Aufruf.
+Mach das Feld optional.
+Formatier die Konfigurationsdatei neu.
+Nummerier die Schritte.
+Starte den Worker neu.
+Schick den Patch zum Review.
+Entferne die ungenutzten Imports aus dem Parser.
+Benenn den Helper in parse_config um.
+Ersetze den Regex im Validator durch einen Tokenizer.
+Tausch den Postgres-Treiber gegen den async Client aus.
+Lösch den veralteten Endpunkt im API-Router.
+Ändere den Standard-Timeout im HTTP-Client auf dreißig Sekunden.
+Mach die Version im Manifest zu einem String.
+Wandle die Designnotizen im README in eine Stichpunktliste um.
+Formatier alle YAML-Dateien im Deploy-Ordner.
+Starte den Kafka-Consumer in der Staging-Umgebung neu.
+Entfern die Seed-Daten aus dem Fixtures-Verzeichnis.
+Reich den Pull Request gegen den Release-Branch ein.
+Ersetz den hart kodierten Bucket-Namen durch eine Umgebungsvariable.
+Entfern das Feature-Flag für den alten Checkout.
+Ändere den CSV-Export, sodass er Semikolons als Trennzeichen nutzt.
+Benenn die Tabelle in order_items um und passe die Fremdschlüssel an.
+Lösch die veralteten Terraform-Module unter infra/legacy.
+Mach das Deployment auf den vorherigen Stand rückgängig.
+Ändere die Fehlermeldungen in i18n/de.json.
+Ersetz die Dockerfile-Basis durch ein schlankeres Image.
+Lösch die doppelten Einträge aus der Tabelle users.
+Ändere den Branch-Namen im CI-Workflow auf main.
+Mach den Cache-Layer über eine Konfigurationsoption optional.
+Nummerier die Migrationen im Ordner db/migrations neu durch.
+Erstell den Hotfix-Branch und ersetz die Versionsnummer im Changelog.
+Entfern den ungenutzten Helper aus utils.ts.
+Entfern die alten Migrationsdateien aus dem Ordner db/old.
+Ändere die Log-Level-Einstellung auf warn.
+Benenn die Umgebungsvariablen mit dem Präfix APP_ um.
+Mach die Antwort des Endpunkts paginiert.
+Ersetz den Schlüssel im Secret-Manager durch den neuen Wert.
+Formatier die JSON-Fixtures, damit die Diffs lesbar sind.
+Lösch die temporären Dateien im dist-Ordner.
+Schick die Release-Notes an das Docs-Repository.
+Setz den Timeout pro Endpunkt konfigurierbar.
+Der Login-Test ist instabil. Ersetz den Sleep durch ein richtiges Warten.
+Das Deployment hängt beim Migrationsschritt. Mach die Migration rückgängig und probier es noch mal.
+Die Pipeline ist zu langsam. Lösch die doppelten Schritte im Build-Job.
+Die Suchergebnisse sind falsch sortiert. Ändere die Sortierung auf Relevanz.
+Der Feed lädt zu viele Daten. Mach die Seitengröße kleiner.
+Die Changelog-Einträge sind unübersichtlich. Wandle sie in eine Stichpunktliste um.
+Im Export fehlen die Datumsangaben. Ergänz sie und formatier das Datum als ISO-String.
+Der Branch ist voller Debug-Commits. Entfern sie und mach daraus einen sauberen Commit.
+Die Konfiguration ist doppelt vorhanden. Entfern die alte Kopie im Ordner config.
+Der Import bricht bei Umlauten ab. Ändere die Kodierung auf UTF-8.
+Das Modell lädt beim Start zu lange. Starte den Cache-Warmup nach dem Serverstart.
+Die Release-Notes für Version 2.3 fehlen. Schreib sie und schick sie an das Team.
+Die Helm-Chart-Werte sind veraltet. Ersetz die Image-Tags durch die aktuellen Versionen.
+Im Test werden echte API-Keys verwendet. Entfern sie aus den Fixtures und ersetz sie durch Platzhalter.
+Die Liste der Fehler ist unsortiert. Nummerier sie nach Schweregrad.
+Der Dockerfile-Build dauert sehr lange. Ändere die Reihenfolge der COPY-Befehle, damit der Cache greift.
+Das Ticket-Modul hat keinen Test fürs Löschen. Füg einen Test hinzu und benenn die Testdatei passend um.
+Die Staging-Umgebung läuft mit alten Secrets. Ersetz sie im Vault und starte die Pods neu.
+Der letzte Commit ist falsch benannt. Benenn ihn um, bevor wir pushen.
+Die Doku zu den Umgebungsvariablen fehlt. Ergänz sie als Tabelle und sortier sie alphabetisch.
+Der Scheduler feuert doppelt. Entfern den zweiten Cron-Eintrag in der crontab-Datei.
+Die Migration hat die Spalte falsch benannt. Mach die Migration rückgängig und benenn die Spalte um.
+Der Client wirft bei leeren Antworten einen Fehler. Mach das Feld im Response-Typ optional.
+Das Frontend zeigt alte Daten. Leer den Cache des Service Workers beim Laden.
+Die Tests laufen lokal nicht durch. Ersetz die hart kodierte Zeitzone durch einen Konfigurationswert.
+Der Pull Request enthält zu viele Dateien. Entfern die nicht zusammenhängenden Änderungen aus dem Branch.
+Der Build schlägt unter Windows fehl. Ändere die Pfadtrenner im Skript auf plattformunabhängige Pfade.
+Die Seiten stehen doppelt in der Sitemap. Lösch die doppelten Einträge.
+Das Dashboard zeigt für gestern keine Daten. Setz den Zeitfilter auf die letzten 24 Stunden.
+Die Abhängigkeiten sind veraltet. Aktualisier die Pakete in package.json und starte den Build neu.
+Der Parser verschluckt Fehler still. Ändere ihn, sodass jeder Fehler ausgegeben wird.
+Das Logging ist zu laut. Entfern die Debug-Ausgaben aus dem Produktionscode.
+Die Bilder sind zu groß. Ändere die Kompression auf WebP.
+Die Fehlerseite ist kaputt. Ersetz die 404-Route durch die richtige Komponente.
+Die Einstellungen werden nach dem Neuladen nicht gespeichert. Ändere den Save-Handler, damit er den Wert schreibt.

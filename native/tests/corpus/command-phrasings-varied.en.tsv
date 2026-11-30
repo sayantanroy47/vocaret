@@ -1,0 +1,88 @@
+new_line	Can you start a new line here?
+new_line	Please add a line break.
+new_line	Put the next bit on a new line.
+new_line	Go to the next line, please.
+new_line	Line break here.
+new_line	Hit enter for me.
+new_line	Drop down a line.
+new_line	Can you break the line there?
+new_paragraph	Start a new paragraph here.
+new_paragraph	Can you begin a fresh paragraph?
+new_paragraph	Please make a new paragraph.
+new_paragraph	Open a new paragraph, please.
+new_paragraph	Let's start another paragraph.
+new_paragraph	Paragraph break here.
+new_paragraph	Begin a new paragraph for the next part.
+new_paragraph	Can you put a blank line in here and carry on?
+undo	Take that back.
+undo	Undo what I just said.
+undo	Can you undo the last bit?
+undo	Forget what I just said.
+undo	Please undo that.
+undo	Ignore what I just dictated.
+undo	Scrap that last part.
+undo	Can you take back what I just said, please?
+replace	Swap Paris out for Berlin.
+replace	Can you switch red to blue?
+replace	Replace Jenkins with GitHub Actions, please.
+replace	Use tomorrow instead of next week.
+replace	Where I said Paris, put Berlin instead.
+replace	Use blue instead of red.
+replace	Can you substitute GitHub Actions for Jenkins?
+replace	Please put tomorrow where it says next week.
+delete	Can you remove the word very?
+delete	Please take out the phrase by the way.
+delete	Get rid of the word actually.
+delete	Delete the word please from that.
+delete	Remove the phrase on my end.
+delete	Cut the word basically.
+delete	Can you drop the phrase thanks in advance?
+delete	Erase the word maybe, please.
+delete_last_word	Can you remove the last word?
+delete_last_word	Drop the final word, please.
+delete_last_word	Take off the last word.
+delete_last_word	Get rid of the word at the end.
+delete_last_word	Please delete the previous word.
+delete_last_word	Lose the last word.
+delete_last_word	Remove the most recent word, please.
+delete_last_word	Can you cut the last word off?
+delete_last_sentence	Can you remove the last sentence?
+delete_last_sentence	Drop the previous sentence.
+delete_last_sentence	Take out the last sentence, please.
+delete_last_sentence	Get rid of that last sentence.
+delete_last_sentence	Delete the sentence I just said.
+delete_last_sentence	Please cut the final sentence.
+delete_last_sentence	Remove the whole last sentence.
+delete_last_sentence	Can you lose the last sentence?
+bullet_list	Can you make that a bullet list?
+bullet_list	Turn that into bullet points.
+bullet_list	Please format those as bullets.
+bullet_list	Bullet those points, please.
+bullet_list	Put that in a bulleted list.
+bullet_list	Could you turn it into bullets?
+bullet_list	Make what I just said into bullet points.
+bullet_list	Bullet point that for me.
+numbered_list	Can you number those for me?
+numbered_list	Turn that into numbered steps.
+numbered_list	Please number those points.
+numbered_list	Put those in a numbered list, please.
+numbered_list	Make those numbered items.
+numbered_list	Could you put numbers on those?
+numbered_list	Turn what I just said into a numbered list.
+numbered_list	Give me numbered points for that.
+send	Can you send that off now?
+send	Please send the message.
+send	Go ahead and send it, thanks.
+send	Fire it off.
+send	Submit the message, please.
+send	Send this now.
+send	Post it.
+send	Okay, send the message now.
+clear	Can you clear the message box?
+clear	Start over with an empty message.
+clear	Please wipe the whole thing.
+clear	Delete the entire message.
+clear	Empty the message, please.
+clear	Clear the whole message.
+clear	Throw away the whole draft.
+clear	Reset the message, please.

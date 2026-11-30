@@ -71,7 +71,7 @@ STANDARD_CELLS = ["en_bi", "de_bi", "en_pin", "de_pin", "switch_bi", "mixed_novo
 PRODUCT_EXTRA = ["cleanon_en", "cleanon_de", "cleanon_switch", "cleanon_mixed_vocab"]
 
 # The 300-utterance sets, their degraded copies and the recorded voices (product model only).
-NOISY_VARIANTS = ["pink20", "pink10", "babble10", "quiet30", "clip12"]
+NOISY_VARIANTS = ["pink20", "pink10", "babble10", "quiet30", "clip12", "noiseonly"]
 for _lang in ("en", "de"):
     CELLS[f"{_lang}_large"] = (f"{_lang}-large", _lang, None, "off")
     PRODUCT_EXTRA.append(f"{_lang}_large")
@@ -349,6 +349,7 @@ def accuracy_cell(cli, model, cell, limit, writer):
            "anomaly_counts": agg["anomalies"], "failures": failures[:8]}
     ci = wer.bootstrap_wer(per_file)
     out["wer_ci95"] = list(ci) if ci else None
+    out["files_with_text"] = agg["files"] - agg["empty"]  # for the noise-only sets: false utterances
     out["punct"] = punct
     out["sentence_end_f1"] = wer.f1(punct["end_tp"], punct["end_fp"], punct["end_fn"])
     out["comma_f1"] = wer.f1(punct["comma_tp"], punct["comma_fp"], punct["comma_fn"])
