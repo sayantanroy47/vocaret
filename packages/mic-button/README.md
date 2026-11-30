@@ -19,7 +19,7 @@ Gallery: in this repository, `npm run playground:mic-button`, then open http://l
   mic.addEventListener('toggle', (e) => (e.detail.on ? dictation.start() : dictation.stop())); // on the element: it does not bubble
   dictation.onLevel = (l) => {
     mic.setLevel(l);                             // rms, peak, speechProb, bands; cheap, values are copied
-    if (l.state !== 'finished' && l.state !== 'cancelled') mic.state = l.state; // 'listening' | 'speech' | 'finalizing'
+    mic.state = l.state;                         // the engine's state as it is
   };
   dictation.onEvent = (e) => {
     if (e.kind === 'finished' || e.kind === 'cancelled') mic.state = 'idle';    // also: 'error', 'disabled'
@@ -225,7 +225,7 @@ r.destroy();
 
 Events: `toggle` (`MicToggleEvent`, a `CustomEvent<MicToggleDetail>`) on click, Space or Enter. It does **not** bubble: listen on the element. `detail.on` is `true` when the click asks to start (the state was `idle` or `error`) and `false` when it asks to stop (`listening`, `speech` or `finalizing`); `detail.state` is the state at click time. A disabled button fires nothing. `addEventListener('toggle', ...)` is typed on `VocaretMicElement`.
 
-Properties: `state`, `label` (aria-label, default "Dictate"), `labels` (localised strings, below), `disabled` (the attribute; `disabled="false"`, which React 18 writes for a false prop, counts as not disabled), `level` (same as `setLevel()`; `null` means silence), `options` (JS layer), `preset`, `size` and `theme` (the resolved values), `resolvedStyle` (the full resolved style), `variant` (always `'ribbon'`). Methods: `setLevel()`, `setOptions()`, `refreshTheme()`.
+Properties: `state` (`idle`, `listening`, `speech`, `finalizing`, `error`, `disabled`; the engine's `finished` and `cancelled` are taken too and show as `idle`), `label` (aria-label, default "Dictate"), `labels` (localised strings, below), `disabled` (the attribute; `disabled="false"`, which React 18 writes for a false prop, counts as not disabled), `level` (same as `setLevel()`; `null` means silence), `options` (JS layer), `preset`, `size` and `theme` (the resolved values), `resolvedStyle` (the full resolved style), `variant` (always `'ribbon'`). Methods: `setLevel()`, `setOptions()`, `refreshTheme()`.
 
 The inner button carries `aria-pressed` (listening/speech), `aria-busy` (finalizing) and a described-by status text for the current state. A separate polite live region announces the coarse transitions only: a take started, transcribing, back to idle, error. The `listening` <-> `speech` flips (every pause while dictating) and becoming `disabled` are not announced, and nothing is announced when the element first connects.
 

@@ -15,6 +15,8 @@ export function Ok() {
   return (
     <div>
       <vocaret-mic ref={ref} preset="glass" visual="bars" bar-count={8} accent="var(--brand)" size={40} state="speech" label="Dictate" />
+      {/* The engine's closing states are taken too (shown as idle). */}
+      <vocaret-mic state="finished" />
       <vocaret-mic
         key="second"
         className="mic"

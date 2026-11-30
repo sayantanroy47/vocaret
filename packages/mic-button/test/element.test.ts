@@ -189,6 +189,24 @@ describe('labels and announcements', () => {
 });
 
 describe('diagnostics', () => {
+  it("takes the engine's finished and cancelled as idle, without a warning", () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    defineVocaretMic();
+    const el = document.createElement('vocaret-mic') as VocaretMicElement;
+    document.body.append(el);
+    el.state = 'speech';
+    el.state = 'finished';
+    expect(el.state).toBe('idle');
+    expect(el.getAttribute('state')).toBe('idle');
+    expect(button(el).getAttribute('aria-pressed')).toBe('false');
+    el.state = 'listening';
+    el.setAttribute('state', 'cancelled');
+    expect(el.state).toBe('idle');
+    expect(button(el).getAttribute('aria-pressed')).toBe('false');
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   it('warns once for an unknown preset and an unknown state', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const el = mount({ preset: 'shiny' });

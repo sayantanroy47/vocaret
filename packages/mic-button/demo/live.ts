@@ -1,9 +1,8 @@
 import type { MicLevel } from '../src/index';
+import { approach, clamp } from '../src/motion';
 import { BAND_HZ } from './sim';
 
-const clamp = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const map = (db: number, lo: number, hi: number) => clamp((db - lo) / (hi - lo));
-const approach = (c: number, t: number, dt: number, tau: number) => c + (t - c) * (1 - Math.exp(-dt / tau));
 
 /**
  * Demo-only microphone source: Web Audio AnalyserNode -> the same 8 log
