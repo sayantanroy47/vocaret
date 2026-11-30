@@ -1,0 +1,154 @@
+new_line	New line.
+new_line	Newline.
+new_line	New line please.
+new_line	Next line.
+new_line	Start a new line.
+new_line	Start a new line please.
+new_line	Add a new line.
+new_line	Insert a new line.
+new_line	Line break.
+new_line	Hit enter.
+new_line	Can you start a new line.
+new_line	Go to a new line.
+new_line	Put this on a new line.
+new_line	Start a new line now please.
+new_paragraph	New paragraph.
+new_paragraph	Start a new paragraph.
+new_paragraph	New paragraph please.
+new_paragraph	Next paragraph.
+new_paragraph	Start a new paragraph please.
+new_paragraph	Add a new paragraph.
+new_paragraph	Insert a paragraph break.
+new_paragraph	Paragraph break.
+new_paragraph	Make a new paragraph.
+new_paragraph	Begin a new paragraph.
+new_paragraph	Can you start a new paragraph.
+new_paragraph	Put this in a new paragraph.
+new_paragraph	Open a new paragraph.
+new_paragraph	Start another paragraph.
+undo	Undo.
+undo	Undo that.
+undo	Undo last.
+undo	Take that back.
+undo	Take it back.
+undo	Scratch that.
+undo	Undo that please.
+undo	Undo the last thing I said.
+undo	Undo what I just said.
+undo	Take back what I just said.
+undo	Please undo that.
+undo	Undo that last bit.
+undo	Cancel that.
+undo	Ignore that last bit.
+replace	Replace cache with Redis.
+replace	Change cache to Redis.
+replace	Replace Monday with Tuesday.
+replace	Change Monday to Tuesday.
+replace	Swap staging for production.
+replace	Replace staging with production please.
+replace	Replace Bob with Alice.
+replace	Change Bob to Alice.
+replace	Replace use state with use reducer.
+replace	Swap use state for use reducer.
+replace	Can you replace Friday with Thursday.
+replace	Change the word colour to color.
+replace	Replace hello with hi there.
+replace	Swap Monday for Friday.
+delete	Delete basically.
+delete	Remove basically.
+delete	Delete the word urgent.
+delete	Remove the word urgent.
+delete	Delete the phrase by the way.
+delete	Remove the phrase by the way.
+delete	Delete the word um.
+delete	Take out the word honestly.
+delete	Delete the word actually.
+delete	Remove the word just.
+delete	Delete the phrase no worries.
+delete	Can you delete the word synergy.
+delete	Remove that word basically.
+delete	Delete the phrase kind regards.
+delete_last_word	Delete last word.
+delete_last_word	Delete the last word.
+delete_last_word	Remove last word.
+delete_last_word	Remove the last word.
+delete_last_word	Delete that word.
+delete_last_word	Please delete the last word.
+delete_last_word	Backspace one word.
+delete_last_word	Delete previous word.
+delete_last_word	Remove the previous word.
+delete_last_word	Delete the word before.
+delete_last_word	Can you delete the last word.
+delete_last_word	Take out the last word.
+delete_last_word	Erase last word.
+delete_last_word	Delete last word please.
+delete_last_sentence	Delete last sentence.
+delete_last_sentence	Delete the last sentence.
+delete_last_sentence	Remove last sentence.
+delete_last_sentence	Remove the last sentence.
+delete_last_sentence	Delete that sentence.
+delete_last_sentence	Delete the previous sentence.
+delete_last_sentence	Please delete the last sentence.
+delete_last_sentence	Delete the sentence before.
+delete_last_sentence	Remove the previous sentence please.
+delete_last_sentence	Delete that last sentence.
+delete_last_sentence	Scratch the last sentence.
+delete_last_sentence	Erase the last sentence.
+delete_last_sentence	Take out the last sentence.
+delete_last_sentence	Can you delete the last sentence.
+bullet_list	Bullet list.
+bullet_list	Bullet points.
+bullet_list	Make that a bullet list.
+bullet_list	Make this a bullet list.
+bullet_list	Turn that into a bullet list.
+bullet_list	Turn this into bullet points.
+bullet_list	Make it a bulleted list.
+bullet_list	Bullet that.
+bullet_list	Make those bullet points.
+bullet_list	Format that as a bullet list.
+bullet_list	Turn these into bullets.
+bullet_list	Can you make that a bullet list.
+bullet_list	Make a bullet list please.
+bullet_list	Bullet point that please.
+numbered_list	Numbered list.
+numbered_list	Numbered points.
+numbered_list	Make that a numbered list.
+numbered_list	Make this a numbered list.
+numbered_list	Turn that into a numbered list.
+numbered_list	Turn this into numbered points.
+numbered_list	Make it a numbered list.
+numbered_list	Number that.
+numbered_list	Make those numbered items.
+numbered_list	Format that as a numbered list.
+numbered_list	Turn these into a numbered list.
+numbered_list	Can you make that a numbered list.
+numbered_list	Make a numbered list please.
+numbered_list	Number those points please.
+send	Send.
+send	Send it.
+send	Send message.
+send	Send that.
+send	Send the message.
+send	Send it now.
+send	Please send it.
+send	Send this message please.
+send	Go ahead and send.
+send	Send the message now.
+send	Can you send it.
+send	Send it off.
+send	Submit the message.
+send	Post it.
+clear	Clear.
+clear	Clear message.
+clear	Clear all.
+clear	Clear everything.
+clear	Clear the message.
+clear	Start over.
+clear	Start again.
+clear	Wipe the message.
+clear	Wipe it all.
+clear	Clear the whole message.
+clear	Please clear everything.
+clear	Start from scratch.
+clear	Delete everything.
+clear	Clear it all and start again.

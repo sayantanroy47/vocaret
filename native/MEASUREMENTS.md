@@ -6,13 +6,183 @@ Windows 11, MSVC Release, AVX2 build) through the engine and `vocaret-cli`,
 so the numbers compare settings with each other; they are not a leaderboard.
 The test sets: 40 English and 40 German FLEURS clips, 20 clips that switch
 language ("switch"), and 36 synthetic German/English developer sentences
-spoken by a text-to-speech voice, each with its own vocabulary ("mixed").
+spoken by a text-to-speech voice, each with its own vocabulary ("mixed");
+the first section adds larger sets.
 WER is word error rate, lower is better. The summary of the recommended
 model is in [models/README.md](../models/README.md); the behaviour these
 numbers led to is described in [README.md](README.md).
 
 Parakeet Ultra is the recommended model and comes first. The Whisper
 sections are kept for comparison and for hosts that load a Whisper model.
+
+## Larger sets, poor recordings, punctuation, voice commands
+
+Engine 1.3.0, Ultra q6_k, default threads, `--cleanup off`, measured with the
+scripts in `bench/` ([bench/README.md](../bench/README.md) has the commands);
+the paragraphs marked *Since 1.3.0* measure the changes made after it on the
+same files. The sets: 300 FLEURS utterances per language ("large"), copies of
+100 of them degraded in five ways, noise alone, and 1,392 sentences of text
+for the voice commands. Every WER has the 95% interval that resampling its
+files gives.
+
+**What a set can tell.**
+
+| set | files | words | WER | 95% interval |
+|---|---|---|---|---|
+| en | 40 | 915 | 6.4 | 4.3 to 8.7 |
+| de | 40 | 868 | 5.0 | 2.9 to 7.3 |
+| switch | 20 | 882 | 6.5 | 4.5 to 8.3 |
+| mixed, no vocabulary | 36 | 517 | 19.3 | 14.4 to 24.9 |
+| mixed, vocabulary | 36 | 517 | 10.1 | 6.2 to 14.2 |
+| en-large | 300 | 6654 | 5.8 | 4.9 to 6.8 |
+| de-large | 300 | 6221 | 4.9 | 4.1 to 5.6 |
+
+On the 40-file sets one word is 0.1 point and the interval is two points
+either way, so differences such as 6.6 against 6.7 between the quantisations
+below are not differences. The vocabulary gain on the mixed set (19.3 to 10.1)
+is far outside its noise; 86.7% of the terms come out right against 44.6%
+without the vocabulary. To judge a change to the engine, run the large sets
+before and after and compare the runs file by file (`bench/compare.py`): the
+paired interval on 100 files is about half a point to a point either way (the
+table of poor recordings below). 28 of the 388 English word errors are a
+number written as digits against the reference's words ("2" for "two"), about
+0.4 point that is formatting, not hearing.
+
+**Punctuation and capitals.** F1 over the words output and reference share:
+
+| set | sentence ends | commas | capitals |
+|---|---|---|---|
+| en-large | 96.1 | 74.5 | 88.0 |
+| de-large | 95.3 | 89.4 | 98.1 |
+
+The English capital mismatches go both ways in equal number (55 words
+capitalised only in the reference, 55 only in the output), mostly title case
+of common nouns ("National Parks", "Yoga"); no systematic error. Noise and
+clipping leave these numbers where they are (within three points).
+
+**Poor recordings.** 100 files of each large set, WER and its difference to
+the same 100 clean files (paired, 95% interval; `bench/build_noisy.py`):
+
+| recording | en | difference | de | difference |
+|---|---|---|---|---|
+| clean | 4.6 | | 5.1 | |
+| fan noise 20 dB under the speech | 4.8 | +0.3 (-0.2 to +0.8) | 5.6 | +0.5 (-0.1 to +1.1) |
+| fan noise 10 dB under | 6.9 | +2.4 (+1.4 to +3.4) | 9.3 | +4.2 (+2.9 to +5.4) |
+| six people talking, 10 dB under | 6.3 | +1.7 (+0.9 to +2.6) | 7.6 | +2.5 (+1.4 to +3.6) |
+| clipped, loud samples 12 dB past full scale | 5.6 | +1.0 (+0.5 to +1.6) | 5.4 | +0.3 (-0.3 to +0.9) |
+| 30 dB quieter | 76.2 | 73 of 100 files empty | 9.4 | +4.3 (+1.9 to +7.1) |
+
+Moderate noise (20 dB) costs nothing measurable; heavy noise costs two to
+four points; hard clipping about one. A low input level is the one condition
+that fails outright, and it fails silently. The English FLEURS recordings are
+quiet to begin with (loud samples around -46 dBFS in the files that came back
+empty, -11 dBFS in the others; German around -15 dBFS). One utterance at
+falling levels, loud samples in dBFS (16-bit and float input behave the same):
+
+| level | built-in voice detection | `--vad off` |
+|---|---|---|
+| -43 (as recorded), -53 | whole sentence | whole sentence |
+| -63 | second half only | whole sentence |
+| -68 | nothing | whole sentence |
+| -73 and below | nothing | nothing |
+
+The recogniser reads speech 25 dB below the level at which the voice detector
+stops seeing it, so the text is lost before it is ever decoded, and the host
+gets no event that says why.
+
+*Since 1.3.0* Silero gets the input raised by up to 24 dB (`VadGain`, see
+[README.md](README.md)); the decoded audio is unchanged. The same files,
+paired against 1.3.0:
+
+| recording | en 1.3.0 | en now | difference | de 1.3.0 | de now | difference |
+|---|---|---|---|---|---|---|
+| clean (300 files) | 5.8 | 5.8 | 0.0 (-0.2 to +0.3) | 4.9 | 4.8 | 0.0 (-0.1 to +0.1) |
+| 30 dB quieter | 76.2 | 17.8 | -58.3 (-66.6 to -50.0) | 9.4 | 5.8 | -3.7 (-6.3 to -1.4) |
+| fan noise 10 dB under | 6.9 | 5.7 | -1.2 (-2.1 to -0.4) | 9.3 | 9.4 | +0.1 (-0.3 to +0.5) |
+| six people talking | 6.3 | 6.0 | -0.3 (-1.1 to +0.4) | 7.6 | 7.5 | -0.1 (-0.6 to +0.3) |
+| fan noise 20 dB under | 4.8 | 4.6 | -0.2 (-0.6 to +0.1) | 5.6 | 5.7 | +0.1 (-0.3 to +0.6) |
+| clipped | 5.6 | 5.6 | 0.0 | 5.4 | 5.4 | 0.0 |
+
+The quiet English files that came back empty now come back with text (2 of
+100 still empty: their loud samples were near -76 dBFS after the 30 dB, below
+where the recogniser itself reads anything). German at -30 dB is now within a
+point of clean. Clean speech, clipped speech and the other noises are
+unchanged. Noise alone (100 files per language, the length of the
+recordings: fan noise, hiss, mains hum or keyboard clicks at -70 to -30 dBFS)
+gives no text either way, 0 of 200 files.
+
+**Voice commands, decided on text** (`bench/run_commands.py`, sentences in
+`tests/corpus/`; the cleanup stage alone, so no recognition errors are
+involved). Sentences that are dictation:
+
+| sentences | lines | taken for a command | of those applied by a host | reformatted or altered |
+|---|---|---|---|---|
+| chat messages, en / de | 250 / 150 | 0 / 0 | 0 / 0 | 0 / 0 |
+| short replies, en / de | 30 / 24 | 5 / 4 | 1 / 1 | 1 / 0 |
+| instructions that use the commands' verbs, en / de | 200 / 120 | 43 / 29 | 11 / 0 | 3 / 0 |
+
+Ordinary chat never triggers a command. Instructions to an assistant or a
+colleague do, in a fifth of the cases, always as REPLACE or DELETE: "The
+timeout is too short. Change the timeout to thirty seconds." is reported as
+replacing "timeout" in the draft. A host applies such a command only when its
+target is in the draft, which was the case within the same utterance for 11
+of the 43 (the German count is a lower bound: the test looks for the exact
+target words, "den Timeout", where a host matches loosely). Among the short
+replies, "Never mind." and "Vergiss das." are taken for UNDO, and "Next line
+of the log, please." loses its first two words to the line-break rule.
+
+Commands as people phrase them, written without knowledge of the rules (14
+English and 10 German phrasings for each of the 11 commands):
+
+| | right | another command | dictated |
+|---|---|---|---|
+| en, 154 phrasings | 65 | 9 | 80 |
+| de, 110 phrasings | 23 | 5 | 82 |
+
+REPLACE and DELETE are understood in most phrasings (en 13 and 12 of 14).
+The fixed-phrase commands are understood only close to the documented words:
+new line 3 of 14, new paragraph 2, undo 3, send 5, clear 4. A polite or
+slightly longer form fails ("New line please." is dictated as "Please.",
+"Neue Zeile bitte." as "Bitte."; "Start a new line.", "Take that back.",
+"Go ahead and send." and "Start over." are dictated whole). German has no
+rule for deleting the last word or sentence (0 of 20), and "Mach das zu einer
+nummerierten Liste." gives a bulleted list.
+
+*Since 1.3.0* a `Replace` or `Delete` whose target starts with an article or
+a pronoun, or has "in the ..." inside it, is dictated; questions are never
+commands; "please" / "bitte" around a command are ignored; and the
+phrasings below are understood (details in [INTEGRATION.md](../INTEGRATION.md#voice-commands)).
+Two more sets were written afterwards by someone who saw neither the rules
+nor the sets above: 120 English and 80 German instructions, and 88 English and
+66 German phrasings told to avoid the usual forms ("New line.", "Send it.").
+
+| sentences | 1.3.0 | now |
+|---|---|---|
+| chat messages, en / de (400) | 0 commands | 0 |
+| short replies, en / de (54) | 9 | 2 ("Never mind.", "Vergiss das.": UNDO) |
+| instructions, first set (320) | 72 | 5 |
+| instructions, later set (200) | 35 | 0 |
+| phrasings, first set (264): right / wrong command | 88 / 14 | 224 / 0 |
+| phrasings, later set (154): right / wrong command | 6 / 3 | 80 / 0 |
+
+The later phrasings scored 35 of 154 with the first round of rules; a second
+round took patterns from them (other verbs for "delete the last word",
+"here" after a command, German infinitives such as "Das letzte Wort
+löschen."), so 80 is no longer a held-out figure. The five instructions
+still taken for commands are sentences that are just as natural as commands
+in a composer ("Start a new paragraph here.", "Mach das rückgängig bitte.",
+"Mach eine Aufzählung daraus."); three of them occur among the phrasings as
+well. What is still dictated: questions ("Can you start a new line?", about
+half of the remaining misses), phrasings that an agent could take as an
+instruction ("Start over.", "Go ahead and send.", "Use blue instead of
+red."), and rarer forms ("Drop down a line.", "Fire it off.").
+
+**Not measured yet.** Real voices at a laptop microphone: the sentences, a
+recorder and the scoring are in `bench/` (`voice_en`, `voice_de`), no
+recordings have been made. The playground captures the microphone with the
+browser's echo cancellation, noise suppression and automatic gain on; whether
+that helps or hurts recognition is unmeasured, and the recorder can record
+both ways for that comparison. Timings on laptop CPUs.
 
 ## Parakeet Ultra
 

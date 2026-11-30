@@ -59,6 +59,30 @@ private:
     std::vector<float> re_, im_;
 };
 
+// Level for the Silero VAD. Silero misses speech whose loud samples are
+// below about -60 dBFS (a far or badly set microphone), where the recogniser
+// still reads it. VadGain raises such input for the VAD only; the audio that
+// is decoded is not touched. The loudest recent sample is aimed at
+// -20 dBFS, with at most +24 dB. A frame's own peak counts before its gain is
+// chosen, so normal speech and clicks are never raised and nothing clips;
+// after loud input the gain comes back at 3 dB a second.
+class VadGain {
+public:
+    // out = x with the gain applied, frame by frame (n_frames * frame samples).
+    void apply(const float *x, int n_frames, int frame, float *out);
+    void reset() { ref_db_ = kStartDb; }
+    static bool enabled(); // VOCARET_VAD_GAIN=0 turns it off (measurements)
+
+    static constexpr float kTargetDb = -20.0f;
+    static constexpr float kMaxGainDb = 24.0f;
+    static constexpr float kDecayDbPerSecond = 3.0f;
+    // A session starts as if the input were quiet: the first loud frame sets the level.
+    static constexpr float kStartDb = kTargetDb - kMaxGainDb;
+
+private:
+    float ref_db_ = kStartDb; // loudest recent sample, decaying
+};
+
 // Holds the raw bytes of a ggml Silero model, shared by every session.
 struct SileroModelData {
     std::vector<uint8_t> bytes;

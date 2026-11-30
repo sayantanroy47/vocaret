@@ -57,9 +57,11 @@ def words(s):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=os.path.join(OUT_DIR, "report.md"))
+    ap.add_argument("--accuracy", default=os.path.join(OUT_DIR, "accuracy.jsonl"),
+                    help="accuracy records to report (default bench/out/accuracy.jsonl)")
     a = ap.parse_args()
 
-    acc = load(os.path.join(OUT_DIR, "accuracy.jsonl"))
+    acc = load(a.accuracy)
     spd = load(os.path.join(OUT_DIR, "speed.jsonl"))
     bat = load(os.path.join(OUT_DIR, "batch.jsonl"))
     mem = load(os.path.join(OUT_DIR, "memory.jsonl"))
@@ -102,8 +104,8 @@ def main():
     L.append("## Header")
     L.append("")
     L.append(f"- Engine build (`vocaret-cli info`): `{info.get('cli', 'n/a')}`")
-    L.append("- Date: 2026-11-27 (run timestamps in the jsonl files).")
-    L.append("- Hardware: Intel i7-9700K, 8 cores, 16 GB RAM, no GPU used (as stated in the run brief, not re-measured).")
+    L.append(f"- Date: {(info.get('accuracy') or 'n/a')[:10]} (run timestamps in the jsonl files).")
+    L.append("- Hardware: Intel i7-9700K, 8 cores, 16 GB RAM, no GPU used.")
     L.append("- Accuracy: default threads (no `--threads` flag; the engine default is all physical cores, 8 here). Built-in VAD (no `--vad-model`). Standard cells use `--cleanup off`; product cleanup-on cells use the default cleanup.")
     L.append("- Speed: `--threads 4` and default threads, realtime, partials on, `--cleanup off`, built-in VAD. Clips are the subset with 1.5 s digital silence appended. Runs alone on the machine.")
     L.append("- Batch decode: one 10.7 s EN clip passed 4 times in one invocation (`--no-partials --vad off --cleanup off`), 4 and 8 threads. Reported number = minimum decode_ms_total of the last 3 runs.")
@@ -191,6 +193,30 @@ def main():
                     examples.append(f"{name}: `{r['hyp'][:70]}` -> `{r2['hyp'][:70]}`")
         L.append(f"| {label} | {pct(off.get('wer'))}{mark(off)} | {pct(on.get('wer'))}{mark(on)} | {num(delta, 1) if delta is not None else '-'} | {changed} | {'; '.join(examples) or '-'} |")
     L.append("")
+
+    # Large sets, degraded copies and recorded voices: the cells an engine change is judged by.
+    extended = [c for c in sorted({k[1] for k in cells if k[0] == PRODUCT}) if c not in CELL_ORDER]
+    order = {"large": 0, "pink20": 1, "pink10": 2, "babble10": 3, "quiet30": 4, "clip12": 5}
+    extended.sort(key=lambda c: (c.startswith("voice"), order.get(c.split("_", 1)[-1], 9), c))
+    if extended:
+        L.append("## Product model: large sets, degraded audio, recorded voices")
+        L.append("")
+        L.append("WER with the 95% interval from resampling the files. Punctuation and capitals are F1 over the "
+                 "words both texts share. Degraded sets are copies of 100 files of the large set "
+                 "(bench/build_noisy.py); compare them with bench/compare.py, which pairs the files.")
+        L.append("")
+        L.append("| cell | files | WER | 95% interval | sentence-end F1 | comma F1 | capital F1 | term recall | commands right / expected | false commands |")
+        L.append("|---|---:|---:|---|---:|---:|---:|---:|---:|---:|")
+        for c in extended:
+            r = cells[(PRODUCT, c)]
+            ci = r.get("wer_ci95")
+            cmd = r.get("commands") or {}
+            L.append("| {c} | {f} | {w} | {ci} | {e} | {co} | {ca} | {t} | {cr} | {cf} |".format(
+                c=c, f=r.get("files"), w=wcell(r), ci=f"{pct(ci[0])} to {pct(ci[1])}" if ci else "-",
+                e=pct(r.get("sentence_end_f1")), co=pct(r.get("comma_f1")), ca=pct(r.get("capital_f1")),
+                t=pct(r.get("term_recall")), cr=f"{cmd['right']} / {cmd['expected']}" if cmd else "-",
+                cf=cmd.get("false", "-") if cmd else "-"))
+        L.append("")
 
     L.append("## Speed and latency (subset: 6 EN + 6 DE + 6 mixed, realtime, partials on, --cleanup off; clips + 1.5 s silence)")
     L.append("")

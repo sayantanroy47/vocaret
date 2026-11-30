@@ -1,0 +1,177 @@
+# Sentences to read aloud for the recorded-voice test set (bench/record.py, bench/build_voice.py).
+#
+#   <id> <kind> :: <what to say> :: <vocabulary terms, comma separated | the expected command>
+#
+# The language is the id's prefix. Kinds:
+#   plain       everyday chat sentences
+#   term, name  the third field lists the terms given to the engine as vocabulary and counted
+#               for recall, spelled as they should come out
+#   command     a voice command; the third field is the command the engine has to report
+#   repair      self-corrections, fillers and restarts the cleanup stage should resolve
+#   symbol      spoken symbols ("slash", "dot", "dash") that should come out as characters
+# The expected text of every line is what the cleanup stage makes of the sentence as written
+# here (vocaret-cli cleanup), so a perfect recognition scores zero errors.
+
+# ---------------------------------------------------------------- English
+en-p01 plain :: Can you take a look at the failing test before lunch?
+en-p02 plain :: I pushed the fix an hour ago and the build is green again.
+en-p03 plain :: Let me know when you have time to review my changes.
+en-p04 plain :: The meeting moved to the afternoon, so I will join a bit late.
+en-p05 plain :: I am not sure this approach will work for larger files.
+en-p06 plain :: Thanks for the quick reply, that solved the problem.
+en-p07 plain :: Please summarize what changed since last week.
+en-p08 plain :: We need to talk about the release plan tomorrow morning.
+en-p09 plain :: The page loads slowly on my laptop, but only on the first visit.
+en-p10 plain :: Could you explain why this function is called twice?
+en-p11 plain :: I think we should keep the old behaviour for now.
+en-p12 plain :: That sounds good, go ahead and merge it.
+en-p13 plain :: The customer asked for a refund and wants an answer today.
+en-p14 plain :: Write a short summary of the incident for the team.
+en-p15 plain :: It works on my machine, which is not a great sign.
+
+en-t01 term :: Deploy the new image with kubectl and watch the rollout. :: kubectl
+en-t02 term :: The useEffect hook runs twice in development mode. :: useEffect
+en-t03 term :: Store the sessions in Redis instead of the database. :: Redis
+en-t04 term :: We moved the user table from MySQL to Postgres last month. :: MySQL, Postgres
+en-t05 term :: Add a Dockerfile for local development. :: Dockerfile
+en-t06 term :: The pull request fails because ESLint reports an error. :: ESLint
+en-t07 term :: Please rebase the feature branch onto main before merging. :: rebase
+en-t08 term :: The API returns a JSON object with a nested array. :: API, JSON
+en-t09 term :: Use TypeScript generics so the function stays type safe. :: TypeScript
+en-t10 term :: The Kubernetes cluster ran out of memory during the load test. :: Kubernetes
+en-t11 term :: Set up OAuth so users can sign in with GitHub. :: OAuth, GitHub
+en-t12 term :: The webpack bundle is too large, try Vite instead. :: webpack, Vite
+en-t13 term :: Add an index on that column in PostgreSQL. :: PostgreSQL
+en-t14 term :: The CI pipeline runs pytest and then uploads the coverage report. :: CI, pytest
+en-t15 term :: The GraphQL resolver makes a query per row, which is slow. :: GraphQL
+en-t16 term :: We cache the response in memcached for a few minutes. :: memcached
+en-t17 term :: Upgrade Node to the latest version and reinstall the packages with pnpm. :: Node, pnpm
+en-t18 term :: The nginx config needs a longer proxy timeout. :: nginx
+en-t19 term :: Check the Grafana dashboard for the error rate after the deploy. :: Grafana
+en-t20 term :: The Terraform plan wants to destroy the S3 bucket. :: Terraform, S3
+en-t21 term :: Call useState inside the component, not inside the loop. :: useState
+en-t22 term :: The Rust crate does not compile on Windows because of a missing feature flag. :: Rust
+en-t23 term :: Run the migration with Alembic and check the SQLAlchemy models. :: Alembic, SQLAlchemy
+en-t24 term :: The WebSocket connection drops when the laptop goes to sleep. :: WebSocket
+en-t25 term :: We should add a Prometheus alert for high latency. :: Prometheus
+en-t26 term :: The Tauri app bundles the engine as a sidecar. :: Tauri
+en-t27 term :: Make the endpoint idempotent so retries are safe. :: idempotent
+en-t28 term :: The Kafka consumer is lagging behind by a lot of messages. :: Kafka
+en-t29 term :: Add a README section about the environment variables. :: README
+en-t30 term :: The Next.js page uses server side rendering for the first load. :: Next.js
+en-t31 term :: Mock the fetch call with Vitest so the test does not hit the network. :: Vitest
+en-t32 term :: The regex is too greedy and matches the whole line. :: regex
+en-t33 term :: The SQLite file is locked by another process. :: SQLite
+en-t34 term :: Enable CORS on the staging server for the new frontend. :: CORS
+en-t35 term :: The Redux store keeps the selected tab between reloads. :: Redux
+
+en-n01 name :: Ask Priya whether the design review is still on Thursday. :: Priya
+en-n02 name :: Forward the contract to Matthias Becker in legal. :: Matthias Becker
+en-n03 name :: Nguyen will take over the on call shift from Aoife. :: Nguyen, Aoife
+en-n04 name :: The invoice goes to Acme Robotics, not to Initech. :: Acme Robotics, Initech
+en-n05 name :: Loop in Siobhan and Rajesh before we change the schedule. :: Siobhan, Rajesh
+en-n06 name :: Zofia found the bug in the payment service. :: Zofia
+en-n07 name :: Send the notes to Jürgen and copy Chloe. :: Jürgen, Chloe
+en-n08 name :: Our contact at Contoso is Thabo Nkosi. :: Contoso, Thabo Nkosi
+en-n09 name :: Xiaoming finished the migration with help from Ingrid. :: Xiaoming, Ingrid
+en-n10 name :: The demo for Northwind is on Monday with Alejandro. :: Northwind, Alejandro
+
+en-c01 command :: New line. :: new_line
+en-c02 command :: First we fix the tests. New line. :: new_line
+en-c03 command :: New paragraph. :: new_paragraph
+en-c04 command :: That covers the backend. New paragraph. :: new_paragraph
+en-c05 command :: Scratch that. :: undo
+en-c06 command :: Undo that. :: undo
+en-c07 command :: Replace cache with Redis. :: replace
+en-c08 command :: Use the cache for sessions. Replace cache with Redis. :: replace
+en-c09 command :: Delete the word quickly. :: delete
+en-c10 command :: We should quickly review the pull request. Delete the word quickly. :: delete
+en-c11 command :: Delete the last word. :: delete_last_word
+en-c12 command :: The build is green again today. Delete the last word. :: delete_last_word
+en-c13 command :: Delete the last sentence. :: delete_last_sentence
+en-c14 command :: I will check the logs. Remove the last sentence. :: delete_last_sentence
+en-c15 command :: Make that a list. :: bullet_list
+en-c16 command :: Run the tests, update the changelog and ping the team. Make that a bulleted list. :: bullet_list
+en-c17 command :: Make that a numbered list. :: numbered_list
+en-c18 command :: Check the logs, restart the service and watch the dashboard. Make that a numbered list. :: numbered_list
+en-c19 command :: Send it. :: send
+en-c20 command :: Looks good to me. Send it. :: send
+en-c21 command :: Clear everything. :: clear
+en-c22 command :: Clear the draft. :: clear
+
+en-r01 repair :: Meet on Tuesday, no wait, on Wednesday.
+en-r02 repair :: Move the data to Redis, no wait, actually Postgres.
+en-r03 repair :: Ask Bob, no wait, Alice Smith.
+en-r04 repair :: We ship on Friday, I mean Monday.
+en-r05 repair :: Deploy to staging, no sorry, production.
+en-r06 repair :: The owner is Tom, or rather Jerry.
+en-r07 repair :: Send the report to Anna, sorry, to Maria.
+en-r08 repair :: Um, I think we should, uh, wait for the review.
+en-r09 repair :: We should we should merge it today.
+en-r10 repair :: The report is, um, almost done.
+
+en-s01 symbol :: Open source slash app dot tsx.
+en-s02 symbol :: Run npm test dash dash watch.
+en-s03 symbol :: Type slash compact.
+en-s04 symbol :: Edit the file config dot yaml.
+en-s05 symbol :: Change into tilde slash projects slash demo.
+en-s06 symbol :: Use the flag dash m for the message.
+en-s07 symbol :: The file is called user underscore service dot py.
+en-s08 symbol :: Run ls minus la.
+
+# ----------------------------------------------------------------- German
+de-p01 plain :: Kannst du dir den fehlgeschlagenen Test vor dem Mittagessen ansehen?
+de-p02 plain :: Ich habe den Fix vor einer Stunde gepusht und der Build ist wieder grün.
+de-p03 plain :: Sag mir Bescheid, wenn du Zeit für ein Review hast.
+de-p04 plain :: Das Meeting wurde auf den Nachmittag verschoben, ich komme etwas später.
+de-p05 plain :: Ich bin nicht sicher, ob dieser Ansatz bei größeren Dateien funktioniert.
+de-p06 plain :: Danke für die schnelle Antwort, das hat das Problem gelöst.
+de-p07 plain :: Wir müssen morgen früh über den Release Plan sprechen.
+de-p08 plain :: Schreib bitte eine kurze Zusammenfassung des Vorfalls für das Team.
+
+de-t01 term :: Deploye das neue Image mit kubectl und beobachte den Rollout. :: kubectl
+de-t02 term :: Der useEffect Hook läuft im Entwicklungsmodus zweimal. :: useEffect
+de-t03 term :: Speichere die Sessions in Redis statt in der Datenbank. :: Redis
+de-t04 term :: Der Pull Request schlägt fehl, weil ESLint einen Fehler meldet. :: Pull Request, ESLint
+de-t05 term :: Die API liefert ein JSON Objekt mit einem verschachtelten Array. :: API, JSON
+de-t06 term :: Der Kubernetes Cluster hatte beim Lasttest zu wenig Speicher. :: Kubernetes
+de-t07 term :: Richte OAuth ein, damit sich Nutzer mit GitHub anmelden können. :: OAuth, GitHub
+de-t08 term :: Die CI Pipeline führt pytest aus und lädt den Coverage Report hoch. :: CI, pytest
+de-t09 term :: Wir cachen die Antwort ein paar Minuten lang in memcached. :: memcached
+de-t10 term :: Die nginx Konfiguration braucht einen längeren Proxy Timeout. :: nginx
+de-t11 term :: Prüfe nach dem Deployment das Grafana Dashboard. :: Deployment, Grafana
+de-t12 term :: Der Terraform Plan will den S3 Bucket löschen. :: Terraform, S3
+de-t13 term :: Rufe useState in der Komponente auf, nicht in der Schleife. :: useState
+de-t14 term :: Die WebSocket Verbindung bricht ab, wenn der Laptop schläft. :: WebSocket
+de-t15 term :: Der Kafka Consumer hängt viele Nachrichten hinterher. :: Kafka
+de-t16 term :: Bitte mach einen Rebase auf main, bevor du mergst. :: Rebase
+de-t17 term :: Nutze TypeScript Generics, damit die Funktion typsicher bleibt. :: TypeScript
+de-t18 term :: Die SQLite Datei ist von einem anderen Prozess gesperrt. :: SQLite
+
+de-n01 name :: Frag Priya, ob das Design Review am Donnerstag noch stattfindet. :: Priya
+de-n02 name :: Leite den Vertrag an Matthias Becker in der Rechtsabteilung weiter. :: Matthias Becker
+de-n03 name :: Die Rechnung geht an Acme Robotics, nicht an Initech. :: Acme Robotics, Initech
+de-n04 name :: Nimm Siobhan und Rajesh in die Mail auf. :: Siobhan, Rajesh
+de-n05 name :: Unsere Ansprechpartnerin bei Contoso ist Zofia Kowalska. :: Contoso, Zofia Kowalska
+
+de-c01 command :: Neue Zeile. :: new_line
+de-c02 command :: Neuer Absatz. :: new_paragraph
+de-c03 command :: Streich das. :: undo
+de-c04 command :: Ersetze Redis durch Postgres. :: replace
+de-c05 command :: Wir nutzen Redis für die Sitzungen. Ersetze Redis durch Postgres. :: replace
+de-c06 command :: Lösche Redis. :: delete
+de-c07 command :: Mach daraus eine Liste. :: bullet_list
+de-c08 command :: Mach daraus eine nummerierte Liste. :: numbered_list
+de-c09 command :: Abschicken. :: send
+de-c10 command :: Das passt so. Abschicken. :: send
+de-c11 command :: Lösche alles. :: clear
+
+de-r01 repair :: Wir treffen uns am Dienstag, nein warte, am Mittwoch.
+de-r02 repair :: Schick es an Tom, oder besser an Anna.
+de-r03 repair :: Das Deployment geht nach Staging, nein sorry, Produktion.
+de-r04 repair :: Äh, ich glaube, wir sollten, ähm, noch warten.
+de-r05 repair :: Der Termin ist am Montag, ich meine am Freitag.
+
+de-s01 symbol :: Öffne die Datei source slash app dot tsx.
+de-s02 symbol :: Starte npm test dash dash watch.
+de-s03 symbol :: Öffne config dot yaml.

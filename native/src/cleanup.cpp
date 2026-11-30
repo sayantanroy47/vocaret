@@ -509,8 +509,14 @@ const Sym *symbol_of(const std::string &norm) {
 }
 bool is_symbol_word(const std::string &norm) { return symbol_of(norm) != nullptr; }
 
-// Words a path or name never glues onto: "run /compact", not "run/compact".
-bool no_glue_left(const std::string &n) {
+// Words a path or name never glues onto: "run /compact", not "run/compact";
+// "Tippe /compact", not "Tippe/compact".
+bool no_glue_left(const std::string &n, const std::string &lang) {
+    static const std::set<std::string> de = {
+        "tippe", "tipp", "öffne", "öffnen", "starte", "starten", "führe", "schreibe", "schreib", "nutze",
+        "verwende", "lautet", "heißt", "ist", "sind", "datei", "ordner", "befehl", "pfad", "verzeichnis",
+        "kommando", "gib", "eingeben", "aus", "mit", "und", "oder", "dann", "mal", "nach", "im", "lies", "lade"};
+    if (lang == "de" && (de.count(n) > 0 || no_comma_after(n, "de"))) return true;
     static const std::set<std::string> s = {
         "open", "type", "call", "invoke", "edit", "create", "rename", "import", "export", "install", "uninstall",
         "say", "hit", "enter", "press", "cd", "ls", "cat", "npm", "npx", "pnpm", "yarn", "git", "cargo", "pip",
@@ -523,7 +529,7 @@ bool no_glue_left(const std::string &n) {
 
 bool sym_word(const Tok &x) { return !(x.w.flags & kVocabFlag) && x.lead.empty() && symbol_of(x.norm); }
 
-void rule_spoken_symbols(std::vector<Tok> &t) {
+void rule_spoken_symbols(std::vector<Tok> &t, const std::string &lang) {
     std::vector<int> k;
     for (int i = 0; i < static_cast<int>(t.size()); ++i)
         if (!t[static_cast<size_t>(i)].removed) k.push_back(i);
@@ -574,7 +580,7 @@ void rule_spoken_symbols(std::vector<Tok> &t) {
             continue;
         }
         const bool left_ok =
-            left && !left->core.empty() && left->trail.empty() && !no_glue_left(left->norm) && !symbol_of(left->norm);
+            left && !left->core.empty() && left->trail.empty() && !no_glue_left(left->norm, lang) && !symbol_of(left->norm);
         bool glue_left = left_ok;
         if (mode == SymMode::Flag) glue_left = false;
         else if (mode == SymMode::Dash) glue_left = left_ok && chars.size() == 1 && right.core.size() > 1;
@@ -851,7 +857,7 @@ void rule_hygiene(std::vector<Tok> &t, bool first_was_cap) {
 
 struct CommandMatch {
     uint32_t kind = 0;
-    std::vector<size_t> target, replacement; // positions in the sentence
+    std::vector<size_t> target, replacement; // positions in the matched words
 };
 
 bool seq_is(const std::vector<std::string> &w, std::initializer_list<const char *> p) {
@@ -861,10 +867,151 @@ bool seq_is(const std::vector<std::string> &w, std::initializer_list<const char 
         if (w[i++] != x) return false;
     return true;
 }
+bool seq_in(const std::vector<std::string> &w, std::initializer_list<std::initializer_list<const char *>> ps) {
+    for (const auto &p : ps)
+        if (seq_is(w, p)) return true;
+    return false;
+}
 bool any_of_words(const std::string &w, std::initializer_list<const char *> p) {
     for (const char *x : p)
         if (w == x) return true;
     return false;
+}
+bool contains_any(const std::vector<std::string> &w, std::initializer_list<const char *> p) {
+    for (const auto &x : w)
+        if (any_of_words(x, p)) return true;
+    return false;
+}
+std::vector<std::string> words_from(const std::vector<std::string> &w, size_t from) {
+    return std::vector<std::string>(w.begin() + static_cast<std::ptrdiff_t>(std::min(from, w.size())), w.end());
+}
+
+// Politeness around a command ("Please send it.", "New line, please.",
+// "Lösch bitte einfach das letzte Wort."): the positions of the words that remain.
+std::vector<size_t> command_words(const std::vector<std::string> &w, const std::string &lang) {
+    std::vector<size_t> all(w.size());
+    for (size_t i = 0; i < w.size(); ++i) all[i] = i;
+    if (lang == "de") {
+        std::vector<size_t> out;
+        for (size_t i : all)
+            if (!any_of_words(w[i], {"bitte", "mal", "einfach", "jetzt", "hier", "danke"})) out.push_back(i);
+        return out.empty() ? all : out;
+    }
+    size_t b = 0, e = w.size();
+    while (b < e && w[b] == "please") ++b;
+    while (e > b) {
+        if (any_of_words(w[e - 1], {"please", "thanks", "now", "here"})) --e;
+        else if (e - b >= 2 && ((w[e - 2] == "thank" && w[e - 1] == "you") || (w[e - 2] == "for" && w[e - 1] == "me"))) e -= 2;
+        else break;
+    }
+    if (b >= e) return all;
+    return std::vector<size_t>(all.begin() + static_cast<std::ptrdiff_t>(b), all.begin() + static_cast<std::ptrdiff_t>(e));
+}
+
+// Replace and Delete name the words to change: "Replace cache with Redis",
+// "Delete the word basically". A target that starts with an article or a
+// pronoun names a thing instead ("Change the timeout to thirty seconds",
+// "Remove it from the list", "Lösche die alten Logs"), and so does one with
+// "in the ..." inside it: that is an instruction to whoever reads the
+// message, and it is dictated as said.
+bool determiner(const std::string &n, const std::string &lang) {
+    static const std::set<std::string> en = {"the", "a", "an", "this", "that", "these", "those", "my", "our",
+                                             "your", "their", "his", "her", "its", "all", "some", "every", "each",
+                                             "any", "it", "them", "him", "everything", "something", "anything"};
+    static const std::set<std::string> de = {"der", "die", "das", "den", "dem", "des", "ein", "eine", "einen",
+                                             "einem", "einer", "eines", "dieser", "diese", "dieses", "diesen",
+                                             "diesem", "mein", "meine", "meinen", "unser", "unsere", "unseren",
+                                             "alle", "alles", "es", "ihn", "sie", "ihm", "ihnen"};
+    return (lang == "de" ? de : en).count(n) > 0;
+}
+bool preposition(const std::string &n, const std::string &lang) {
+    static const std::set<std::string> en = {"in", "on", "at", "for", "from", "to", "of", "with", "into", "onto",
+                                             "inside", "under", "over", "across", "by", "about", "after",
+                                             "before", "between", "without"};
+    static const std::set<std::string> de = {"in", "auf", "für", "von", "mit", "aus", "bei", "nach", "an", "zu",
+                                             "über", "unter", "vor", "durch", "gegen", "ohne", "hinter",
+                                             "neben", "zwischen"};
+    return (lang == "de" ? de : en).count(n) > 0;
+}
+// "im", "zum", ...: a preposition and an article in one word.
+bool contracted_preposition_de(const std::string &n) {
+    static const std::set<std::string> s = {"im", "am", "zum", "zur", "beim", "vom", "ins", "ans", "aufs", "fürs", "ums"};
+    return s.count(n) > 0;
+}
+// "the word X", "das Wort X": the words after it are quoted.
+bool quote_marker(const std::string &n, const std::string &lang) {
+    if (lang == "de") return any_of_words(n, {"wort", "wörter", "phrase", "begriff", "satzteil", "wendung", "ausdruck"});
+    return any_of_words(n, {"word", "words", "phrase", "term"});
+}
+
+// Moves `from` past "the word" / "das Wort"; true when the words were quoted that way.
+bool skip_quote(const std::vector<std::string> &w, size_t &from, size_t end, const std::string &lang) {
+    size_t f = from;
+    const bool article = lang == "de" ? any_of_words(w[f], {"das", "die", "den", "dem"})
+                                      : any_of_words(w[f], {"the", "that"});
+    if (f + 1 < end && article && quote_marker(w[f + 1], lang)) ++f;
+    if (f + 1 < end && quote_marker(w[f], lang)) {
+        from = f + 1;
+        return true;
+    }
+    return false;
+}
+
+// [b, e) reads as words to find or to write: short, no "in the ..." inside,
+// and a target does not start with an article or a pronoun.
+bool literal_span(const std::vector<std::string> &w, size_t b, size_t e, const std::string &lang, bool target) {
+    if (b >= e || e - b > (target ? 4u : 5u)) return false;
+    if (target && determiner(w[b], lang)) return false;
+    for (size_t i = b; i < e; ++i) {
+        if (lang == "de" && contracted_preposition_de(w[i])) return false;
+        if (i + 1 < e && preposition(w[i], lang) && determiner(w[i + 1], lang)) return false;
+    }
+    return true;
+}
+
+// Length of the delete verb at the start ("delete", "take out"; "lösche"), 0 if none.
+size_t delete_verb(const std::vector<std::string> &w, const std::string &lang) {
+    if (w.empty()) return 0;
+    if (lang == "de") return any_of_words(w[0], {"lösche", "lösch", "entferne", "entfern", "streiche", "streich"}) ? 1 : 0;
+    if (any_of_words(w[0], {"delete", "remove", "erase"})) return 1;
+    if (w.size() >= 2 && w[0] == "take" && w[1] == "out") return 2;
+    return 0;
+}
+
+// "Delete the last word", "Remove the previous sentence", "Delete that word",
+// "Delete the word before"; "Lösch das letzte Wort", "Entferne den Satz
+// davor", "Nimm den letzten Satz weg". `unit` is "word"/"sentence" or "wort"/"satz".
+bool delete_last(const std::vector<std::string> &w, const std::string &lang, const std::string &unit) {
+    const bool de = lang == "de";
+    const size_t n = w.size();
+    std::vector<std::string> r;
+    if (const size_t v = delete_verb(w, lang)) r = words_from(w, v);
+    else if (!de && n >= 2 && any_of_words(w[0], {"scratch", "drop", "cut", "lose"})) r = words_from(w, 1);
+    else if (!de && n >= 3 && w[0] == "take" && w[1] == "off") r = words_from(w, 2);
+    else if (!de && n >= 4 && w[0] == "get" && w[1] == "rid" && w[2] == "of") r = words_from(w, 3);
+    // "Nimm den letzten Satz weg", "Lass das letzte Wort weg", "Nimm das letzte Wort raus"
+    else if (de && n >= 3 && any_of_words(w[0], {"nimm", "lass"}) && any_of_words(w.back(), {"weg", "raus"}))
+        r.assign(w.begin() + 1, w.end() - 1);
+    // "Das letzte Wort löschen"
+    else if (de && n >= 2 && any_of_words(w.back(), {"löschen", "entfernen", "streichen", "rausnehmen", "weglassen"}))
+        r.assign(w.begin(), w.end() - 1);
+    if (r.empty()) return false;
+    if (de ? (seq_is(r, {"das", "wort", "davor"}) && unit == "wort") || (seq_is(r, {"den", "satz", "davor"}) && unit == "satz")
+           : seq_is(r, {"the", unit.c_str(), "before"}) || seq_is(r, {unit.c_str(), "before"}) ||
+                 seq_is(r, {"the", unit.c_str(), "at", "the", "end"}) || seq_is(r, {"the", unit.c_str(), "i", "just", "said"}))
+        return true;
+    if (r.size() < 2 || r.size() > 4 || r.back() != unit) return false;
+    bool pointer = false;
+    for (size_t i = 0; i + 1 < r.size(); ++i) {
+        const std::string &x = r[i];
+        const bool point = de ? any_of_words(x, {"letzte", "letzten", "vorherige", "vorherigen", "vorige", "vorigen",
+                                                 "allerletzte", "allerletzten", "diesen", "dieses", "diese"})
+                              : any_of_words(x, {"last", "previous", "that", "this", "final", "recent"});
+        const bool filler = de ? any_of_words(x, {"das", "den", "die"}) : any_of_words(x, {"the", "very", "most", "whole"});
+        if (!point && !filler) return false;
+        pointer = pointer || point;
+    }
+    return pointer;
 }
 
 CommandMatch match_command(const std::vector<std::string> &w, const std::string &lang) {
@@ -875,90 +1022,181 @@ CommandMatch match_command(const std::vector<std::string> &w, const std::string 
         m.kind = k;
         return m;
     };
+    // Replace X with Y / Delete X, with the checks that tell edits from instructions.
+    auto replace_at = [&](size_t i, size_t end) {
+        size_t from = 1;
+        const bool quoted = skip_quote(w, from, i, lang);
+        if (from >= i) return m;
+        if (!quoted && (!literal_span(w, from, i, lang, true) || !literal_span(w, i + 1, end, lang, false))) return m;
+        for (size_t k = from; k < i; ++k) m.target.push_back(k);
+        for (size_t k = i + 1; k < end; ++k) m.replacement.push_back(k);
+        return set(VOCARET_COMMAND_REPLACE);
+    };
+    auto delete_words = [&](size_t verb) {
+        size_t from = verb;
+        const bool quoted = skip_quote(w, from, n, lang);
+        if (from >= n || (!quoted && !literal_span(w, from, n, lang, true))) return m;
+        for (size_t k = from; k < n; ++k) m.target.push_back(k);
+        return set(VOCARET_COMMAND_DELETE);
+    };
+
     if (lang == "de") {
-        if (seq_is(w, {"neue", "zeile"}) || seq_is(w, {"nächste", "zeile"})) return set(VOCARET_COMMAND_NEW_LINE);
-        if (seq_is(w, {"neuer", "absatz"})) return set(VOCARET_COMMAND_NEW_PARAGRAPH);
-        if (seq_is(w, {"rückgängig"}) || seq_is(w, {"vergiss", "das"}) || seq_is(w, {"streich", "das"}) ||
-            seq_is(w, {"lösch", "das"}) || seq_is(w, {"lösche", "das"}))
+        if (seq_in(w, {{"neue", "zeile"}, {"nächste", "zeile"}, {"zeilenumbruch"}, {"neue", "zeile", "beginnen"},
+                       {"neue", "zeile", "anfangen"}, {"beginne", "eine", "neue", "zeile"},
+                       {"mach", "eine", "neue", "zeile"}, {"füge", "eine", "neue", "zeile", "ein"},
+                       {"zeilenumbruch", "einfügen"}, {"einen", "zeilenumbruch", "einfügen"},
+                       {"geh", "in", "die", "nächste", "zeile"}}))
+            return set(VOCARET_COMMAND_NEW_LINE);
+        if (seq_in(w, {{"neuer", "absatz"}, {"nächster", "absatz"}, {"absatzumbruch"}, {"neuen", "absatz", "beginnen"},
+                       {"beginne", "einen", "neuen", "absatz"}, {"mach", "einen", "neuen", "absatz"},
+                       {"füge", "einen", "neuen", "absatz", "ein"}, {"absatz", "einfügen"}, {"absatzwechsel"},
+                       {"ein", "neuer", "absatz"}, {"mach", "einen", "absatz"}, {"fang", "einen", "neuen", "absatz", "an"},
+                       {"beginn", "einen", "neuen", "absatz"}}))
+            return set(VOCARET_COMMAND_NEW_PARAGRAPH);
+        if (seq_in(w, {{"rückgängig"}, {"rückgängig", "machen"}, {"mach", "das", "rückgängig"},
+                       {"mache", "das", "rückgängig"}, {"das", "rückgängig", "machen"}, {"vergiss", "das"},
+                       {"streich", "das"}, {"streiche", "das"}, {"lösch", "das"}, {"lösche", "das"},
+                       {"nimm", "das", "zurück"}, {"nimm", "das", "gesagte", "zurück"}, {"das", "zurücknehmen"},
+                       {"mach", "das", "letzte", "rückgängig"}, {"mach", "das", "gesagte", "rückgängig"},
+                       {"vergiss", "was", "ich", "gerade", "gesagt", "habe"}}))
             return set(VOCARET_COMMAND_UNDO);
-        if (seq_is(w, {"abschicken"}) || seq_is(w, {"absenden"}) || seq_is(w, {"senden"}) ||
-            seq_is(w, {"schick", "es", "ab"}) || seq_is(w, {"schicke", "es", "ab"}))
+        if (seq_in(w, {{"abschicken"}, {"absenden"}, {"senden"}, {"schick", "es", "ab"}, {"schicke", "es", "ab"},
+                       {"schick", "das", "ab"}, {"schicke", "das", "ab"}, {"sende", "es", "ab"}, {"sende", "das", "ab"},
+                       {"schick", "die", "nachricht", "ab"}, {"schicke", "die", "nachricht", "ab"},
+                       {"sende", "die", "nachricht"}, {"nachricht", "absenden"}, {"nachricht", "senden"},
+                       {"nachricht", "abschicken"}, {"verschick", "das"}, {"verschicke", "das"}, {"verschick", "es"},
+                       {"verschicke", "es"}}))
             return set(VOCARET_COMMAND_SEND);
-        if (seq_is(w, {"lösche", "alles"}) || seq_is(w, {"alles", "löschen"})) return set(VOCARET_COMMAND_CLEAR);
-        if ((w[0] == "mach" || w[0] == "mache") && (w.back() == "liste" || w.back() == "aufzählung"))
-            return set(n >= 2 && w[n - 2] == "nummerierte" ? VOCARET_COMMAND_NUMBERED_LIST : VOCARET_COMMAND_BULLET_LIST);
-        if ((w[0] == "ersetze" || w[0] == "ändere") && n >= 4) {
-            const bool ersetze = w[0] == "ersetze";
-            for (size_t i = 2; i + 1 < n; ++i)
-                if (ersetze ? any_of_words(w[i], {"durch", "mit"}) : any_of_words(w[i], {"zu", "in"})) {
-                    for (size_t k = 1; k < i; ++k) m.target.push_back(k);
-                    for (size_t k = i + 1; k < n; ++k) m.replacement.push_back(k);
-                    return set(VOCARET_COMMAND_REPLACE);
-                }
+        if (seq_in(w, {{"lösche", "alles"}, {"lösch", "alles"}, {"alles", "löschen"}, {"nachricht", "löschen"},
+                       {"lösch", "die", "ganze", "nachricht"}, {"lösche", "die", "ganze", "nachricht"},
+                       {"alles", "leeren"}, {"nachricht", "leeren"}, {"die", "nachricht", "leeren"},
+                       {"leer", "das", "ganze", "feld"}, {"leere", "das", "ganze", "feld"}, {"leer", "die", "nachricht"},
+                       {"leere", "die", "nachricht"}, {"verwirf", "den", "entwurf"}, {"verwirf", "den", "ganzen", "entwurf"}}))
+            return set(VOCARET_COMMAND_CLEAR);
+        if (delete_last(w, lang, "wort")) return set(VOCARET_COMMAND_DELETE_LAST_WORD);
+        if (delete_last(w, lang, "satz")) return set(VOCARET_COMMAND_DELETE_LAST_SENTENCE);
+        // "Mach daraus eine (nummerierte) Liste", "Mach eine Aufzählung daraus",
+        // "Wandle das in eine Aufzählung um", "Nummeriere das".
+        auto list_word = [](const std::string &x) {
+            return any_of_words(x, {"liste", "aufzählung", "aufzählungsliste", "stichpunkte", "stichpunkten",
+                                    "stichpunktliste", "nummerierung"});
+        };
+        bool numbered = false, listy = false;
+        for (const auto &x : w) {
+            numbered = numbered || x.compare(0, 6, "nummer") == 0;
+            listy = listy || list_word(x);
         }
-        if ((w[0] == "lösche" || w[0] == "entferne") && n >= 2 && n <= 6) {
-            for (size_t k = 1; k < n; ++k) m.target.push_back(k);
-            return set(VOCARET_COMMAND_DELETE);
+        const uint32_t list = numbered ? VOCARET_COMMAND_NUMBERED_LIST : VOCARET_COMMAND_BULLET_LIST;
+        if (seq_in(w, {{"aufzählung"}, {"stichpunkte"}, {"nummerierte", "liste"}, {"nummerierung"}})) return set(list);
+        auto daraus = [](const std::string &x) { return x == "daraus" || x == "draus"; };
+        auto pointer_de = [](const std::string &x) { return any_of_words(x, {"das", "dies", "es"}); };
+        if (any_of_words(w[0], {"mach", "mache"}) && n <= 7 &&
+            (list_word(w.back()) || (n >= 2 && daraus(w.back()) && list_word(w[n - 2]))))
+            return set(list);
+        // "Wandle das in eine Aufzählung um", "Setz das in eine Liste um"; "Wandle sie ..." names a thing.
+        if (any_of_words(w[0], {"wandle", "verwandle", "setz", "setze"}) && n >= 3 && n <= 7 && pointer_de(w[1]) &&
+            w.back() == "um" && listy)
+            return set(list);
+        // "Formatier das als Aufzählung", "Als Stichpunkte formatieren"
+        if (any_of_words(w[0], {"formatier", "formatiere"}) && n >= 3 && n <= 6 && pointer_de(w[1]) && w[2] == "als" && listy)
+            return set(list);
+        if (n >= 2 && n <= 4 && w[0] == "als" && any_of_words(w.back(), {"formatieren", "formatiert"}) && listy)
+            return set(list);
+        if (n >= 3 && n <= 5 && w.back() == "machen" && daraus(w[n - 2]) && listy) return set(list);
+        if (any_of_words(w[0], {"nummeriere", "nummerier"}) && (n == 1 || (n == 2 && pointer_de(w[1]))))
+            return set(VOCARET_COMMAND_NUMBERED_LIST);
+        // "Ersetze X durch Y", "Ändere X zu Y", "Tausche X gegen Y aus"
+        if (n >= 4 && any_of_words(w[0], {"ersetze", "ersetz", "ändere", "änder", "tausche", "tausch"})) {
+            const bool change = w[0] == "ändere" || w[0] == "änder";
+            const bool swap = w[0] == "tausche" || w[0] == "tausch";
+            const size_t end = swap && w.back() == "aus" ? n - 1 : n;
+            for (size_t i = 2; i + 1 < end; ++i)
+                if (change ? any_of_words(w[i], {"zu", "in"})
+                           : swap ? any_of_words(w[i], {"gegen", "durch"}) : any_of_words(w[i], {"durch", "mit"}))
+                    return replace_at(i, end);
+            return m;
         }
+        if (const size_t v = delete_verb(w, lang); v && n >= v + 1 && n <= v + 5) return delete_words(v);
         return m;
     }
+
     // English
-    if (seq_is(w, {"new", "line"}) || seq_is(w, {"next", "line"}) || seq_is(w, {"line", "break"}))
+    if (seq_in(w, {{"new", "line"}, {"next", "line"}, {"line", "break"}, {"newline"}, {"start", "a", "new", "line"},
+                   {"add", "a", "new", "line"}, {"insert", "a", "new", "line"}, {"insert", "a", "line", "break"},
+                   {"add", "a", "line", "break"}}))
         return set(VOCARET_COMMAND_NEW_LINE);
-    if (seq_is(w, {"new", "paragraph"}) || seq_is(w, {"next", "paragraph"})) return set(VOCARET_COMMAND_NEW_PARAGRAPH);
-    if (seq_is(w, {"scratch", "that"}) || seq_is(w, {"scratch", "this"}) || seq_is(w, {"strike", "that"}) ||
-        seq_is(w, {"undo"}) || seq_is(w, {"undo", "that"}) || seq_is(w, {"never", "mind"}) ||
-        seq_is(w, {"nevermind"}) || seq_is(w, {"delete", "that"}) || seq_is(w, {"remove", "that"}))
+    if (seq_in(w, {{"new", "paragraph"}, {"next", "paragraph"}, {"paragraph", "break"},
+                   {"start", "a", "new", "paragraph"}, {"begin", "a", "new", "paragraph"},
+                   {"add", "a", "new", "paragraph"}, {"insert", "a", "new", "paragraph"},
+                   {"make", "a", "new", "paragraph"}, {"insert", "a", "paragraph", "break"},
+                   {"add", "a", "paragraph", "break"}}))
+        return set(VOCARET_COMMAND_NEW_PARAGRAPH);
+    if (seq_in(w, {{"scratch", "that"}, {"scratch", "this"}, {"strike", "that"}, {"undo"}, {"undo", "that"},
+                   {"undo", "last"}, {"undo", "the", "last", "part"}, {"undo", "what", "i", "just", "said"},
+                   {"undo", "the", "last", "thing", "i", "said"}, {"undo", "the", "last", "bit"},
+                   {"undo", "that", "last", "bit"}, {"take", "that", "back"},
+                   {"take", "back", "what", "i", "just", "said"}, {"forget", "what", "i", "just", "said"},
+                   {"ignore", "what", "i", "just", "said"}, {"ignore", "what", "i", "just", "dictated"},
+                   {"scrap", "that"}, {"scrap", "that", "last", "part"}, {"scratch", "that", "last", "part"},
+                   {"never", "mind"},
+                   {"nevermind"}, {"delete", "that"}, {"remove", "that"}}))
         return set(VOCARET_COMMAND_UNDO);
-    if (seq_is(w, {"send", "it"}) || seq_is(w, {"send", "that"}) || seq_is(w, {"send"}) || seq_is(w, {"submit"}) ||
-        seq_is(w, {"submit", "it"}) || seq_is(w, {"send", "the", "message"}) || seq_is(w, {"send", "it", "now"}))
+    if (seq_in(w, {{"send"}, {"send", "it"}, {"send", "that"}, {"send", "this"}, {"send", "it", "now"},
+                   {"send", "it", "off"}, {"send", "message"}, {"send", "the", "message"}, {"send", "this", "message"},
+                   {"send", "the", "message", "now"}, {"submit"}, {"submit", "it"}, {"submit", "the", "message"}}))
         return set(VOCARET_COMMAND_SEND);
-    if (n >= 2 && n <= 4 && any_of_words(w[0], {"clear", "delete", "erase"}) &&
-        (seq_is(std::vector<std::string>(w.begin() + 1, w.end()), {"everything"}) ||
-         seq_is(std::vector<std::string>(w.begin() + 1, w.end()), {"all"}) ||
-         seq_is(std::vector<std::string>(w.begin() + 1, w.end()), {"it", "all"}) ||
-         seq_is(std::vector<std::string>(w.begin() + 1, w.end()), {"the", "draft"}) ||
-         seq_is(std::vector<std::string>(w.begin() + 1, w.end()), {"the", "message"}) ||
-         seq_is(std::vector<std::string>(w.begin() + 1, w.end()), {"the", "whole", "thing"})))
+    if (n >= 2 && n <= 4 && any_of_words(w[0], {"clear", "delete", "erase", "wipe", "empty"}) &&
+        seq_in(words_from(w, 1), {{"everything"}, {"all"}, {"it", "all"}, {"message"}, {"the", "message"},
+                                  {"the", "whole", "message"}, {"the", "entire", "message"}, {"the", "message", "box"},
+                                  {"the", "draft"}, {"the", "whole", "draft"}, {"the", "text"},
+                                  {"the", "whole", "text"}, {"the", "whole", "thing"}}))
         return set(VOCARET_COMMAND_CLEAR);
-    // "make that a (bulleted | numbered) list", "turn it into a list", "bullet that", "number that"
-    if (n >= 3 && any_of_words(w[0], {"make", "turn", "format"}) && any_of_words(w[1], {"that", "this", "it"}) &&
-        w.back() == "list" && n <= 7) {
-        bool numbered = false;
-        for (const auto &x : w) numbered = numbered || x == "numbered" || x == "ordered";
-        return set(numbered ? VOCARET_COMMAND_NUMBERED_LIST : VOCARET_COMMAND_BULLET_LIST);
+    if (delete_last(w, lang, "word") || seq_is(w, {"backspace"})) return set(VOCARET_COMMAND_DELETE_LAST_WORD);
+    if (delete_last(w, lang, "sentence")) return set(VOCARET_COMMAND_DELETE_LAST_SENTENCE);
+    // Lists: "Make that a (bulleted | numbered) list", "Turn these into bullets",
+    // "Bullet point that", "Number those", "Bullet list". Never with "of"
+    // ("Make it a list of the open issues" is an instruction).
+    {
+        const bool numbered = contains_any(w, {"numbered", "ordered", "number", "numbers"});
+        const uint32_t list = numbered ? VOCARET_COMMAND_NUMBERED_LIST : VOCARET_COMMAND_BULLET_LIST;
+        auto pointer = [](const std::string &x) { return any_of_words(x, {"that", "this", "it", "these", "those", "them"}); };
+        if (seq_in(w, {{"bullet", "list"}, {"bulleted", "list"}, {"bullet", "points"}, {"make", "a", "list"},
+                       {"make", "a", "bullet", "list"}, {"make", "a", "bulleted", "list"}}))
+            return set(VOCARET_COMMAND_BULLET_LIST);
+        if (seq_in(w, {{"numbered", "list"}, {"numbered", "points"}, {"make", "a", "numbered", "list"}}))
+            return set(VOCARET_COMMAND_NUMBERED_LIST);
+        if ((n == 2 && w[0] == "bullet" && pointer(w[1])) || (n == 3 && w[0] == "bullet" && w[1] == "point" && pointer(w[2])) ||
+            (n == 3 && w[0] == "bullet" && pointer(w[1]) && any_of_words(w[2], {"points", "items", "lines"})))
+            return set(VOCARET_COMMAND_BULLET_LIST);
+        if (w[0] == "number" && n >= 2 && n <= 3 && pointer(w[1]) &&
+            (n == 2 || any_of_words(w[2], {"points", "items", "lines"})))
+            return set(VOCARET_COMMAND_NUMBERED_LIST);
+        if (n >= 3 && n <= 7 && any_of_words(w[0], {"make", "turn", "format", "convert", "put"}) && pointer(w[1]) &&
+            any_of_words(w.back(), {"list", "bullets", "points", "items", "steps"}) &&
+            contains_any(w, {"list", "bullet", "bullets", "bulleted", "numbered", "ordered"}) &&
+            !contains_any(w, {"of"}))
+            return set(list);
     }
-    if (seq_is(w, {"make", "a", "list"}) || seq_is(w, {"bullet", "that"}) || seq_is(w, {"bullet", "this"}))
-        return set(VOCARET_COMMAND_BULLET_LIST);
-    if (seq_is(w, {"make", "a", "numbered", "list"}) || seq_is(w, {"number", "that"}) || seq_is(w, {"number", "this"}))
-        return set(VOCARET_COMMAND_NUMBERED_LIST);
-    if (n >= 3 && n <= 5 && any_of_words(w[0], {"delete", "remove", "erase"}) && w.back() == "word" &&
-        std::find(w.begin(), w.end(), "last") != w.end())
-        return set(VOCARET_COMMAND_DELETE_LAST_WORD);
-    if (n >= 3 && n <= 5 && any_of_words(w[0], {"delete", "remove", "erase"}) && w.back() == "sentence" &&
-        std::find(w.begin(), w.end(), "last") != w.end())
-        return set(VOCARET_COMMAND_DELETE_LAST_SENTENCE);
     // "replace X with Y", "swap X for Y", "change X to Y"
     if (n >= 4 && any_of_words(w[0], {"replace", "swap", "change"})) {
         const bool change = w[0] == "change";
         for (size_t i = 2; i + 1 < n; ++i)
-            if (change ? any_of_words(w[i], {"to", "into"}) : any_of_words(w[i], {"with", "by", "for"})) {
-                size_t from = 1;
-                if (w[1] == "the" && i > 2) from = 2; // "replace the cache with Redis"
-                if (w[from] == "word" && i > from + 1) ++from; // "replace the word X with Y"
-                for (size_t k = from; k < i; ++k) m.target.push_back(k);
-                for (size_t k = i + 1; k < n; ++k) m.replacement.push_back(k);
-                return set(VOCARET_COMMAND_REPLACE);
-            }
+            if (change ? any_of_words(w[i], {"to", "into"}) : any_of_words(w[i], {"with", "by", "for"}))
+                return replace_at(i, n);
+        return m;
     }
-    // "delete X", "remove the word X" (short: a long sentence starting with
-    // "remove" is dictation)
-    if (n >= 2 && n <= 6 && any_of_words(w[0], {"delete", "remove", "erase"})) {
-        size_t from = 1;
-        if (w[1] == "the" && n > 2) from = 2;
-        if (w[from] == "word" && n > from + 1) ++from;
-        for (size_t k = from; k < n; ++k) m.target.push_back(k);
-        return set(VOCARET_COMMAND_DELETE);
+    // "delete X", "remove the word X", "take out the phrase X"
+    if (const size_t v = delete_verb(w, lang); v && n >= v + 1 && n <= v + 5) return delete_words(v);
+    // Other verbs only with the words quoted: "Get rid of the word actually", "Cut the word basically".
+    {
+        size_t v = 0;
+        if (n >= 3 && any_of_words(w[0], {"drop", "cut", "lose", "strike"})) v = 1;
+        else if (n >= 5 && w[0] == "get" && w[1] == "rid" && w[2] == "of") v = 3;
+        size_t from = v;
+        if (v && n <= v + 5 && skip_quote(w, from, n, lang) && from < n) {
+            for (size_t k = from; k < n; ++k) m.target.push_back(k);
+            return set(VOCARET_COMMAND_DELETE);
+        }
     }
     return m;
 }
@@ -983,17 +1221,22 @@ void rule_commands(std::vector<Tok> &t, const std::string &lang, CleanupResult &
     while (s0 > 0 && !is_sentence_end(T(s0 - 1).trail)) --s0;
     std::vector<std::string> w;
     for (size_t i = s0; i < k.size(); ++i) w.push_back(T(i).norm);
+    // A question is never a command: "Can you send it?" asks someone.
+    const bool question = T(k.size() - 1).trail.find('?') != std::string::npos;
     if (w[0] == "literally" && w.size() > 1) {
         // "Literally send it." -> the words themselves
         const bool cap = is_capitalized(T(s0).core);
         T(s0).removed = true;
         if (cap) capitalize(T(s0 + 1).core);
-    } else {
-        const CommandMatch m = match_command(w, lang);
+    } else if (!question) {
+        const std::vector<size_t> keep = command_words(w, lang);
+        std::vector<std::string> cw;
+        for (size_t i : keep) cw.push_back(w[i]);
+        const CommandMatch m = match_command(cw, lang);
         if (m.kind) {
             auto join = [&](const std::vector<size_t> &idx) {
                 std::string out;
-                for (size_t i : idx) out += (out.empty() ? "" : " ") + T(s0 + i).core;
+                for (size_t i : idx) out += (out.empty() ? "" : " ") + T(s0 + keep[i]).core;
                 return out;
             };
             if (m.kind == VOCARET_COMMAND_UNDO && s0 > 0) {
@@ -1035,13 +1278,22 @@ void rule_commands(std::vector<Tok> &t, const std::string &lang, CleanupResult &
             size_t j = 0;
             for (const char *x : f->words) eq = eq && T(i + j++).norm == x;
             if (!eq) continue;
-            // Only between sentences or clauses (or at the very start), so
-            // "a new line of laptops" stays prose. Bullets may also open a run.
+            // Only between sentences or clauses, so "a new line of laptops"
+            // stays prose. At the very start a mark must follow ("New line.
+            // Second point."; "Next line of the log" is prose). Bullets may
+            // also open a run.
             const bool at_start = i == 0;
             const bool after_break = i > 0 && T(i - 1).trail.find_first_of(".,;:!?") != std::string::npos;
             // A comma after the phrase is not enough: "go to the next line, then save".
             const bool before_break = T(i + m - 1).trail.find_first_of(".!?") != std::string::npos;
-            if (!at_start && !after_break && !before_break && !f->bullet) continue;
+            const bool marked_after = T(i + m - 1).trail.find_first_of(".,;:!?") != std::string::npos;
+            if (!f->bullet && (at_start ? !marked_after : !after_break && !before_break)) continue;
+            // "a bullet point per change", "einen neuen Punkt": a noun, not a command.
+            if (f->bullet && i > 0 && !after_break &&
+                any_of_words(T(i - 1).norm, {"a", "an", "the", "one", "each", "every", "per", "another", "this", "that",
+                                             "ein", "einen", "einem", "einer", "eine", "der", "den", "dem", "jeden",
+                                             "jeder", "pro"}))
+                continue;
             if (i + m >= k.size()) continue; // nothing follows: the whole-sentence command (above) handles it
             for (size_t q = 0; q < m; ++q) T(i + q).removed = true;
             Tok &next = T(i + m);
@@ -1079,7 +1331,7 @@ CleanupResult cleanup_words(const std::vector<Word> &words, uint32_t mask, const
     if (mask & kCleanRepeats) rule_repeats(t, l);
     if (mask & kCleanSelfCorrection) rule_self_correction(t, l);
     if (mask & kCleanSpokenPunctuation) rule_spoken_punctuation(t, l);
-    if (mask & kCleanSpokenSymbols) rule_spoken_symbols(t);
+    if (mask & kCleanSpokenSymbols) rule_spoken_symbols(t, l);
     if (mask & kCleanCommands) rule_commands(t, l, r);
     if (mask & kCleanNumbers) rule_numbers(t, l);
     if (mask & kCleanHygiene) rule_hygiene(t, first_was_cap);

@@ -104,6 +104,7 @@ void reset_ingest(Session &s, IngestState &is, uint64_t epoch, Engine &eng) {
     is.gap_unreported = 0;
     is.vad_context_start = 0;
     is.report_vad_error = false;
+    is.vad_gain.reset();
     if (!is.vad) {
         if (cfg.vad_mode == VOCARET_VAD_SILERO) {
             auto v = SileroVad::create(eng.silero_model());
@@ -867,7 +868,15 @@ bool Engine::ingest_round(Session &s, const std::shared_ptr<Session> &sp) {
             is.frames.assign(is.staging.begin(), is.staging.begin() + static_cast<std::ptrdiff_t>(n_frames * F));
             is.staging.erase(is.staging.begin(), is.staging.begin() + static_cast<std::ptrdiff_t>(n_frames * F));
             is.frame_probs.resize(n_frames);
-            if (is.vad->process(is.frames.data(), static_cast<int>(n_frames), is.frame_probs.data())) {
+            const float *vad_frames = is.frames.data();
+            if (is.silero && VadGain::enabled()) {
+                // Quiet input raised for Silero only (see VadGain); the energy
+                // VAD follows the level itself.
+                is.vad_in.resize(is.frames.size());
+                is.vad_gain.apply(is.frames.data(), static_cast<int>(n_frames), is.frame, is.vad_in.data());
+                vad_frames = is.vad_in.data();
+            }
+            if (is.vad->process(vad_frames, static_cast<int>(n_frames), is.frame_probs.data())) {
                 // Voicing: the energy VAD reports harmonic frames; Silero has no
                 // such output and rejects noise itself, so its speech frames count.
                 is.frame_voiced.resize(n_frames);

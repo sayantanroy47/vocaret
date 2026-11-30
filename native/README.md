@@ -207,7 +207,7 @@ dist-dispatch/lib/vocaret.lib          the loader: plain C, about 50 KB (libvoca
 dist-dispatch/lib/vocaret-link.txt     static:vocaret (plus pthread and dl on Linux)
 dist-dispatch/bin/vocaret-avx2.dll     the engine for AVX2 + FMA + F16C   (Unix: lib/libvocaret-avx2.so)
 dist-dispatch/bin/vocaret-sse4.dll     the engine for SSE4.2              (Unix: lib/libvocaret-sse4.so)
-dist-dispatch/bin/vocaret-cli(.exe)    linked against the loader (no `langid`)
+dist-dispatch/bin/vocaret-cli(.exe)    linked against the loader (no `langid`, no `cleanup`)
 dist-dispatch/share/licenses/vocaret/
 ```
 
@@ -490,7 +490,14 @@ voiced frame (decaying 0.5 dB/s), clamped to -78..-50 dBFS. A fixed
 one tail-noise hallucination).
 **Silero** (built in, or the file given as `vad_model_path`): one `whisper_vad_context` per session, created
 on the ingest thread, fed in 512-sample windows with `detect_speech_no_reset`,
-state reset per utterance.
+state reset per utterance. Silero hears speech by its shape but stops seeing
+it when the whole signal is very quiet (loud samples below about -60 dBFS),
+where Parakeet still transcribes it. So Silero gets a copy of the input
+raised by up to 24 dB (`VadGain` in `vad.cpp`): the loudest recent sample is
+aimed at -20 dBFS, a window's own peak counts before its gain is chosen (a
+loud word or a click is never raised, nothing clips), and after loud input
+the gain comes back at 3 dB a second. The audio that is decoded is not
+changed. Measurements: [MEASUREMENTS.md](MEASUREMENTS.md).
 
 **Decode scheduling.** Work items per session: a FIFO of *segments* (phrase
 commits and the utterance's final, at most 4 queued; a commit that has not
@@ -843,6 +850,7 @@ vocaret-cli transcribe --model <path|fake:...> [options] file.wav...
   --no-partials   --words   --no-guard   --warmup   --json   --log-level off|error|warn|info|debug
 vocaret-cli stream --model <path|fake:...> [the same options] [--rate 16000]
 vocaret-cli langid --model <path> [--lang en,de] [--slice-ms 3000] [--ctx N] [--threads N] file.wav...
+vocaret-cli cleanup [--lang en] [--cleanup <list>] [file.txt...]
 ```
 
 `stream` holds one live session for a host process: framed audio and
@@ -859,6 +867,16 @@ encoder-only language pre-pass on the first `--slice-ms` (default 3000) of
 each 16 kHz file with `audio_ctx` = `--ctx` encoder positions (default 0 =
 full 1500; sessions use slice / 20 ms + 10, rounded up to 16) and prints one
 JSON line per file (decided language, its probability, ms).
+
+`cleanup` (diagnostic) runs the cleanup stage on text instead of audio: one
+utterance per line, from the files or from stdin, written as a recogniser
+would write it. For each it prints a JSON line with the cleaned `text` and the
+voice `command` it would report (0 = none; with `command_target`,
+`command_replacement` and `command_said` when there is one). No model is
+loaded. Every word counts as 300 ms long, 50 ms from the next, with confidence
+0.9; `<gap>` between two words adds a 300 ms pause. `bench/run_commands.py`
+uses it to count dictation taken for a command. Like `langid` it is not in the
+CLI built against the dispatch loader.
 
 Reads 16/24/32-bit PCM and 32-bit float WAV at any rate (channels averaged)
 and pushes at the file's rate (the library resamples). Default pacing is as
@@ -983,7 +1001,8 @@ per-token graphs (0 = `num_threads`; default `min(num_threads, 2)`),
 `VOCARET_VOCAB_FIX=0` turns the post-hoc vocabulary correction off,
 `VOCARET_CONTEXT_MS=<ms>` sets the utterance context carried into the next
 decode (default 3000, 0 = off), `VOCARET_SPEC_FINAL=0` turns speculative
-finals off. The debug decode line also says how many words the loop / echo /
+finals off. `VOCARET_VAD_GAIN=0` feeds Silero the input as it is (no level
+raise for quiet input). The debug decode line also says how many words the loop / echo /
 crammed-tail cutters removed and why a result was rejected. `src/debug.h` also
 has `vocaret_debug_inject_fault()` (allocation-failure injection for tests)
 and `vocaret_debug_detect_language()` (the pre-pass alone, used by

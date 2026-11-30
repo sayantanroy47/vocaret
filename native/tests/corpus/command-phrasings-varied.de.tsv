@@ -1,0 +1,66 @@
+new_line	Kannst du hier eine neue Zeile beginnen?
+new_line	Bitte einen Zeilenumbruch einfügen.
+new_line	Geh bitte in die nächste Zeile.
+new_line	Zeilenumbruch hier, bitte.
+new_line	Schreib den nächsten Teil in eine neue Zeile.
+new_line	Drück hier mal Enter.
+new_paragraph	Fang bitte einen neuen Absatz an.
+new_paragraph	Kannst du hier einen Absatz machen?
+new_paragraph	Mach hier einen Absatz, danke.
+new_paragraph	Jetzt bitte ein neuer Absatz.
+new_paragraph	Absatzwechsel hier.
+new_paragraph	Beginn einen neuen Absatz für den nächsten Teil.
+undo	Nimm das bitte zurück.
+undo	Mach das Gesagte rückgängig.
+undo	Kannst du das eben Gesagte rückgängig machen?
+undo	Vergiss, was ich gerade gesagt habe.
+undo	Bitte das zurücknehmen.
+undo	Ignorier den letzten Teil, den ich gesagt habe.
+replace	Tausch Paris gegen Berlin aus.
+replace	Kannst du rot durch blau ersetzen?
+replace	Ersetz Jenkins bitte durch GitHub Actions.
+replace	Statt nächste Woche bitte morgen schreiben.
+replace	Wo ich Paris gesagt habe, schreib Berlin hin.
+replace	Kannst du blau anstatt rot schreiben?
+delete	Entfern bitte das Wort sehr.
+delete	Kannst du die Wendung bitte rausnehmen?
+delete	Nimm das Wort eigentlich raus.
+delete	Streich bitte das Wort vielleicht.
+delete	Bitte die Phrase mit freundlichen Grüßen entfernen.
+delete	Kannst du das Wort wirklich löschen?
+delete_last_word	Entfern bitte das letzte Wort.
+delete_last_word	Kannst du das letzte Wort rausnehmen?
+delete_last_word	Nimm das letzte Wort weg.
+delete_last_word	Das letzte Wort bitte löschen.
+delete_last_word	Lass das letzte Wort weg, danke.
+delete_last_word	Kannst du das vorige Wort entfernen?
+delete_last_sentence	Entfern bitte den letzten Satz.
+delete_last_sentence	Kannst du den letzten Satz rausnehmen?
+delete_last_sentence	Nimm den letzten Satz weg.
+delete_last_sentence	Den vorigen Satz bitte löschen.
+delete_last_sentence	Lass den letzten Satz weg, danke.
+delete_last_sentence	Kannst du den Satz davor entfernen?
+bullet_list	Kannst du daraus eine Aufzählung machen?
+bullet_list	Mach bitte Stichpunkte draus.
+bullet_list	Formatier das als Aufzählung, bitte.
+bullet_list	Wandle das in eine Liste mit Punkten um.
+bullet_list	Bitte als Stichpunkte formatieren.
+bullet_list	Setz das in eine Aufzählung um.
+numbered_list	Kannst du das als nummerierte Liste formatieren?
+numbered_list	Nummerier die Punkte bitte.
+numbered_list	Bring das in eine nummerierte Reihenfolge.
+numbered_list	Setz davor Nummern, bitte.
+numbered_list	Wandle das in eine nummerierte Aufzählung um.
+numbered_list	Kannst du die Schritte durchnummerieren?
+send	Schick die Nachricht bitte ab.
+send	Kannst du das jetzt senden?
+send	Sende bitte die Nachricht.
+send	Ab damit, bitte.
+send	Verschick das jetzt.
+send	Kannst du das jetzt absenden?
+clear	Leer bitte das ganze Feld.
+clear	Kannst du die Nachricht komplett leeren?
+clear	Fang mit einer leeren Nachricht neu an.
+clear	Verwirf den ganzen Entwurf.
+clear	Setz bitte alles zurück.
+clear	Kannst du das Eingabefeld komplett leeren?

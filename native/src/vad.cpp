@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 
 #if VOCARET_HAVE_WHISPER
@@ -13,6 +14,31 @@
 #endif
 
 namespace vocaret {
+
+// --------------------------------------------------------------- VadGain ----
+
+bool VadGain::enabled() {
+    static const bool on = [] {
+        const char *e = std::getenv("VOCARET_VAD_GAIN");
+        return !(e && e[0] == '0');
+    }();
+    return on;
+}
+
+void VadGain::apply(const float *x, int n_frames, int frame, float *out) {
+    const float decay = kDecayDbPerSecond * float(frame) / 16000.0f;
+    for (int f = 0; f < n_frames; ++f) {
+        const float *in = x + size_t(f) * size_t(frame);
+        float *o = out + size_t(f) * size_t(frame);
+        float peak = 0.0f;
+        for (int i = 0; i < frame; ++i) peak = std::max(peak, std::fabs(in[i]));
+        const float peak_db = 20.0f * std::log10(peak + 1e-9f);
+        ref_db_ = std::max(peak_db, std::max(ref_db_ - decay, kStartDb));
+        const float gain_db = std::min(kMaxGainDb, std::max(0.0f, kTargetDb - ref_db_));
+        const float g = std::pow(10.0f, gain_db / 20.0f);
+        for (int i = 0; i < frame; ++i) o[i] = in[i] * g;
+    }
+}
 
 // ------------------------------------------------------------- EnergyVad ----
 

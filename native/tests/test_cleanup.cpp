@@ -154,6 +154,10 @@ const Case kCases[] = {
     // the repeat rule keeps doubled symbols for it
     {"en", D, "Run npm test dash dash watch.", "Run npm test --watch."},
     {"en", BASE, "dash dash watch", "dash dash watch"},
+    // German verbs do not glue onto a path ("Tippe /compact", not "Tippe/compact")
+    {"de", D, "Tippe slash compact.", "Tippe /compact."},
+    {"de", D, "Der Befehl lautet slash compact.", "Der Befehl lautet /compact."},
+    {"de", D, "Öffne die Datei source slash app dot tsx.", "Öffne die Datei source/app.tsx."},
     // spoken punctuation (opt-in)
     {"en", D, "Hello comma how are you", "Hello comma how are you"},
     {"en", SP, "Hello comma how are you question mark", "Hello, how are you?"},
@@ -467,7 +471,8 @@ void test_commands() {
     };
     const C cases[] = {
         {"en", "Replace use state with use reducer.", "", VOCARET_COMMAND_REPLACE, "use state", "use reducer"},
-        {"en", "Change the cache to Redis.", "", VOCARET_COMMAND_REPLACE, "cache", "Redis"},
+        {"en", "Change cache to Redis.", "", VOCARET_COMMAND_REPLACE, "cache", "Redis"},
+        {"en", "Change the word colour to color.", "", VOCARET_COMMAND_REPLACE, "colour", "color"},
         {"en", "Use the cache for sessions. Replace cache with Redis.", "Use the cache for sessions.", VOCARET_COMMAND_REPLACE, "cache", "Redis"},
         {"en", "Swap staging for production.", "", VOCARET_COMMAND_REPLACE, "staging", "production"},
         {"en", "Delete the word quickly.", "", VOCARET_COMMAND_DELETE, "quickly", ""},
@@ -482,6 +487,29 @@ void test_commands() {
         {"en", "Make it a bulleted list.", "", VOCARET_COMMAND_BULLET_LIST, "", ""},
         {"en", "Looks good. Send it.", "Looks good.", VOCARET_COMMAND_SEND, "", ""},
         {"en", "Clear everything.", "", VOCARET_COMMAND_CLEAR, "", ""},
+        // politeness and other phrasings
+        {"en", "Please send it.", "", VOCARET_COMMAND_SEND, "", ""},
+        {"en", "New line, please.", "", VOCARET_COMMAND_NEW_LINE, "", ""},
+        {"en", "Start a new paragraph.", "", VOCARET_COMMAND_NEW_PARAGRAPH, "", ""},
+        {"en", "Take that back.", "", VOCARET_COMMAND_UNDO, "", ""},
+        {"en", "Delete the previous word.", "", VOCARET_COMMAND_DELETE_LAST_WORD, "", ""},
+        {"en", "Remove that sentence.", "", VOCARET_COMMAND_DELETE_LAST_SENTENCE, "", ""},
+        {"en", "Turn these into bullets.", "", VOCARET_COMMAND_BULLET_LIST, "", ""},
+        {"en", "Number those points.", "", VOCARET_COMMAND_NUMBERED_LIST, "", ""},
+        {"en", "Clear the whole message.", "", VOCARET_COMMAND_CLEAR, "", ""},
+        {"en", "Delete the phrase by the way.", "", VOCARET_COMMAND_DELETE, "by the way", ""},
+        // instructions to the reader that use the same verbs: dictated
+        {"en", "Change the cache to Redis.", "Change the cache to Redis.", 0, "", ""},
+        {"en", "The timeout is too short. Change the timeout to thirty seconds.",
+         "The timeout is too short. Change the timeout to thirty seconds.", 0, "", ""},
+        {"en", "Remove it from the list.", "Remove it from the list.", 0, "", ""},
+        {"en", "Remove the feature flag.", "Remove the feature flag.", 0, "", ""},
+        {"en", "Replace dollars with euros in the pricing table.", "Replace dollars with euros in the pricing table.", 0, "", ""},
+        {"en", "Make it a list of the open issues.", "Make it a list of the open issues.", 0, "", ""},
+        {"en", "Can you send it?", "Can you send it?", 0, "", ""},
+        {"en", "Next line of the log, please.", "Next line of the log, please.", 0, "", ""},
+        {"en", "Add a heading for each version and a bullet point per change.",
+         "Add a heading for each version and a bullet point per change.", 0, "", ""},
         // dictation, not commands
         {"en", "We should send it after review.", "We should send it after review.", 0, "", ""},
         {"en", "Send it. And then wait for review.", "Send it. And then wait for review.", 0, "", ""},
@@ -498,6 +526,14 @@ void test_commands() {
         {"de", "Ersetze Redis durch Postgres.", "", VOCARET_COMMAND_REPLACE, "Redis", "Postgres"},
         {"de", "Neue Zeile.", "", VOCARET_COMMAND_NEW_LINE, "", ""},
         {"de", "Das passt. Abschicken.", "Das passt.", VOCARET_COMMAND_SEND, "", ""},
+        {"de", "Neue Zeile bitte.", "", VOCARET_COMMAND_NEW_LINE, "", ""},
+        {"de", "Lösch das letzte Wort.", "", VOCARET_COMMAND_DELETE_LAST_WORD, "", ""},
+        {"de", "Entferne den Satz davor.", "", VOCARET_COMMAND_DELETE_LAST_SENTENCE, "", ""},
+        {"de", "Mach das zu einer nummerierten Liste.", "", VOCARET_COMMAND_NUMBERED_LIST, "", ""},
+        {"de", "Tausche Bob gegen Alice aus.", "", VOCARET_COMMAND_REPLACE, "Bob", "Alice"},
+        {"de", "Lösch bitte das Wort dringend.", "", VOCARET_COMMAND_DELETE, "dringend", ""},
+        {"de", "Ändere den Timeout zu dreißig Sekunden.", "Ändere den Timeout zu dreißig Sekunden.", 0, "", ""},
+        {"de", "Lösche die alten Logs.", "Lösche die alten Logs.", 0, "", ""},
     };
     int failed = 0;
     for (const C &c : cases) {

@@ -1,0 +1,120 @@
+Der Timeout ist zu kurz. Ändere den Timeout zu dreißig Sekunden.
+Im Staging-Bucket liegen alte Logs. Lösche die alten Logs.
+Die Konfigurationsdatei enthält noch den alten Servernamen. Ersetze ihn durch den neuen Servernamen.
+Der Entwurf der Mail ist fertig. Schick den Entwurf heute Nachmittag an das Team.
+In der Funktion steht noch ein Debug-Ausdruck. Entferne den Ausdruck.
+Der Ordner docs enthält eine veraltete Anleitung. Streich die Anleitung aus dem Inhaltsverzeichnis.
+Die Migration hat einen falschen Index angelegt. Mach die Migration rückgängig.
+Der Bericht für die Buchhaltung ist fertig. Schicke den Bericht an die Buchhaltung.
+In der Tabelle users gibt es doppelte E-Mail-Adressen. Lösche die doppelten Einträge.
+Der Testfall für die Rechnung schlägt fehl. Vergiss den alten Testfall und schreib einen neuen.
+Die Readme-Datei ist unvollständig. Füge am Ende eine neue Zeile mit dem Lizenzhinweis ein.
+Das Changelog braucht eine Liste der Änderungen. Mach eine Aufzählung mit den drei wichtigsten Punkten.
+Die Mail an den Kunden klingt zu förmlich. Ändere die Anrede zu Hallo Frau Brandt.
+Der Docker-Container startet nicht. Lösch den alten Container und starte ihn neu.
+Im Logfile stehen vertrauliche Daten. Entferne alles mit Passwörtern aus dem Logfile.
+Die Funktion parse_date gibt None zurück. Ersetze das None durch eine leere Liste.
+Im Branch feature-login liegt ein Commit ohne Sinn. Mach den Commit rückgängig.
+Die Variable heißt noch tmp_result. Ändere den Namen zu ergebnis.
+Der Dienst läuft auf dem alten Port. Ändere den Port in der Konfiguration auf 8443.
+Auf dem Server liegen zu viele Backups. Lösche alle Backups, die älter als neunzig Tage sind.
+Die Vorlage für Rechnungen hat einen Tippfehler im Betreff. Korrigiere den Betreff.
+Die Liste der Empfänger ist zu lang. Streich die Empfänger, die keinen Newsletter bekommen.
+Die Dokumentation erwähnt die alte API. Ersetze den Abschnitt über die alte API durch eine Beschreibung der neuen Version.
+Im Pull Request fehlt eine Beschreibung. Schreib eine kurze Beschreibung in den Pull Request.
+Der Import hat eine Spalte zu viel. Entferne die Spalte mit den Hilfsdaten.
+Der Nutzer hat um eine Löschung gebeten. Lösche das Konto und die zugehörigen Daten.
+Das Skript schreibt in den falschen Ordner. Ändere den Zielordner auf den Ordner exports.
+Im Schema fehlt das Feld für die Zeitzone. Füge das Feld timezone hinzu.
+Die Benachrichtigung ist für Kunden zu laut. Ändere die Priorität auf niedrig.
+Die Mail ist schon im Entwurfsordner gelandet. Schick sie jetzt ab.
+Der Test für den Export ist instabil. Entferne den Test vorerst aus dem Lauf.
+Die Konfiguration enthält einen alten Schlüssel. Ersetze den Schlüssel durch den neuen Wert aus dem Tresor.
+Die Pipeline baut das Image zweimal. Streich den doppelten Build-Schritt.
+Der Kalendereintrag für Donnerstag ist falsch. Ändere die Uhrzeit auf vierzehn Uhr.
+Im Dashboard steht noch der Testdatensatz. Lösche den Testdatensatz aus dem Dashboard.
+Die Antwort an den Lieferanten ist fertig. Sende die Antwort an den Lieferanten.
+Die Datei config.yaml hat Tabs statt Leerzeichen. Mach die Einrückung wieder mit Leerzeichen.
+Der Abschnitt zur Installation ist zu lang. Teile den Abschnitt in zwei kleinere Abschnitte.
+Das Terraform-Modul erzeugt eine Ressource doppelt. Entferne die zweite Ressource.
+Der Entwurf für den Newsletter hat einen falschen Link. Ersetze den Link durch die neue Seite.
+Entferne bitte das Debug-Flag.
+Schick es an Maria.
+Lösch die alte Datei.
+Mach den Test wieder grün.
+Vergiss den alten Schlüssel.
+Streich den letzten Commit.
+Schicke den Link ans Team.
+Ändere die Farbe des Buttons.
+Schick die Mail noch nicht.
+Mach einen neuen Absatz.
+Füge eine neue Zeile hinzu.
+Füge die nächste Zeile ein.
+Mach das rückgängig bitte.
+Lösche das Testkonto sofort.
+Ersetze das Logo im Footer.
+Entferne den Kommentar oben.
+Schick der Buchhaltung den Bericht.
+Ändere den Titel der Seite.
+Lösche den Entwürfe-Ordner jetzt.
+Vergiss die Änderung am Login.
+Streich den dritten Punkt.
+Mach eine Aufzählung daraus.
+Schick die Datei an Jonas.
+Schicke Herrn Berg die Rechnung.
+Entferne die Spalte alter_status.
+Mach die Liste der offenen Tickets nach Priorität sortiert.
+Lösch bitte die Backup-Dateien vom letzten Monat im Ordner archiv.
+Mach einen neuen Punkt in der Dokumentation für die Fehlercodes auf.
+Füge am Ende der Datei eine neue Zeile ein.
+Schicke die Änderungen als Patch an Lukas, bevor er morgen im Urlaub ist.
+Entferne die alten Zugangsdaten aus der Testumgebung und erstelle neue.
+Ersetze in allen Dateien den Ordnernamen alt durch neu.
+Streich in der Aufzählung den Punkt zum Datenexport.
+Absenden bitte erst nach der Freigabe durch Frau Lindner.
+Mach die Umlaute im Titel korrekt und schreib das Ergebnis in die Changelog-Datei.
+Rückgängig machen musst du die letzte Änderung an der Schema-Datei.
+Schick eine Erinnerung an alle, die die Umfrage noch nicht beantwortet haben.
+Lösche alles im Ordner tmp, das älter als eine Woche ist.
+Ersetze den Platzhalter im Template durch den echten Firmennamen.
+Mach aus dem Text eine nummerierte Liste mit drei Punkten.
+Vergiss nicht, den Schlüssel im Tresor zu rotieren.
+Schick den Vertrag heute noch an den Anwalt, aber nur die Version zwei.
+Entferne die alte Indexdatei und baue den Index neu.
+Lösch die Testdaten aus der Staging-Datenbank.
+Füge einen neuen Absatz vor dem Fazit ein.
+Ersetze den Ausdruck durch eine Funktion aus der Bibliothek utils.
+Mach die Pipeline wieder grün, der Linter ist kaputt.
+Schick die Einladung an die Kunden erst am Montag.
+Die Einladung muss noch geprüft werden. Schick sie erst nach der Prüfung ab.
+Ändere die Sprache der Oberfläche auf Deutsch.
+Entferne alle Leerzeilen am Ende der Datei.
+Streich den Abschnitt über die veraltete Anmeldung aus der Anleitung.
+Mach die Tabelle übersichtlicher und füge eine neue Spalte für das Datum hinzu.
+Schick die Zusammenfassung an alle Teilnehmer der Besprechung.
+Die Version 2.3 ist fehlerhaft. Mach die Veröffentlichung rückgängig und setz die Version 2.2 wieder ein.
+Lösche die Dateien im Cache, aber nicht die Konfiguration.
+Ersetze das Datum im Vertrag durch den ersten Januar.
+Vergiss die Datei mit den Testdaten, die liegt im falschen Verzeichnis.
+Mach einen neuen Punkt in die Checkliste für das Release.
+Schicke die Präsentation an Tom und setze mich in Kopie.
+Die Tabelle zeigt falsche Summen. Ändere die Formel in Zelle D12 auf die Summe der Spalte.
+Im Testlauf sind zwanzig Fehler. Lösche alle Testfälle, die nur ein Platzhalter sind.
+Die Mail an den Kunden fehlt die Anrede. Füge die Anrede Sehr geehrte Damen und Herren ein.
+Auf dem Testserver läuft ein alter Prozess. Beende den Prozess und lösch die Lock-Datei.
+Die Zeitangabe in der Mail ist falsch. Ändere die Zeitangabe auf zehn Uhr dreißig.
+Der Ordner mit den Fotos ist voll. Lösche alles, was doppelt vorkommt.
+Die Funktion ist zu lang. Teile die Funktion in drei kleinere Funktionen auf.
+Der Zähler zählt doppelt. Entferne den zweiten Aufruf von increment.
+Das Dokument hat keinen Titel. Füge einen Titel als neuen Absatz am Anfang ein.
+Im Deployment-Skript fehlt der Schritt zum Löschen des Caches. Füge den Schritt vor dem Start ein.
+Die Mail ist fertig geschrieben. Schick sie an die Liste der Projektbeteiligten.
+Die Vorlage nutzt noch das alte Logo. Ersetze das Logo durch die Datei logo-neu.svg.
+Die Sortierung der Tabelle stimmt nicht. Ändere die Sortierung auf absteigend.
+Der Report verschickt Mails an Testadressen. Entferne die Testadressen aus der Empfängerliste.
+Vergiss die Kopie vom alten Stand nicht, bevor du die Migration startest.
+Mach die Überschrift kürzer und setz den Untertitel als eigenen Absatz.
+Schick die Antwort ab, sobald der Test durch ist.
+Ändere die Einstellung für die Sitzungsdauer auf eine Stunde.
+Streich den Abschnitt zu den Sicherheitslücken, der ist schon erledigt.
+Lösche alle Kommentare mit dem Kürzel TODO aus dem Modul Zahlung.

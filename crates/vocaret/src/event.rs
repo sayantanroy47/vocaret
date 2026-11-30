@@ -180,9 +180,11 @@ pub enum CommandKind {
     NewParagraph,
     /// "Scratch that." as a whole utterance: undo the previous dictation.
     Undo,
-    /// "Replace `target` with `replacement`." / "Change X to Y."
+    /// "Replace `target` with `replacement`." / "Change X to Y." A target that
+    /// starts with an article or a pronoun ("Change the timeout to ...") is
+    /// an instruction, dictated rather than reported.
     Replace,
-    /// "Delete `target`."
+    /// "Delete `target`." / "Delete the word X."
     Delete,
     /// "Delete the last word."
     DeleteLastWord,

@@ -242,6 +242,8 @@ struct IngestState {
     std::vector<float> staging;       // 16 kHz samples not yet framed
     std::vector<float> frames;        // framed samples awaiting the endpointer
     std::vector<float> frame_probs;   // one per pending frame
+    VadGain vad_gain;                 // level for Silero (the frames themselves are not changed)
+    std::vector<float> vad_in;        // `frames` at that level
     std::vector<uint8_t> frame_voiced;
     size_t frames_consumed = 0;       // pending frames already applied
     int frame = 320;

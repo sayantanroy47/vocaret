@@ -1,0 +1,110 @@
+new_line	Neue Zeile.
+new_line	Neue Zeile bitte.
+new_line	Zeilenumbruch.
+new_line	Neue Zeile beginnen.
+new_line	Beginne eine neue Zeile.
+new_line	Füge eine neue Zeile ein.
+new_line	Mach eine neue Zeile.
+new_line	Nächste Zeile.
+new_line	Zeile umbrechen.
+new_line	Schreib in einer neuen Zeile weiter.
+new_paragraph	Neuer Absatz.
+new_paragraph	Neuer Absatz bitte.
+new_paragraph	Absatz einfügen.
+new_paragraph	Beginne einen neuen Absatz.
+new_paragraph	Füge einen neuen Absatz ein.
+new_paragraph	Mach einen neuen Absatz.
+new_paragraph	Nächster Absatz.
+new_paragraph	Absatzumbruch.
+new_paragraph	Schreib in einem neuen Absatz weiter.
+new_paragraph	Neuen Absatz beginnen.
+undo	Rückgängig.
+undo	Rückgängig machen.
+undo	Mach das rückgängig.
+undo	Das rückgängig machen.
+undo	Nimm das zurück.
+undo	Nimm das bitte zurück.
+undo	Mach das Letzte rückgängig.
+undo	Streich das.
+undo	Nimm das Gesagte zurück.
+undo	Das nimm bitte zurück.
+replace	Ersetze Montag durch Dienstag.
+replace	Ersetze Cache durch Redis.
+replace	Ersetze Staging durch Produktion.
+replace	Tausch Bob gegen Alice aus.
+replace	Ersetze Bob durch Alice.
+replace	Ändere Cache zu Redis.
+replace	Ersetze das Wort Hallo durch Hi.
+replace	Ersetze Freitag durch Donnerstag.
+replace	Tausche Staging gegen Produktion aus.
+replace	Ersetz Montag durch Mittwoch.
+delete	Lösch das Wort dringend.
+delete	Entferne das Wort dringend.
+delete	Lösch die Phrase übrigens.
+delete	Entferne die Phrase übrigens.
+delete	Streich das Wort eigentlich.
+delete	Entferne das Wort halt.
+delete	Lösch den Satzteil Mit freundlichen Grüßen.
+delete	Lösch bitte das Wort ähm.
+delete	Entferne die Wendung bei uns.
+delete	Lösch das Wort vielleicht.
+delete_last_word	Lösch das letzte Wort.
+delete_last_word	Entferne das letzte Wort.
+delete_last_word	Lösch das letzte Wort bitte.
+delete_last_word	Lösch das Wort davor.
+delete_last_word	Entferne das vorherige Wort.
+delete_last_word	Nimm das letzte Wort weg.
+delete_last_word	Lösch das eben gesagte Wort.
+delete_last_word	Lösch einfach das letzte Wort.
+delete_last_word	Lösch das Wort.
+delete_last_word	Streich das letzte Wort.
+delete_last_sentence	Lösch den letzten Satz.
+delete_last_sentence	Entferne den letzten Satz.
+delete_last_sentence	Lösch den letzten Satz bitte.
+delete_last_sentence	Entferne den vorherigen Satz.
+delete_last_sentence	Lösch den vorherigen Satz.
+delete_last_sentence	Streich den letzten Satz.
+delete_last_sentence	Nimm den letzten Satz weg.
+delete_last_sentence	Lösch den Satz davor.
+delete_last_sentence	Lösch diesen Satz.
+delete_last_sentence	Lösch den allerletzten Satz.
+bullet_list	Aufzählung.
+bullet_list	Mach eine Aufzählung daraus.
+bullet_list	Mach daraus eine Aufzählung.
+bullet_list	Mach das zu einer Aufzählung.
+bullet_list	Wandle das in eine Aufzählung um.
+bullet_list	Mach daraus eine Stichpunktliste.
+bullet_list	Stichpunkte daraus machen.
+bullet_list	Mach das zu Stichpunkten.
+bullet_list	Bitte mach daraus eine Aufzählung.
+bullet_list	Eine Aufzählungsliste daraus machen.
+numbered_list	Nummerierte Liste.
+numbered_list	Mach daraus eine nummerierte Liste.
+numbered_list	Mach daraus eine Nummerierung.
+numbered_list	Mach das zu einer nummerierten Liste.
+numbered_list	Wandle das in eine nummerierte Liste um.
+numbered_list	Nummeriere das.
+numbered_list	Nummeriere die Punkte.
+numbered_list	Mach daraus eine nummerierte Liste bitte.
+numbered_list	Mach das zu einer Nummerierung.
+numbered_list	Eine nummerierte Liste daraus machen.
+send	Absenden.
+send	Sende es ab.
+send	Abschicken.
+send	Schick es ab.
+send	Sende die Nachricht.
+send	Schick die Nachricht ab.
+send	Absenden bitte.
+send	Nachricht absenden.
+send	Sende das ab.
+send	Schick das bitte ab.
+clear	Alles löschen.
+clear	Nachricht löschen.
+clear	Lösch die ganze Nachricht.
+clear	Alles wegwischen.
+clear	Von vorne anfangen.
+clear	Neu anfangen.
+clear	Nochmal von vorn.
+clear	Alles leeren.
+clear	Lösch alles und fang neu an.
+clear	Die Nachricht leeren.

@@ -1,0 +1,120 @@
+Undo the migration.
+Change it to async.
+Rename the helper.
+Delete the old fixture.
+Swap the logger out.
+Remove the dead code.
+Send the patch to review.
+Clear the cache directory.
+Make the field optional.
+Bullet the release notes.
+Format the config file.
+Number the migration steps.
+Start the worker again.
+Replace the sleep call.
+Erase the old branch.
+Remove the unused imports from the parser.
+Rename the helper to parse config.
+Replace the regex in the validator with a proper tokenizer.
+Swap the Postgres driver for the async client.
+Delete the deprecated endpoint from the API router.
+Change the default HTTP timeout to thirty seconds.
+Undo the last commit on this branch but keep the tests.
+Clear the stale entries from the Redis cache before the job runs.
+Make the version field in the manifest a string.
+Turn the design notes in the README into a bulleted list.
+Format every YAML file in the deploy folder.
+Number the steps in the migration guide.
+Start the Kafka consumer in the staging environment.
+Erase the seed data from the fixtures directory.
+Submit the pull request against the release branch.
+Replace the hard-coded bucket name with an environment variable.
+Remove the feature flag for the old checkout flow.
+Change the CSV export to use semicolons as delimiters.
+Rename the table to order_items and update the foreign keys.
+Delete the stale Terraform modules under infra/legacy.
+Undo the schema change in the staging database.
+Swap the custom retry loop for the shared backoff helper.
+Remove the duplicate entries from the users table.
+Change the branch name in the CI workflow to main.
+Make the cache layer optional through a config flag.
+Turn the error codes in the docs into a table.
+Clear the temporary upload folder after each job.
+Replace the Docker base image with a slimmer one.
+Delete the commented-out blocks in the router file.
+Rename the environment variables to use the APP_ prefix.
+Format the JSON fixtures so the diffs are readable.
+Send the release notes to the docs repository.
+Start the scheduler after the database is ready.
+Remove the old migration that drops the audit table.
+Change the logging level in production to warn.
+Swap the chart library for a lighter one in the dashboard.
+Replace the nested callbacks in the upload handler with async functions.
+Delete the temporary files that the build leaves in dist.
+Rename the service class to match its file name.
+Clear the saved sessions in the test database between runs.
+Make the timeout configurable per endpoint in the client.
+Remove the deprecated flag from the CLI options.
+Number the sections in the architecture document.
+Change the default port in the dev server config to 4000.
+Replace the manual JSON parsing with the schema validator.
+Delete the unused CSS classes in the settings page.
+Turn the meeting notes into a bulleted summary.
+Format the Python files with the repo's black settings.
+Start the local emulator before the integration tests run.
+Remove the hardcoded API key from the sample config.
+Undo the rename of the utils module.
+Change the return type of the parse function to an optional list.
+The login test is flaky. Replace the sleep with a proper wait.
+The migration fails on an empty table. Undo the change and add a guard before the index.
+The pipeline takes twenty minutes. Remove the duplicate build step from the job.
+Search results come back unsorted. Change the default sort to relevance.
+The feed loads too much data. Make the page size smaller.
+The changelog is hard to scan. Turn the entries into a bulleted list.
+The export is missing timestamps. Add them and format the date as ISO 8601.
+The branch is full of debug commits. Squash them into one clean commit.
+The config is duplicated across two folders. Delete the old copy in config.
+Imports break on accented characters. Change the encoding to UTF-8.
+The model takes ages to load on startup. Start the cache warmup after the server is up.
+The release notes for 2.3 are missing. Write them and send them to the team.
+The Helm values are out of date. Replace the image tags with the current versions.
+The test suite uses real API keys. Remove them from the fixtures and replace them with placeholders.
+The error list is unsorted. Number the entries by severity.
+The Docker build is very slow. Reorder the COPY steps so the cache is used.
+The ticket module has no delete test. Add one and rename the test file to match.
+Staging is running with old secrets. Replace them in the vault and restart the pods.
+The last commit message is wrong. Rename it before we push.
+The environment variables are undocumented. Add a table to the README and sort it alphabetically.
+The scheduler fires twice a day. Remove the second cron entry from the crontab file.
+The migration named a column wrong. Undo the migration and rename the column.
+The client throws on empty responses. Make the field optional in the response type.
+The frontend shows stale data. Clear the service worker cache on load.
+The tests fail locally on timezone. Replace the hardcoded timezone with a config value.
+The pull request touches too many files. Remove the unrelated changes from the branch.
+The Windows build breaks on the script. Change the path separators to portable joins.
+The sitemap lists pages twice. Delete the duplicate entries.
+The dashboard shows nothing for yesterday. Set the date filter to the last twenty four hours.
+The dependencies are old. Update the packages in package.json and rebuild.
+The parser swallows errors silently. Change it so it reports every error.
+The logs are too noisy. Remove the debug statements from production code.
+The images are too large. Change the compression to WebP.
+The error page is broken. Replace the 404 template with the correct component.
+Settings don't persist after reload. Change the save handler so it writes the value.
+The job runs twice a day. Remove the extra trigger from the workflow file.
+The password field shows up in the logs. Remove it from the log output.
+The fixtures folder has old screenshots. Delete the files older than a year.
+The handbook links are broken. Replace the old paths with the new routes.
+The team wants an overview. Turn the results into a table and send it to the list.
+The cron job runs too often. Change the interval to hourly.
+The fixture data is incomplete. Add the missing fields to the fixture file.
+The branch is behind main. Rebase it onto main and push.
+The test runner leaks handles. Close the database connection in the teardown.
+The API docs are missing examples. Add examples to each endpoint section.
+The form resets on every render. Change the state hook so it keeps the values.
+The deploy script ignores errors. Make it exit when a command fails.
+The search index is stale. Rebuild the index after each import.
+The metrics name is misspelled. Rename it to request_latency_seconds.
+The mobile layout overflows. Change the container to wrap its children.
+The checkout test is slow. Replace the real payment call with the mock.
+The config loader ignores defaults. Make it fall back to the default values.
+The build artifacts are committed. Remove the dist folder from the repository and add it to gitignore.

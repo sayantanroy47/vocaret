@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vocaret voice recorder</title>
+<style>
+  :root { color-scheme: light dark; --fg: #1b1f23; --muted: #667; --bg: #fafafa; --card: #fff; --line: #d8dbe0; --accent: #c2410c; --ok: #15803d; }
+  @media (prefers-color-scheme: dark) { :root { --fg: #e8e8ea; --muted: #99a; --bg: #15171a; --card: #1e2125; --line: #33373d; --accent: #fb923c; --ok: #4ade80; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: var(--fg); background: var(--bg); }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.lead { margin: 0 0 20px; color: var(--muted); }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-bottom: 16px; }
+  label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+  input[type=text], select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--fg); min-width: 150px; }
+  label.check { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--fg); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
+  .meta { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+  #say { font-size: 26px; line-height: 1.35; margin: 14px 0 6px; min-height: 2.7em; }
+  #hint { font-size: 14px; color: var(--muted); min-height: 1.5em; margin: 0 0 14px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  button { font: inherit; padding: 9px 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary.live { animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .6; } }
+  @media (prefers-reduced-motion: reduce) { button.primary.live { animation: none; } }
+  #meter { flex: 1 1 140px; height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; min-width: 120px; }
+  #meter i { display: block; height: 100%; width: 0; background: var(--ok); }
+  #status { margin-top: 14px; font-size: 14px; min-height: 1.5em; }
+  #status.warn { color: var(--accent); }
+  kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+  footer { margin-top: 18px; font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Voice recorder</h1>
+  <p class="lead">Read each sentence aloud the way you would dictate it. Recordings are saved on this computer only, under <code>bench/data/voice-raw</code>.</p>
+
+  <div class="row">
+    <label>Your name or initials
+      <input id="speaker" type="text" placeholder="e.g. sr" autocomplete="off" maxlength="24">
+    </label>
+    <label>Sentences
+      <select id="lang"><option value="en">English</option><option value="de">German</option></select>
+    </label>
+    <label>Microphone
+      <select id="device"><option value="">Default</option></select>
+    </label>
+    <label class="check"><input id="dsp" type="checkbox" checked> Browser audio processing</label>
+  </div>
+
+  <div class="card">
+    <div class="meta"><span id="kind"></span><span id="progress"></span></div>
+    <div id="say">Enter your name to begin.</div>
+    <p id="hint"></p>
+    <div class="buttons">
+      <button id="rec" class="primary" disabled>Record</button>
+      <button id="play" disabled>Play</button>
+      <button id="prev" disabled>Back</button>
+      <button id="next" disabled>Skip</button>
+      <div id="meter" aria-hidden="true"><i></i></div>
+    </div>
+    <div id="status" role="status"></div>
+  </div>
+
+  <footer>
+    <kbd>Space</kbd> starts and stops a recording; stopping saves it and moves on. Record a sentence again to replace it.
+    With "Browser audio processing" on, the microphone is captured the way the playground captures it (echo cancellation,
+    noise suppression, automatic gain); off records the microphone as it is, into a separate folder ending in <code>-raw</code>,
+    so the two can be compared.
+  </footer>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let prompts = [], done = new Set(), index = 0;
+let ctx = null, stream = null, node = null, chunks = [], recording = false, lastUrl = null, audio = null;
+
+function speakerId() {
+  const s = $('speaker').value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  return s ? s + ($('dsp').checked ? '' : '-raw') : '';
+}
+function setStatus(text, warn) { $('status').textContent = text; $('status').className = warn ? 'warn' : ''; }
+
+const HINTS = {
+  command: 'A voice command: say it as an instruction, with a short pause before the last sentence.',
+  repair: 'Say it exactly as written, slips and corrections included.',
+  symbol: 'Say the words "slash", "dot", "dash" and so on as written.',
+};
+
+async function load() {
+  const speaker = speakerId();
+  const r = await fetch('/prompts?lang=' + $('lang').value + '&speaker=' + encodeURIComponent(speaker));
+  const data = await r.json();
+  prompts = data.prompts;
+  done = new Set(data.done);
+  index = Math.max(0, prompts.findIndex((p) => !done.has(p.id)));
+  show();
+}
+function show() {
+  const ready = !!speakerId() && prompts.length > 0;
+  const p = prompts[index];
+  $('rec').disabled = !ready;
+  $('prev').disabled = !ready || index === 0;
+  $('next').disabled = !ready || index >= prompts.length - 1;
+  $('progress').textContent = ready ? done.size + ' of ' + prompts.length + ' recorded' : '';
+  if (!ready) { $('say').textContent = 'Enter your name to begin.'; $('kind').textContent = ''; $('hint').textContent = ''; return; }
+  $('say').textContent = p.say;
+  $('kind').textContent = p.id + (done.has(p.id) ? ' (recorded)' : '');
+  $('hint').textContent = HINTS[p.kind] || '';
+}
+
+// Runs in the audio thread: hands every block of microphone samples to the page.
+const TAP = [
+  "class Tap extends AudioWorkletProcessor {",
+  "  process(inputs) {",
+  "    const ch = inputs[0] && inputs[0][0];",
+  "    if (ch) this.port.postMessage(ch.slice(0));",
+  "    return true;",
+  "  }",
+  "}",
+  "registerProcessor('tap', Tap);",
+].join("\n");
+async function openMic() {
+  if (ctx) return;
+  const on = $('dsp').checked;
+  const device = $('device').value;
+  stream = await navigator.mediaDevices.getUserMedia({ audio: Object.assign(
+    { channelCount: 1, echoCancellation: on, noiseSuppression: on, autoGainControl: on },
+    device ? { deviceId: { exact: device } } : {}) });
+  ctx = new AudioContext({ sampleRate: 16000 });
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([TAP], { type: 'text/javascript' })));
+  node = new AudioWorkletNode(ctx, 'tap');
+  node.port.onmessage = (e) => {
+    let peak = 0;
+    for (const v of e.data) peak = Math.max(peak, Math.abs(v));
+    $('meter').firstElementChild.style.width = Math.min(100, Math.round(peak * 100)) + '%';
+    $('meter').firstElementChild.style.background = peak >= 0.99 ? 'var(--accent)' : 'var(--ok)';
+    if (recording) chunks.push(e.data);
+  };
+  ctx.createMediaStreamSource(stream).connect(node);
+  listDevices();
+}
+function closeMic() {
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  if (ctx) ctx.close();
+  ctx = stream = node = null;
+}
+async function listDevices() {
+  const devices = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
+  const current = $('device').value;
+  $('device').innerHTML = '<option value="">Default</option>';
+  for (const d of devices) {
+    if (!d.deviceId || d.deviceId === 'default') continue;
+    const o = document.createElement('option');
+    o.value = d.deviceId; o.textContent = d.label || 'Microphone';
+    $('device').appendChild(o);
+  }
+  $('device').value = current;
+}
+
+function wav(samples, rate) {
+  const buf = new ArrayBuffer(44 + samples.length * 2), v = new DataView(buf);
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + samples.length * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true);
+  v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data');
+  v.setUint32(40, samples.length * 2, true);
+  for (let i = 0; i < samples.length; i++) {
+    const s = Math.max(-1, Math.min(1, samples[i]));
+    v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+  }
+  return buf;
+}
+
+async function toggle() {
+  if ($('rec').disabled) return;
+  if (!recording) {
+    try { await openMic(); } catch (e) { setStatus('Microphone: ' + e.message, true); return; }
+    chunks = []; recording = true;
+    $('rec').textContent = 'Stop and save'; $('rec').classList.add('live');
+    setStatus('Recording...');
+    return;
+  }
+  recording = false;
+  $('rec').textContent = 'Record'; $('rec').classList.remove('live');
+  const n = chunks.reduce((a, c) => a + c.length, 0);
+  const all = new Float32Array(n);
+  let o = 0, clipped = 0, peak = 0;
+  for (const c of chunks) { all.set(c, o); o += c.length; }
+  for (const v of all) { const a = Math.abs(v); if (a > peak) peak = a; if (a >= 0.999) clipped++; }
+  if (n < ctx.sampleRate / 2) { setStatus('That was shorter than half a second: record it again.', true); return; }
+  const p = prompts[index];
+  const body = wav(all, ctx.sampleRate);
+  const r = await fetch('/save?speaker=' + encodeURIComponent(speakerId()) + '&id=' + p.id, { method: 'POST', body });
+  if (!r.ok) { setStatus('Could not save: ' + (await r.text()), true); return; }
+  if (lastUrl) URL.revokeObjectURL(lastUrl);
+  lastUrl = URL.createObjectURL(new Blob([body], { type: 'audio/wav' }));
+  $('play').disabled = false;
+  done.add(p.id);
+  let note = 'Saved ' + p.id + ' (' + (n / ctx.sampleRate).toFixed(1) + ' s).';
+  let warn = false;
+  if (clipped > n / 1000) { note += ' It is clipped: move back from the microphone or lower its level, then record it again.'; warn = true; }
+  else if (peak < 0.05) { note += ' It is very quiet: move closer or raise the microphone level, then record it again.'; warn = true; }
+  setStatus(note, warn);
+  if (!warn && index < prompts.length - 1) index++;
+  show();
+}
+
+$('rec').onclick = toggle;
+$('play').onclick = () => { if (lastUrl) { if (audio) audio.pause(); audio = new Audio(lastUrl); audio.play(); } };
+$('prev').onclick = () => { if (index > 0) { index--; show(); } };
+$('next').onclick = () => { if (index < prompts.length - 1) { index++; show(); } };
+$('speaker').oninput = () => { if (!recording) load(); };
+$('lang').onchange = () => { if (!recording) load(); };
+$('dsp').onchange = () => { if (!recording) { closeMic(); load(); } };
+$('device').onchange = () => { if (!recording) closeMic(); };
+document.addEventListener('keydown', (e) => {
+  if (e.code !== 'Space' || e.repeat) return;
+  const t = e.target.tagName;
+  if (t === 'INPUT' || t === 'SELECT' || t === 'BUTTON') { if (t !== 'BUTTON') return; }
+  e.preventDefault();
+  toggle();
+});
+load();
+</script>
+</body>
+</html>
