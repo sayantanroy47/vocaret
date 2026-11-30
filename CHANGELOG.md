@@ -4,7 +4,7 @@ Notable changes to the native engine, the Rust crates and the npm packages.
 `1.0.0` is the first release; nothing was published before it. The entries
 below describe it against the development tree it grew from.
 
-## Unreleased
+## 1.2.2 (2026-11-30)
 
 A cleanup release. The C header, the crates' public items and the packages'
 exports are unchanged.

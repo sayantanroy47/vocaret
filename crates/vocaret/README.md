@@ -46,9 +46,9 @@ In the consuming build, unpack it and point `VOCARET_LIB_DIR` at the prefix or
 at its `lib/` directory. Nothing native is compiled then:
 
 ```sh
-curl -fsSLO https://github.com/sayantanroy47/vocaret/releases/download/v1.2.1/vocaret-1.2.1-linux-x64-avx2.tar.gz
-mkdir -p third_party && tar -xzf vocaret-1.2.1-linux-x64-avx2.tar.gz -C third_party
-VOCARET_LIB_DIR=$PWD/third_party/vocaret-1.2.1-linux-x64-avx2 cargo build --release
+curl -fsSLO https://github.com/sayantanroy47/vocaret/releases/download/v1.2.2/vocaret-1.2.2-linux-x64-avx2.tar.gz
+mkdir -p third_party && tar -xzf vocaret-1.2.2-linux-x64-avx2.tar.gz -C third_party
+VOCARET_LIB_DIR=$PWD/third_party/vocaret-1.2.2-linux-x64-avx2 cargo build --release
 ```
 
 Or set it per project in `.cargo/config.toml`:
