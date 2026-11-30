@@ -1079,17 +1079,12 @@ pub(crate) mod init {
 
     pub(crate) fn session_config() -> sys::vocaret_session_config {
         let mut v = MaybeUninit::<sys::vocaret_session_config>::zeroed();
-        // SAFETY: as in engine_config.
-        let mut c = unsafe {
+        // SAFETY: as in engine_config. The init also sets up the nested
+        // context (vocaret.h).
+        unsafe {
             sys::vocaret_session_config_init(v.as_mut_ptr());
             v.assume_init()
-        };
-        // The header does not say whether session_config_init also
-        // initialises the nested context; make sure it is versioned.
-        if c.context.struct_size == 0 {
-            c.context = context();
         }
-        c
     }
 }
 
@@ -1097,7 +1092,6 @@ pub(crate) mod init {
 /// structs with `struct_size` set keep the crate type-checking. They are never
 /// handed to C (no C function can be called without linking).
 #[cfg(feature = "no-link")]
-#[allow(dead_code)]
 pub(crate) mod init {
     use core::mem::{size_of, MaybeUninit};
     use vocaret_sys as sys;
@@ -1292,8 +1286,8 @@ mod tests {
 
     #[test]
     fn to_raw_writes_every_field() {
-        // Against poisoned bases, the Rust defaults produce the documented
-        // native defaults (README "Configuration reference").
+        // Against poisoned bases, the Rust defaults produce the native
+        // defaults that vocaret.h documents.
         let mut base: sys::vocaret_session_config = poisoned();
         base.context = poisoned();
         let r = SessionConfig::new("m").to_raw(base).unwrap().raw;

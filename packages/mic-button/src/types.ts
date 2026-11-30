@@ -15,7 +15,7 @@ export interface MicLevel {
 
 export const MIC_STATES: readonly MicState[] = ['idle', 'listening', 'speech', 'finalizing', 'error', 'disabled'];
 
-/** The ribbon is the only family. `aura` and `halo` are retired (see attic/). */
+/** The ribbon is the only family. */
 export const MIC_VARIANTS = ['ribbon'] as const;
 export type MicVariant = (typeof MIC_VARIANTS)[number];
 

@@ -50,18 +50,8 @@ private:
     LogSink *prev_;
 };
 
-LogSink *current_log_sink();
-
-// While alive on a thread, backend ERROR lines are demoted to DEBUG (used
-// while a decode is being aborted, where whisper reports "failed to encode").
-class ScopedQuietBackend {
-public:
-    ScopedQuietBackend();
-    ~ScopedQuietBackend();
-
-private:
-    bool prev_;
-};
+// While set on a thread, backend ERROR and WARN lines are demoted to DEBUG
+// (a decode that is being aborted makes the backend report "failed to encode").
 void set_backend_quiet(bool quiet);
 
 // While alive on a thread, backend INFO lines are demoted to DEBUG (the
@@ -96,7 +86,7 @@ private:
 // called before the first whisper/ggml call.
 void install_backend_log_hook();
 
-#define PL_LOG(sink, lvl, ...)                                              \
+#define VOCARET_LOGF(sink, lvl, ...)                                        \
     do {                                                                    \
         if ((sink) && (sink)->enabled(lvl)) (sink)->logf(lvl, __VA_ARGS__); \
     } while (0)

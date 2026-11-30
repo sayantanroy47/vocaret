@@ -72,37 +72,4 @@ bool stab_update_partial(StabState &st, const std::vector<Word> &hyp, bool allow
     return true;
 }
 
-void stab_apply_final(StabState &st, const std::vector<Word> &hyp) {
-    if (!hyp.empty()) {
-        // The final decode re-transcribed the whole window with the most
-        // context and the final-quality preset: it replaces stable + tail.
-        st.stable.clear();
-        st.tail = hyp;
-    }
-    st.prev_tail.clear();
-    st.have_prev = false;
-}
-
-std::vector<Word> stab_words(const StabState &st) {
-    std::vector<Word> all;
-    all.reserve(st.committed.size() + st.stable.size() + st.tail.size());
-    all.insert(all.end(), st.committed.begin(), st.committed.end());
-    all.insert(all.end(), st.stable.begin(), st.stable.end());
-    all.insert(all.end(), st.tail.begin(), st.tail.end());
-    return all;
-}
-
-std::string stab_text(const StabState &st, uint32_t *stable_bytes) {
-    std::vector<Word> all = stab_words(st);
-    const size_t n_settled = st.committed.size() + st.stable.size();
-    if (stable_bytes) *stable_bytes = static_cast<uint32_t>(join_words(all, 0, n_settled).size());
-    return join_words(all);
-}
-
-void stab_commit(StabState &st, size_t n) {
-    n = std::min(n, st.stable.size());
-    st.committed.insert(st.committed.end(), st.stable.begin(), st.stable.begin() + static_cast<std::ptrdiff_t>(n));
-    st.stable.erase(st.stable.begin(), st.stable.begin() + static_cast<std::ptrdiff_t>(n));
-}
-
 } // namespace vocaret

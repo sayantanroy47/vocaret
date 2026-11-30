@@ -19,7 +19,6 @@ public:
     void process(const float *in, size_t n, std::vector<float> &out);
     // Emits the outputs still owed for all input seen so far (zero-padded).
     void flush(std::vector<float> &out);
-    int in_rate() const { return in_rate_; }
 
 private:
     float kernel(double u) const;

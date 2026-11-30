@@ -114,8 +114,8 @@ function(_vocaret_imported_location tgt out_var)
     set(${out_var} "${_loc}" PARENT_SCOPE)
 endfunction()
 
-# Depth-first walk. Appends to the caller's _pl_order (static targets in
-# post-order) and _pl_system (directives in first-seen order).
+# Depth-first walk. Appends to the global properties _VOCARET_ORDER (static
+# targets in post-order) and _VOCARET_SYSTEM (directives in first-seen order).
 function(_vocaret_visit tgt)
     get_property(_seen GLOBAL PROPERTY _VOCARET_VISITED)
     if("${tgt}" IN_LIST _seen)

@@ -82,7 +82,7 @@ struct SessionConfig {
     bool commits = true;               // pause commits enabled
     uint32_t commit_pause_ms = 300;
     uint32_t commit_min_speech_ms = 2000;
-    uint32_t cleanup = 0x7;            // kClean* bits (cleanup.h); 0 = off
+    uint32_t cleanup = VOCARET_CLEANUP_DEFAULT; // kClean* bits (cleanup.h); 0 = off
     uint32_t endpoint_open_ms = 1000;  // endpoint while the text is mid-sentence (= endpoint_silence_ms: off)
 };
 
@@ -153,7 +153,7 @@ struct LiveWindow {
     };
     std::vector<FrameMark> marks;
     bool voicing_known = true;     // false with Silero (no spectral voicing; it rejects noise itself)
-    StabState stab;                // stable + tail of this window (stab.committed unused)
+    StabState stab;                // stable + tail of this window
     bool partial_wanted = false;
     size_t audio_at_request = 0;
     std::string last_partial_text;
@@ -384,7 +384,6 @@ public:
     double last_partial_start_ms = 0;
     double partial_ema_ms = 0;
     bool waiting_room = false;
-    double finish_wall_ms = 0;
 
     // Helpers (m held).
     size_t event_room() const;

@@ -9,6 +9,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <cstdlib>
 #include <memory>
 #include <string>
 #include <utility>
@@ -149,7 +150,17 @@ ModelFamily sniff_model_family(const std::string &path);
 // Throws vocaret::Error like load_whisper_model.
 std::shared_ptr<BackendModel> load_parakeet_model(const std::string &path, const LoadOptions &opt);
 uint64_t estimate_parakeet_model_bytes(uint64_t file_bytes, int n_states);
-bool parakeet_backend_available();
+
+// Vocabulary biasing, both decoders: the boost for the first token of any
+// term, relative to vocabulary_boost (VOCARET_VOCAB_START_RATIO overrides it
+// for experiments).
+inline float vocab_start_boost_ratio() {
+    static const float r = [] {
+        const char *e = std::getenv("VOCARET_VOCAB_START_RATIO");
+        return e ? static_cast<float>(std::atof(e)) : 0.35f;
+    }();
+    return r;
+}
 
 bool whisper_backend_available();
 const char *whisper_backend_system_info();

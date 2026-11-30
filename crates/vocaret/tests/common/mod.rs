@@ -14,7 +14,6 @@ use std::thread::{self, Thread};
 use std::time::{Duration, Instant};
 
 pub const RATE: u32 = 16_000;
-pub const SCRIPT: &str = "the quick brown fox jumps over the lazy dog";
 
 pub fn engine() -> Engine {
     let mut cfg = EngineConfig::default();

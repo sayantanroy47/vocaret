@@ -34,11 +34,9 @@ function Write-HeaderHash {
 
 if ($HashOnly) { Write-HeaderHash; exit 0 }
 
-if (-not $env:LIBCLANG_PATH) {
-    $env:LIBCLANG_PATH = Join-Path $root '.tools\venv\Lib\site-packages\clang\native'
-}
 $bindgen = Get-Command bindgen -ErrorAction SilentlyContinue
-if ($bindgen) { $bindgen = $bindgen.Source } else { $bindgen = Join-Path $root '.tools\cargo-home\bin\bindgen.exe' }
+if (-not $bindgen) { throw 'bindgen is not on PATH. Install it with: cargo install bindgen-cli --locked' }
+$bindgen = $bindgen.Source
 
 & $bindgen $header `
     --output $out `

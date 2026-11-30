@@ -140,9 +140,9 @@ fn commit_settings_are_validated_by_the_core() {
     assert!(matches!(engine.open_session(&cfg), Err(Error::InvalidRequest { .. })));
 }
 
-/// Review finding 5a: API calls from inside the log handler fail instead of
-/// deadlocking or re-entering the library (also on the caller's own thread
-/// during a blocking `load_model`).
+/// API calls from inside the log handler fail instead of deadlocking or
+/// re-entering the library (also on the caller's own thread during a
+/// blocking `load_model`).
 #[test]
 fn api_calls_from_the_log_handler_are_refused() {
     type Slot = Arc<Mutex<Option<(Engine, vocaret::Session)>>>;

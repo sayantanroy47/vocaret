@@ -54,7 +54,8 @@ pub(crate) fn ptr_or_null(s: &Option<CString>) -> *const c_char {
     s.as_ref().map_or(core::ptr::null(), |c| c.as_ptr())
 }
 
-/// Saturating usize -> u32 for counts that the library takes as `uint32_t`.
+/// usize -> u32 for counts that the library takes as `uint32_t`; a count that
+/// does not fit is an error.
 pub(crate) fn count_u32(field: &str, n: usize) -> Result<u32> {
     u32::try_from(n).map_err(|_| Error::InvalidRequest { message: format!("too many entries in `{field}`") })
 }

@@ -46,8 +46,7 @@ constexpr int kPromptCommittedMax = 120;
 constexpr int kPromptVocabMax = 64;
 
 // Trie biasing: a boost for tokens that continue a partially matched term,
-// and a smaller one for the first token of any term.
-constexpr float kStartBoostRatio = 0.35f;
+// and a smaller one for the first token of any term (vocab_start_boost_ratio).
 constexpr int kMaxTermTokens = 24;
 
 // Diagnostic overrides (read once): VOCARET_ELASTIC_CTX=0 disables the
@@ -177,16 +176,6 @@ std::string ascii_lower(std::string s) {
 std::string ascii_capitalize(std::string s) {
     if (!s.empty() && s[0] >= 'a' && s[0] <= 'z') s[0] = static_cast<char>(s[0] - 32);
     return s;
-}
-
-// Start-of-term boost relative to vocabulary_boost (VOCARET_VOCAB_START_RATIO
-// overrides it for experiments).
-float start_boost_ratio() {
-    static const float r = [] {
-        const char *e = std::getenv("VOCARET_VOCAB_START_RATIO");
-        return e ? static_cast<float>(std::atof(e)) : kStartBoostRatio;
-    }();
-    return r;
 }
 
 // Spellings a term may be decoded in: as given, lower-case, capitalised;
@@ -719,7 +708,7 @@ private:
         if (static_cast<int>(b->vocab_prompt.size()) > kPromptVocabMax) b->vocab_prompt.resize(kPromptVocabMax);
         if (boost > 0) {
             b->boost = boost;
-            b->start_boost = boost * start_boost_ratio();
+            b->start_boost = boost * vocab_start_boost_ratio();
             for (const auto &term : vocab) {
                 for (const auto &f : surface_forms(term)) {
                     auto seq = tokenize(ctx_, f);

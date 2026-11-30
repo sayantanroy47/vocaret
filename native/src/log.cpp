@@ -54,10 +54,7 @@ void LogSink::disable() {
 
 ScopedLogSink::ScopedLogSink(LogSink *sink) : prev_(tl_sink) { tl_sink = sink; }
 ScopedLogSink::~ScopedLogSink() { tl_sink = prev_; }
-LogSink *current_log_sink() { return tl_sink; }
 
-ScopedQuietBackend::ScopedQuietBackend() : prev_(tl_quiet) { tl_quiet = true; }
-ScopedQuietBackend::~ScopedQuietBackend() { tl_quiet = prev_; }
 void set_backend_quiet(bool quiet) { tl_quiet = quiet; }
 
 ScopedDemoteBackendInfo::ScopedDemoteBackendInfo() : prev_(tl_demote_info) { tl_demote_info = true; }

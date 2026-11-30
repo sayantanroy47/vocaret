@@ -85,7 +85,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     eprintln!("{path}: {} samples at {} Hz", wav.samples.len(), wav.sample_rate);
 
     let mut engine_config = EngineConfig::default();
-    // Compute threads per decode (0 = physical cores, 1..8). Lower it when
+    // Compute threads per decode (0 = the physical cores, at most 8). Lower it when
     // the machine is shared: ggml's threads spin, so oversubscription is slow.
     if let Some(n) = std::env::var("VOCARET_NUM_THREADS").ok().and_then(|v| v.parse().ok()) {
         engine_config.num_threads = n;

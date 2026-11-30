@@ -41,7 +41,6 @@ public:
     // from -65 to -29 dBFS) and must not be blanked until that decays.
     void reset_utterance() override { peak_db_ = -200.0f; }
     const uint8_t *voiced() const override { return voiced_.data(); }
-    float noise_floor_db() const { return floor_db_; }
 
     static constexpr int kFrame = 320; // 20 ms
 

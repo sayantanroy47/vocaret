@@ -43,8 +43,6 @@ constexpr uint32_t kCleanSpokenPunctuation = 0x10;
 constexpr uint32_t kCleanNumbers = 0x20;
 constexpr uint32_t kCleanSpokenSymbols = 0x40;
 constexpr uint32_t kCleanCommands = 0x80;
-constexpr uint32_t kCleanDefault =
-    kCleanFillers | kCleanRepeats | kCleanHygiene | kCleanSelfCorrection | kCleanSpokenSymbols | kCleanCommands;
 // Rules whose decisions depend only on a word and its neighbours already
 // seen: safe for PARTIALs (their stable prefix never retracts).
 constexpr uint32_t kCleanPartialSafe = kCleanFillers | kCleanHygiene;
@@ -67,8 +65,5 @@ CleanupResult cleanup_words(const std::vector<Word> &words, uint32_t mask, const
 // before them ("No wait, actually Postgres."): the session then re-runs the
 // previous FINAL and this one together.
 bool starts_with_correction(const std::vector<Word> &words, const std::string &lang);
-
-// Convenience for tests: split, clean, join.
-std::string cleanup_text(const std::string &text, uint32_t mask, const std::string &lang);
 
 } // namespace vocaret

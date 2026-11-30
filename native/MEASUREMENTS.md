@@ -19,7 +19,8 @@ sections are kept for comparison and for hosts that load a Whisper model.
 All through the engine and `vocaret-cli` on the i7-9700K (8 cores), idle
 machine, Silero, unless stated. The tables below were measured at 4 threads;
 the numbers of the released engine (Ultra q6_k,
-default threads: en 6.4%, de 5.0%, switch 6.5%) are in `bench/out/report.md`.
+default threads: en 6.4%, de 5.0%, switch 6.5%) are in `bench/out/report.md`,
+which `python bench/report.py` writes (the output is not in the repository).
 
 **Model.** Parakeet Ultra (Moondream's post-training of parakeet-tdt-0.6b-v3)
 converted with `tools/convert` (v3 round trip: byte-identical file, 80/80

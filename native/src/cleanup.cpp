@@ -1118,10 +1118,4 @@ bool starts_with_correction(const std::vector<Word> &words, const std::string &l
     return cue && cue->strong && cue->cross && k.size() > cue->words.size();
 }
 
-std::string cleanup_text(const std::string &text, uint32_t mask, const std::string &lang) {
-    std::vector<Word> w = split_words(text);
-    fill_norms(w);
-    return join_words(cleanup_words(w, mask, lang).kept);
-}
-
 } // namespace vocaret

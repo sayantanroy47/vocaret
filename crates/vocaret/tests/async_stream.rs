@@ -145,8 +145,8 @@ fn stream_ends_on_close_from_another_thread() {
     drop(engine);
 }
 
-/// Review finding 5d: a waker running on the library's thread (inside the
-/// notify hook) drops the last handle of the session it belongs to.
+/// A waker running on the library's thread (inside the notify hook) drops
+/// the last handle of the session it belongs to.
 #[test]
 fn waker_drops_last_session_handle_on_library_thread() {
     use std::sync::{Arc, Mutex};

@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   OPTION_KEYS,
   attributeName,
-  changedOptions,
   definedOptions,
   cssPropertyName,
   kebab,
@@ -122,10 +121,6 @@ describe('presets and snippets', () => {
         expect(parseOption(k as OptionKey, v), `${name}.${k}`).toEqual(v);
       }
     }
-  });
-
-  it('changedOptions omits values equal to the defaults', () => {
-    expect(changedOptions({ visual: 'strands', glow: 0.5, accent: '#abc' })).toEqual({ accent: '#abc' });
   });
 
   it('attribute snippet round-trips to the same options', () => {

@@ -4,7 +4,8 @@ The engine ships with **one** recommended speech model. The voice-activity
 model is compiled into the library, so there is nothing else to download.
 
 Machine-readable version of this page: [manifest.json](manifest.json).
-Full benchmark: `bench/out/report.md`.
+Full benchmark: `bench/out/report.md`, which `python bench/report.py` writes
+from a run of the scripts in `bench/` (the output is not in the repository).
 
 ## The model
 

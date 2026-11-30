@@ -128,26 +128,6 @@ void utf8_append(std::string &out, uint32_t cp) {
     }
 }
 
-std::string utf8_sanitize(const std::string &s) {
-    if (utf8_valid(s)) return s;
-    std::string out;
-    out.reserve(s.size() + 8);
-    size_t i = 0;
-    while (i < s.size()) {
-        uint32_t cp;
-        size_t len = utf8_decode(s, i, &cp);
-        if (cp == 0xFFFD && len == 1 && static_cast<unsigned char>(s[i]) >= 0x80) {
-            // Drop stray bytes rather than spraying replacement characters:
-            // whisper can split a multi-byte character across tokens and lose
-            // a piece when a decode is cut short.
-        } else {
-            out.append(s, i, len);
-        }
-        i += len;
-    }
-    return out;
-}
-
 size_t utf8_floor(const std::string &s, size_t pos) {
     if (pos >= s.size()) return s.size();
     while (pos > 0 && (static_cast<unsigned char>(s[pos]) & 0xC0) == 0x80) --pos;

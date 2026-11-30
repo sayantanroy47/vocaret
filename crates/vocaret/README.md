@@ -355,7 +355,7 @@ with Y.", "New line.", "Make that a list.", "Scratch that.", "Send it.") has
 `command: Some(Command { kind, target, replacement, said })`; those words are
 not in `text`. Insert `text`, then apply the command to your draft; when a
 `Replace`/`Delete` target is not in the draft, insert `said` instead. See
-[INTEGRATION.md](../../INTEGRATION.md#voice-commands). `CleanupFlags::commands`
+[INTEGRATION.md](https://github.com/sayantanroy47/vocaret/blob/main/INTEGRATION.md#voice-commands). `CleanupFlags::commands`
 turns this off. `Word::original` holds what was heard where a stage rewrote a
 word, for one-click alternatives.
 
@@ -472,7 +472,8 @@ equal the native `*_init` values, and a test checks this field by field. See
 ## Testing
 
 - **Link-free unit tests:** `cargo test -p vocaret -p vocaret-sys --features no-link --lib --tests`.
-- **Against a prebuilt tree:** `VOCARET_LIB_DIR=native/dist cargo test --workspace`.
+- **Against a prebuilt tree:** `VOCARET_LIB_DIR=$PWD/native/dist cargo test --workspace`
+  (the path must be absolute).
 - **Vendored:** `VOCARET_WHISPER=OFF cargo test --workspace` for a quick
   fake-only build, or plain `cargo test --workspace` for the full build.
 - **Fake backend:** the integration tests use the core's fake backend (model

@@ -264,7 +264,6 @@ vocaret_status Session::finish() {
         std::lock_guard<std::mutex> lk(m);
         if (cancelled || finishing || state == VOCARET_STATE_FINISHED) return VOCARET_ERR_INVALID_STATE;
         finishing = true;
-        finish_wall_ms = now_ms();
         speech_prob.store(0);
         {
             InLock lk2(*this);

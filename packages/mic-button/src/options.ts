@@ -7,7 +7,6 @@ import {
   MIC_OPENS,
   MIC_THEMES,
   MIC_VISUALS,
-  type MicColourKey,
   type MicStyle,
   type ResolvedStyle,
 } from './types';
@@ -79,10 +78,6 @@ export const SPECS: { readonly [K in OptionKey]-?: Spec } = {
 };
 
 export const OPTION_KEYS = Object.keys(SPECS) as OptionKey[];
-
-export const COLOUR_KEYS: readonly MicColourKey[] = OPTION_KEYS.filter(
-  (k): k is MicColourKey => SPECS[k].kind === 'color',
-);
 
 /** `listeningAccent` -> `listening-accent`, `accent2` -> `accent-2`. */
 export const kebab = (key: string): string => key.replace(/([a-z])([A-Z0-9])/g, '$1-$2').toLowerCase();
@@ -204,18 +199,6 @@ export const MIC_DEFAULTS: Readonly<ResolvedStyle> = resolveStyle({});
 /** Entries of a style object that are set (`!== undefined`). */
 export function definedOptions(style: MicStyle): [string, Primitive][] {
   return Object.entries(style).filter(([, v]) => v !== undefined) as [string, Primitive][];
-}
-
-/** Layers for a style object: only the keys that differ from the defaults. */
-export function changedOptions(style: MicStyle): MicStyle {
-  const out: Record<string, Primitive> = {};
-  for (const key of OPTION_KEYS) {
-    const v = style[key];
-    if (v === undefined) continue;
-    if (v === defaultOf(key)) continue;
-    out[key] = v as Primitive;
-  }
-  return out as MicStyle;
 }
 
 // ---------------------------------------------------------------- snippets

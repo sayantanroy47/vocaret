@@ -78,7 +78,6 @@ set(CMAKE_INSTALL_INCLUDEDIR "include" CACHE STRING "C header files (relative to
 # ----------------------------------------------------------------------------
 
 set(VOCARET_WHISPER_COMMIT "96ec4d9823e9d0211944172da35f9f29134af990")
-set(VOCARET_WHISPER_TARGETS "")
 
 if(VOCARET_WHISPER)
     # Static, no examples/tests/server, no OpenMP runtime (we own the threads),
@@ -165,8 +164,6 @@ if(VOCARET_WHISPER)
     add_subdirectory("${_whisper_src}" "${_whisper_bin}" EXCLUDE_FROM_ALL)
     set(_VOCARET_SUPPRESS_INSTALL OFF)
 
-    set(VOCARET_WHISPER_TARGETS whisper)
-
     # ggml threadpool fix (patches/ggml/0001-fix-threadpool-oversubscription.patch,
     # MIT, from transcribe.cpp): on MSVC ggml_thread_cpu_relax() is a no-op and
     # ggml_barrier() spins without ever yielding, so more compute threads than
@@ -177,50 +174,50 @@ if(VOCARET_WHISPER)
     if(NOT TARGET ggml-cpu)
         message(FATAL_ERROR "vocaret: expected a ggml-cpu target to patch (GGML_BACKEND_DL must be OFF)")
     endif()
-    set(_pl_patch "${CMAKE_CURRENT_SOURCE_DIR}/patches/ggml/0001-fix-threadpool-oversubscription.patch")
-    set(_pl_ggml_cpu_c "${_whisper_src}/ggml/src/ggml-cpu/ggml-cpu.c")
-    set(_pl_stage "${CMAKE_CURRENT_BINARY_DIR}/patched-ggml")
-    file(REMOVE_RECURSE "${_pl_stage}")
-    file(MAKE_DIRECTORY "${_pl_stage}/src/ggml-cpu")
-    configure_file("${_pl_ggml_cpu_c}" "${_pl_stage}/src/ggml-cpu/ggml-cpu.c" COPYONLY)
+    set(_vocaret_patch "${CMAKE_CURRENT_SOURCE_DIR}/patches/ggml/0001-fix-threadpool-oversubscription.patch")
+    set(_vocaret_ggml_cpu_c "${_whisper_src}/ggml/src/ggml-cpu/ggml-cpu.c")
+    set(_vocaret_stage "${CMAKE_CURRENT_BINARY_DIR}/patched-ggml")
+    file(REMOVE_RECURSE "${_vocaret_stage}")
+    file(MAKE_DIRECTORY "${_vocaret_stage}/src/ggml-cpu")
+    configure_file("${_vocaret_ggml_cpu_c}" "${_vocaret_stage}/src/ggml-cpu/ggml-cpu.c" COPYONLY)
     find_package(Git REQUIRED)
     # GIT_CEILING_DIRECTORIES: git must not find an enclosing repository (it
     # would then resolve the patch's paths against that repository's root and
     # silently skip them).
     execute_process(
         COMMAND "${CMAKE_COMMAND}" -E env "GIT_CEILING_DIRECTORIES=${CMAKE_CURRENT_BINARY_DIR}"
-                "${GIT_EXECUTABLE}" apply --whitespace=nowarn "${_pl_patch}"
-        WORKING_DIRECTORY "${_pl_stage}"
-        RESULT_VARIABLE _pl_rc OUTPUT_VARIABLE _pl_out ERROR_VARIABLE _pl_err)
-    file(READ "${_pl_stage}/src/ggml-cpu/ggml-cpu.c" _pl_patched)
-    string(FIND "${_pl_patched}" "GGML_BARRIER_SPIN_BEFORE_YIELD" _pl_marker)
-    if(NOT _pl_rc EQUAL 0 OR _pl_marker EQUAL -1)
-        message(FATAL_ERROR "vocaret: ${_pl_patch} does not apply to ${_pl_ggml_cpu_c} "
-                            "(git apply exit ${_pl_rc}): ${_pl_err}${_pl_out}")
+                "${GIT_EXECUTABLE}" apply --whitespace=nowarn "${_vocaret_patch}"
+        WORKING_DIRECTORY "${_vocaret_stage}"
+        RESULT_VARIABLE _vocaret_rc OUTPUT_VARIABLE _vocaret_out ERROR_VARIABLE _vocaret_err)
+    file(READ "${_vocaret_stage}/src/ggml-cpu/ggml-cpu.c" _vocaret_patched)
+    string(FIND "${_vocaret_patched}" "GGML_BARRIER_SPIN_BEFORE_YIELD" _vocaret_marker)
+    if(NOT _vocaret_rc EQUAL 0 OR _vocaret_marker EQUAL -1)
+        message(FATAL_ERROR "vocaret: ${_vocaret_patch} does not apply to ${_vocaret_ggml_cpu_c} "
+                            "(git apply exit ${_vocaret_rc}): ${_vocaret_err}${_vocaret_out}")
     endif()
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_pl_patch}" "${_pl_ggml_cpu_c}")
-    get_target_property(_pl_cpu_srcs ggml-cpu SOURCES)
-    get_target_property(_pl_cpu_dir ggml-cpu SOURCE_DIR)
-    set(_pl_new_srcs "")
-    set(_pl_swapped 0)
-    foreach(_s IN LISTS _pl_cpu_srcs)
-        get_filename_component(_abs "${_s}" ABSOLUTE BASE_DIR "${_pl_cpu_dir}")
-        get_filename_component(_abs_ref "${_pl_ggml_cpu_c}" ABSOLUTE)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_vocaret_patch}" "${_vocaret_ggml_cpu_c}")
+    get_target_property(_vocaret_cpu_srcs ggml-cpu SOURCES)
+    get_target_property(_vocaret_cpu_dir ggml-cpu SOURCE_DIR)
+    set(_vocaret_new_srcs "")
+    set(_vocaret_swapped 0)
+    foreach(_s IN LISTS _vocaret_cpu_srcs)
+        get_filename_component(_abs "${_s}" ABSOLUTE BASE_DIR "${_vocaret_cpu_dir}")
+        get_filename_component(_abs_ref "${_vocaret_ggml_cpu_c}" ABSOLUTE)
         if(_abs STREQUAL _abs_ref)
-            list(APPEND _pl_new_srcs "${_pl_stage}/src/ggml-cpu/ggml-cpu.c")
-            math(EXPR _pl_swapped "${_pl_swapped} + 1")
+            list(APPEND _vocaret_new_srcs "${_vocaret_stage}/src/ggml-cpu/ggml-cpu.c")
+            math(EXPR _vocaret_swapped "${_vocaret_swapped} + 1")
         else()
-            list(APPEND _pl_new_srcs "${_s}")
+            list(APPEND _vocaret_new_srcs "${_s}")
         endif()
     endforeach()
-    if(NOT _pl_swapped EQUAL 1)
+    if(NOT _vocaret_swapped EQUAL 1)
         message(FATAL_ERROR "vocaret: ggml-cpu.c not found once in the ggml-cpu target's sources")
     endif()
-    set_property(TARGET ggml-cpu PROPERTY SOURCES ${_pl_new_srcs})
+    set_property(TARGET ggml-cpu PROPERTY SOURCES ${_vocaret_new_srcs})
     # The copy lives outside ggml/src/ggml-cpu: its quoted includes resolve
     # through the target's include directories, which already list that dir.
     target_include_directories(ggml-cpu PRIVATE "${_whisper_src}/ggml/src/ggml-cpu" "${_whisper_src}/ggml/src")
-    message(STATUS "vocaret: ggml threadpool patch applied (${_pl_stage}/src/ggml-cpu/ggml-cpu.c)")
+    message(STATUS "vocaret: ggml threadpool patch applied (${_vocaret_stage}/src/ggml-cpu/ggml-cpu.c)")
 
     # Parakeet TDT: the implementation from the same whisper.cpp tree, vendored
     # into third_party_src/parakeet with small hooks (marked VOCARET:: a
@@ -298,17 +295,17 @@ endif()
 # Built-in Silero VAD (assets/ggml-silero-v6.2.0.bin, MIT): compiled in as a
 # byte array so vad_mode AUTO needs no model file. Needs whisper.cpp's VAD.
 if(VOCARET_WHISPER)
-    set(_pl_silero_asset "${CMAKE_CURRENT_SOURCE_DIR}/assets/ggml-silero-v6.2.0.bin")
-    set(_pl_silero_cpp "${CMAKE_CURRENT_BINARY_DIR}/embedded_silero.cpp")
+    set(_vocaret_silero_asset "${CMAKE_CURRENT_SOURCE_DIR}/assets/ggml-silero-v6.2.0.bin")
+    set(_vocaret_silero_cpp "${CMAKE_CURRENT_BINARY_DIR}/embedded_silero.cpp")
     add_custom_command(
-        OUTPUT "${_pl_silero_cpp}"
-        COMMAND "${CMAKE_COMMAND}" "-DIN=${_pl_silero_asset}" "-DOUT=${_pl_silero_cpp}" -DSYMBOL=vocaret_silero_v620
+        OUTPUT "${_vocaret_silero_cpp}"
+        COMMAND "${CMAKE_COMMAND}" "-DIN=${_vocaret_silero_asset}" "-DOUT=${_vocaret_silero_cpp}" -DSYMBOL=vocaret_silero_v620
                 "-DSHA256=2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987"
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedFile.cmake"
-        DEPENDS "${_pl_silero_asset}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedFile.cmake"
+        DEPENDS "${_vocaret_silero_asset}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedFile.cmake"
         COMMENT "Embedding Silero VAD v6.2.0"
         VERBATIM)
-    target_sources(vocaret PRIVATE "${_pl_silero_cpp}")
+    target_sources(vocaret PRIVATE "${_vocaret_silero_cpp}")
     target_compile_definitions(vocaret PRIVATE VOCARET_HAVE_EMBEDDED_SILERO=1)
 endif()
 

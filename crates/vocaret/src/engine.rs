@@ -137,7 +137,9 @@ impl Engine {
         if abi != sys::VOCARET_ABI_VERSION {
             return Err(Error::Unsupported {
                 message: format!(
-                    "the linked native library has ABI version {abi}; this crate was built for ABI version {}",
+                    "the linked native library has ABI version {abi}; this crate was built for ABI version {}. \
+                     Use the library release with the same version as the crate (VOCARET_LIB_DIR, or the copy \
+                     next to the executable)",
                     sys::VOCARET_ABI_VERSION
                 ),
             });
